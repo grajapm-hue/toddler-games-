@@ -254,7 +254,7 @@
     };
     const shelfOrder=new Map(['head','chest','waist','hip','upper_arm_L','upper_arm_R','forearm_L','forearm_R','hand_L','hand_R','thigh_L','thigh_R','shin_L','shin_R','foot_L','foot_R'].map((id,index)=>[id,index]));
     const shelfIndex=part=>shelfOrder.get(part.id)??shelfOrder.size;
-    const pageCapacity=()=>['cars','ships','planes'].includes(pose()?.category)&&window.matchMedia('(orientation:portrait), (max-height:460px)').matches?2:window.matchMedia('(max-height:650px) and (max-width:360px) and (orientation:portrait)').matches?3:6;
+    const pageCapacity=()=>['cars','ships','planes','rockets'].includes(pose()?.category)&&window.matchMedia('(orientation:portrait), (max-height:460px)').matches?2:window.matchMedia('(max-height:650px) and (max-width:360px) and (orientation:portrait)').matches?3:6;
     const pageCount=()=>ready()?Math.max(1,Math.ceil(pose().parts.length/pageCapacity())):1;
     const pageRange=()=>{const total=ready()?pose().parts.length:0,pages=pageCount(),base=Math.floor(total/pages),extra=total%pages,start=page*base+Math.min(page,extra);return{start,end:start+base+(page<extra?1:0),size:base+(page<extra?1:0)};};
     const partCount=()=>Object.keys(state.placed).length;
