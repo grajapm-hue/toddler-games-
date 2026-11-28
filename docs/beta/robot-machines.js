@@ -1202,6 +1202,8 @@
     }
     function configureAge(age){
       const category=$('category'),variant=$('variant');
+      $('store').closest('.robot-store-label').hidden=Number(age)!==5;
+      $('store-menu').open=false;
       availableModels=allModels.filter(item=>(item.age??5)===Number(age));
       const previous=storeModel&&availableModels.includes(storeModel)?storeModel:state.age===5&&storeModel===connectorPose?storeModel:null;
       category.innerHTML=['robots','cars','ships','planes','rockets'].map(key=>{
