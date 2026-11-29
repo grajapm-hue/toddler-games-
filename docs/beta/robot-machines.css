@@ -15,9 +15,9 @@
 #robot-machines-room h2{margin:0;font-size:18px;line-height:1.1}
 #robot-machines-room select{font:800 14px/1.1 system-ui;color:#173e35;background:#fffaf0;border:1px solid #8aa67a;border-radius:10px;min-height:44px;max-width:100%;padding:4px 8px}
 .robot-category-label{flex:1;min-width:0}.robot-category-label select{width:100%}.robot-variant-label select{width:100%}
-#robot-parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;flex:1;min-height:0}
-#robot-machines-room[data-page-size="2"] #robot-parts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
-#robot-machines-room[data-page-size="3"] #robot-parts{grid-template-rows:minmax(0,1fr)}
+#robot-parts{--robot-part-gutter:2px;--robot-part-label-height:46px;--robot-part-row-gap:2px;display:grid;grid-template-columns:repeat(var(--robot-shelf-columns,3),minmax(0,1fr));grid-template-rows:repeat(var(--robot-shelf-rows,2),minmax(0,1fr));gap:4px;flex:1;min-height:0}
+
+
 #robot-parts button{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;align-items:center;justify-content:center;gap:2px;min-height:0;min-width:0;padding:2px;border:0;border-radius:0;box-shadow:none;background:transparent;touch-action:none;color:#173e35;cursor:grab;overflow:hidden}
 #robot-parts button img{display:block;width:100%;height:100%;min-height:0;object-fit:contain;justify-self:center;pointer-events:none;user-select:none;-webkit-user-drag:none}
 #robot-parts button span{font:800 11px/1.05 system-ui;max-width:100%;text-align:center;pointer-events:none}
@@ -74,7 +74,7 @@
 /* v2.14: give the Assemble canvas more room on every orientation and viewport mode. */
 @media (orientation:landscape){
   .robot-workspace{grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
-  .robot-stores #robot-parts{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+
 }
 @media(max-width:900px) and (orientation:landscape){
   .robot-workspace{grid-template-columns:minmax(0,3fr) minmax(0,7fr)}
@@ -115,7 +115,7 @@
 }
 
 
-#robot-machines-room[data-page-size="4"] #robot-parts{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+
 
 /* v2.24: toddler-friendly precision controls; keep the assembly visible. */
 #robot-machines-room .robot-board-wrap{position:relative}
@@ -144,7 +144,7 @@
 #robot-machines-room .robot-store-label{grid-column:2;grid-row:1;min-width:0;align-self:center}
 #robot-machines-room .robot-variant-label{grid-column:3;grid-row:1;min-width:0}
 #robot-machines-room .robot-store-label select{width:100%;min-width:0}
-#robot-machines-room #robot-parts button{grid-template-rows:minmax(0,1fr) minmax(23px,auto);overflow:hidden;align-content:stretch}
+#robot-machines-room #robot-parts button{grid-template-rows:minmax(0,1fr) var(--robot-part-label-height);padding:var(--robot-part-gutter);gap:var(--robot-part-row-gap);overflow:hidden;align-content:stretch}
 #robot-parts .robot-part-preview{position:relative;align-self:stretch;min-height:0;pointer-events:none}
 #robot-machines-room #robot-parts button img{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;object-fit:contain;min-height:0}
 #robot-machines-room #robot-parts button span{position:relative;display:block;line-height:1.15;min-height:18px;padding:2px 1px;background:#e4efdf;border-radius:4px;align-self:end;z-index:1}

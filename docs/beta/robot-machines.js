@@ -14,10 +14,11 @@
     const collars=(!tube&&kind!=='coupler')?`<rect x="23" y="11" width="74" height="23" rx="7" fill="url(#silver)" stroke="#26455d" stroke-width="3"/><rect x="23" y="145" width="74" height="23" rx="7" fill="url(#silver)" stroke="#26455d" stroke-width="3"/>`:'';
     return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="120" height="180" viewBox="0 0 120 180"><defs><linearGradient id="metal"><stop stop-color="#14364f"/><stop offset=".16" stop-color="#fff"/><stop offset=".32" stop-color="${color}"/><stop offset=".55" stop-color="#e9ffff"/><stop offset=".72" stop-color="${color}"/><stop offset="1" stop-color="#163a58"/></linearGradient><linearGradient id="silver"><stop stop-color="#3e687d"/><stop offset=".25" stop-color="#fff"/><stop offset=".55" stop-color="#8feaff"/><stop offset=".8" stop-color="#fff"/><stop offset="1" stop-color="#37516b"/></linearGradient></defs>${body}${collars}</svg>`);
   };
-  const connectorParts=[['straight','Straight bellows','#3677b9'],['spring','Spring','#4c8790'],['coupler','Short coupler','#c45c42'],['elbow45','45° elbow','#427cb9'],['elbow90','90° elbow','#d18b31'],['straight','Red bellows','#b83d38'],['straight','Black bellows','#383e47'],['coupler','Blue coupler','#3a77ad']].map(([kind,name,color],i)=>({id:'connector-'+i,name,width:120,height:180,storeScale:.8,asset:connectorSVG(kind,color)}));
+  const connectorParts=[['straight','Straight bellows','#3677b9'],['spring','Spring','#4c8790'],['coupler','Short coupler','#c45c42'],['elbow45','45° elbow','#427cb9'],['elbow90','90° elbow','#d18b31'],['straight','Red bellows','#b83d38'],['straight','Black bellows','#383e47'],['coupler','Blue coupler','#3a77ad']].map(([kind,name,color],i)=>({id:'connector-'+i,name,x:111+(i%4)*168,y:412+Math.floor(i/4)*260,width:120,height:180,storeScale:.8,asset:connectorSVG(kind,color)}));
   const connectorPose={id:'connectors',label:'Flexible connectors',category:'connectors',age:5,width:848,height:1264,reference:'',parts:connectorParts};
   const referenceBounds={x:0,y:0,width:catalogue.poses.standing.width,height:catalogue.poses.standing.height};
   const create=(age=5)=>({age:Number(age),placed:{},nextId:1,locked:false});
+  const defaultPartScale=part=>part.assemblyScale||part.storeScale||1;
   const shapeOf=at=>({baseScale:at?.baseScale??1,widthScale:at?.widthScale??1,heightScale:at?.heightScale??1,angle:at?.angle??0,flipX:at?.flipX??false});
 
   const normalizeAngle=degrees=>((degrees%360)+360)%360;
@@ -62,7 +63,7 @@
   function addPart(state,part,center){
     if(state.locked||!part||![center.x,center.y].every(Number.isFinite))return null;
     const id=String(state.nextId++);
-    state.placed[id]={id,part,x:center.x-part.width/2,y:center.y-part.height/2,baseScale:part.assemblyScale||part.storeScale||1};
+    state.placed[id]={id,part,x:center.x-part.width/2,y:center.y-part.height/2,baseScale:defaultPartScale(part)};
     if(state.frontLayer&&!isConnector(part))state.placed[id].layer=++state.frontLayer;
     return id;
   }
@@ -144,6 +145,7 @@
     const $=name=>room.querySelector('#robot-'+name),svg=$('board'),app=scene.closest('#app');
     let state=create(),active=false,selected=null,storePick=null,storeModel=null;
     let page=0,pointer=null,ghost=null,look=false,demoTimer=null,demoActive=false,demoParts=[];
+    let shelfPages=[[]],shelfScale=0,buildViewBeforeLook=null;
     let keyboard=false,cursor=null,canvasFrame=0,view=null,pendingLayout=false,grid=false;
     const touches=new Map(),masks=new Map();
     let demoSavedView=null,picture=null,groupMode=false,editRevision=0,saveSerial=0,selectionStroke=null,selectedGroupIds=[];
@@ -239,20 +241,62 @@
     });
     window.addEventListener('resize',()=>{for(const {details} of menus)details.open=false;});
     const pose=()=>storeModel,ready=()=>active&&!!storeModel;
-    const displayScale=part=>{
-      const base=part.storeScale||1;
-      if(!part||!/(^|[_ -])head($|[_ -])/i.test(`${part.id} ${part.name}`)||!pose()?.parts)return base;
-      const chest=pose().parts.find(p=>/(^|[_ -])(chest|torso)($|[_ -])/i.test(`${p.id} ${p.name}`));
-      if(!chest)return base;
-      const chestScale=chest.storeScale||1;
-      const maxWidth=chest.width*chestScale*.90,maxHeight=chest.height*chestScale*.88;
-      return Math.min(base,maxWidth/Math.max(1,part.width),maxHeight/Math.max(1,part.height));
-    };
+    const modelBounds=()=>({
+      x:(referenceBounds.width-pose().width)/2,
+      y:(referenceBounds.height-pose().height)/2,
+      width:pose().width,height:pose().height
+    });
+    function referencePart(part,offset=0){
+      const bounds=modelBounds();
+      return {x:bounds.x+part.x+offset,y:bounds.y+part.y,baseScale:defaultPartScale(part)};
+    }
     const shelfOrder=new Map(['head','chest','waist','hip','upper_arm_L','upper_arm_R','forearm_L','forearm_R','hand_L','hand_R','thigh_L','thigh_R','shin_L','shin_R','foot_L','foot_R'].map((id,index)=>[id,index]));
     const shelfIndex=part=>shelfOrder.get(part.id)??shelfOrder.size;
     const pageCapacity=()=>['cars','ships','planes','rockets'].includes(pose()?.category)&&window.matchMedia('(orientation:portrait), (max-height:460px)').matches?2:window.matchMedia('(max-height:650px) and (max-width:360px) and (orientation:portrait)').matches?3:6;
-    const pageCount=()=>ready()?Math.max(1,Math.ceil(pose().parts.length/pageCapacity())):1;
-    const pageRange=()=>{const total=ready()?pose().parts.length:0,pages=pageCount(),base=Math.floor(total/pages),extra=total%pages,start=page*base+Math.min(page,extra);return{start,end:start+base+(page<extra?1:0),size:base+(page<extra?1:0)};};
+    const pageCount=()=>shelfPages.length;
+    function layoutShelf(){
+      const shelf=$('parts'),model=pose(),box=shelf.getBoundingClientRect();
+      if(!box.width||!box.height)return;
+      const style=getComputedStyle(shelf);
+      const gap=parseFloat(style.columnGap);
+      const gutter=2*parseFloat(style.getPropertyValue('--robot-part-gutter'))+1;
+      const labelHeight=parseFloat(style.getPropertyValue('--robot-part-label-height'));
+      const cardGap=parseFloat(style.getPropertyValue('--robot-part-row-gap'));
+      const reservedHeight=gutter+labelHeight+cardGap;
+      const maxWidth=Math.max(...model.parts.map(part=>part.width*defaultPartScale(part)));
+      const maxHeight=Math.max(...model.parts.map(part=>part.height*defaultPartScale(part)));
+      const maxFrameWidth=Math.max(referenceBounds.width,model.width*1.08);
+      const maxFrameHeight=Math.max(referenceBounds.height,model.height*1.08);
+      const naturalScale=Math.min(view.width/maxFrameWidth,view.height/maxFrameHeight);
+      shelfScale=Math.min(naturalScale,Math.max(1,box.width-gutter)/maxWidth,Math.max(1,box.height-reservedHeight)/maxHeight);
+      const capacity=pageCapacity();
+      const columns=capacity===2?2:3;
+      const twoRowScale=Math.max(1,(box.height-gap)/2-reservedHeight)/maxHeight;
+      const rows=capacity>3&&twoRowScale>=shelfScale*.9?2:1;
+      if(rows===2)shelfScale=Math.min(shelfScale,twoRowScale);
+      const columnWidth=(box.width-gap*(columns-1))/columns;
+      const anchor=shelfPages[page]?.[0]?.part;
+      const pages=[[]];
+      let usedColumns=0,row=1;
+      for(const part of [...model.parts].sort((a,b)=>shelfIndex(a)-shelfIndex(b))){
+        const width=part.width*defaultPartScale(part)*shelfScale+gutter;
+        const span=Math.min(columns,Math.max(1,Math.ceil((width+gap)/(columnWidth+gap))));
+        if(usedColumns+span>columns){
+          usedColumns=0;
+          if(++row>rows){pages.push([]);row=1;}
+        }
+        pages.at(-1).push({part,span});
+        usedColumns+=span;
+      }
+      shelfPages=pages;
+      const anchoredPage=anchor?pages.findIndex(items=>items.some(({part})=>part===anchor)):-1;
+      page=anchoredPage>=0?anchoredPage:Math.min(page,pages.length-1);
+      shelf.style.setProperty('--robot-shelf-columns',String(columns));
+      shelf.style.setProperty('--robot-shelf-rows',String(rows));
+      // Calibrate the 100% view and the Store together without resizing stored parts.
+      const width=view.width/shelfScale,height=view.height/shelfScale;
+      view.basis={x:(referenceBounds.width-width)/2,y:(referenceBounds.height-height)/2,width,height};
+    }
     const partCount=()=>Object.keys(state.placed).length;
     const selectedShape=()=>$('selection-mode').value;
     const selectedGroupParts=()=>selectedGroupIds.map(id=>state.placed[id]).filter(Boolean);
@@ -422,16 +466,12 @@
     }
     function renderShelf(){
       for(const menu of menus)menu.sync();
-      page=Math.min(page,pageCount()-1);const range=pageRange();room.dataset.pageSize=range.size;
-      const parts=ready()?[...pose().parts].sort((a,b)=>shelfIndex(a)-shelfIndex(b)).slice(range.start,range.end):[];
-      $('parts').innerHTML=parts.map(part=>`<button type="button" data-robot-part="${part.id}" aria-label="${esc(part.name)}" aria-pressed="${storePick===part}" ${state.locked||look||groupMode||demoActive?'disabled':''}><div class="robot-part-preview"><img src="${part.asset}" alt="" draggable="false"></div><span>${esc(part.name)}</span></button>`).join('');
+      const items=ready()?shelfPages[page]||[]:[];
+      $('parts').innerHTML=items.map(({part,span})=>{
+        const scale=shelfScale*defaultPartScale(part);
+        return `<button type="button" style="grid-column:span ${span}" data-robot-part="${part.id}" aria-label="${esc(part.name)}" aria-pressed="${storePick===part}" ${state.locked||look||groupMode||demoActive?'disabled':''}><div class="robot-part-preview"><img src="${part.asset}" style="width:${part.width*scale}px;height:${part.height*scale}px" alt="" draggable="false"></div><span>${esc(part.name)}</span></button>`;
+      }).join('');
       $('page-label').textContent=`${page+1} / ${pageCount()}`;$('previous-page').disabled=state.locked||page===0;$('next-page').disabled=state.locked||page===pageCount()-1;
-      sizeShelfParts();
-    }
-    /** Stores and the reference share the same native scale at canvas 100%. */
-    function sizeShelfParts(){
-      if(!view)return;const m=svg.getScreenCTM(),base=m?Math.hypot(m.a,m.b)/(view.zoom||1):0;if(!(base>0))return;
-      for(const image of $('parts').querySelectorAll('img')){const part=pose().parts.find(p=>p.id===image.closest('[data-robot-part]').dataset.robotPart),storeScale=displayScale(part);image.style.width=`${part.width*base*storeScale}px`;image.style.height=`${part.height*base*storeScale}px`;}
     }
     const pieceImage=(part,placed,extra='')=>{const s=shapeOf(placed),cx=placed.x+part.width/2,cy=placed.y+part.height/2;return `<image href="${part.asset}" x="${placed.x}" y="${placed.y}" width="${part.width}" height="${part.height}" transform="translate(${cx} ${cy}) rotate(${s.angle}) scale(${s.baseScale*s.widthScale*(s.flipX?-1:1)} ${s.baseScale*s.heightScale}) translate(${-cx} ${-cy})" preserveAspectRatio="xMidYMid meet" ${extra}/>`;};
     function renderSelection(){
@@ -578,14 +618,14 @@
     function renderBoard(){
       svg.dataset.assembly=JSON.stringify(state.placed);
       svg.dataset.canvasBounds=JSON.stringify(view?viewport.rect(view):referenceBounds);
-      svg.innerHTML=look&&pose()?pose().parts.map(part=>pieceImage(part,{x:part.x+(referenceBounds.width-pose().width)/2,y:part.y+(referenceBounds.height-pose().height)/2,baseScale:1},'pointer-events="none" aria-hidden="true"')).join(''):placedByLayer(state).map(at=>pieceImage(at.part,at,`data-robot-placed="${at.id}" class="${selected===at.id?'robot-selected':''}" aria-label="${esc(at.part.name)}"`)).join('');
+      svg.innerHTML=look&&pose()?pose().parts.map(part=>pieceImage(part,referencePart(part),`data-robot-reference-part="${part.id}" pointer-events="none" aria-hidden="true"`)).join(''):placedByLayer(state).map(at=>pieceImage(at.part,at,`data-robot-placed="${at.id}" class="${selected===at.id?'robot-selected':''}" aria-label="${esc(at.part.name)}"`)).join('');
       renderGrid();renderStroke();
       const at=selectedPart(),preview=storePick||at?.part;
       if(keyboard&&preview&&!look){
-        const position={...(at||{baseScale:preview.storeScale||1}),x:cursor.x-preview.width/2,y:cursor.y-preview.height/2};
+        const position={...(at||{baseScale:defaultPartScale(preview)}),x:cursor.x-preview.width/2,y:cursor.y-preview.height/2};
         svg.insertAdjacentHTML('beforeend',pieceImage(preview,position,'data-robot-keyboard-preview="" opacity=".5" style="pointer-events:none" aria-hidden="true"'));
       }
-      if(demoActive)svg.insertAdjacentHTML('beforeend',demoParts.map(({part,offset})=>pieceImage(part,{x:part.x+offset,y:part.y+offset},'class="robot-demo-piece" pointer-events="none"')).join(''));
+      if(demoActive)svg.insertAdjacentHTML('beforeend',demoParts.map(({part,offset})=>pieceImage(part,referencePart(part,offset),'class="robot-demo-piece" pointer-events="none"')).join(''));
       renderSelection();syncButtons();
     }
     function render(){renderShelf();renderBoard();}
@@ -599,7 +639,7 @@
       ref.style.top=((referenceBounds.height-pose().height)/2-bounds.y)*scale+'px';
       ref.style.width=pose().width*scale+'px';
       ref.style.height=pose().height*scale+'px';
-      sizeShelfParts();renderGrid();renderSelection();syncButtons();
+      renderGrid();renderSelection();syncButtons();
     }
     function fitCanvas(){
       canvasFrame=0;if(!ready()||svg.hidden)return;
@@ -607,13 +647,26 @@
       if(pointer){pendingLayout=true;return;}
       if(!view)view=viewport.create(referenceBounds,rect.width,rect.height);
       else viewport.resize(view,rect.width,rect.height);
+      layoutShelf();renderShelf();
       pendingLayout=false;renderView();
+      return true;
     }
     const canvasSizes=new ResizeObserver(()=>{cancelAnimationFrame(canvasFrame);canvasFrame=requestAnimationFrame(fitCanvas);});
     canvasSizes.observe(room.querySelector('.robot-board-wrap'));
+    canvasSizes.observe($('parts'));
     function setLook(value){
-      if(value)deselect();look=value;$('reference').hidden=true;svg.hidden=false;
-      $('look').textContent=value?'Build':'Look';$('look').setAttribute('aria-label',value?'Back to build':'Look');$('look').setAttribute('aria-pressed',String(value));render();fitCanvas();
+      if(value&&!look&&view){
+        deselect();
+        buildViewBeforeLook={...view,basis:{...view.basis}};
+        viewport.reset(view);
+      }else if(!value&&look&&buildViewBeforeLook){
+        if(view)view=buildViewBeforeLook;
+        buildViewBeforeLook=null;
+      }
+      look=value;$('reference').hidden=true;svg.hidden=false;
+      $('look').textContent=value?'Build':'Look';$('look').setAttribute('aria-label',value?'Back to build':'Look');$('look').setAttribute('aria-pressed',String(value));
+      if(!fitCanvas())renderShelf();
+      renderBoard();
     }
     function stopGesture(){
       const old=pointer;pointer=null;
@@ -621,7 +674,7 @@
       if(old?.owner&&Number.isInteger(old.id)&&old.owner.hasPointerCapture?.(old.id))old.owner.releasePointerCapture(old.id);
       for(const [id,touch]of touches)if(touch.owner?.hasPointerCapture?.(id))touch.owner.releasePointerCapture(id);
       touches.clear();ghost?.remove();ghost=null;delete svg.dataset.dragging;if(active)syncButtons();
-      if(pendingLayout)requestAnimationFrame(()=>{if(active){renderShelf();fitCanvas();}});
+      if(pendingLayout)requestAnimationFrame(fitCanvas);
     }
     function cancel(){
       const drawing=pointer?.kind==='selection';
@@ -667,7 +720,7 @@
     function placeSelected(p){
       if(!canMoveCanvas()||look||!p||groupMode)return;
       if(storePick){
-        const id=addPart(state,{...storePick,assemblyScale:displayScale(storePick)},p);
+        const id=addPart(state,storePick,p);
         if(!id)return;
         selected=id;
         storePick=null;
@@ -685,7 +738,7 @@
     }
     function makeGhost(part,x,y){
       ghost=document.createElement('img');ghost.className='robot-drag-ghost';ghost.src=part.asset;ghost.alt='';ghost.draggable=false;
-      const scale=viewport.scale(view),s=shapeOf(state.placed[pointer.placedId]||{baseScale:displayScale(part)});ghost.style.width=`${part.width*scale}px`;ghost.style.height=`${part.height*scale}px`;ghost.style.transform=`translate(-50%,-50%) rotate(${s.angle}deg) scale(${s.baseScale*s.widthScale*(s.flipX?-1:1)},${s.baseScale*s.heightScale})`;document.body.append(ghost);moveGhost(x,y);
+      const scale=viewport.scale(view),s=shapeOf(state.placed[pointer.placedId]||{baseScale:defaultPartScale(part)});ghost.style.width=`${part.width*scale}px`;ghost.style.height=`${part.height*scale}px`;ghost.style.transform=`translate(-50%,-50%) rotate(${s.angle}deg) scale(${s.baseScale*s.widthScale*(s.flipX?-1:1)},${s.baseScale*s.heightScale})`;document.body.append(ghost);moveGhost(x,y);
     }
     function moveGhost(x,y){if(ghost){const m=svg.getScreenCTM(),dx=(pointer?.offsetX||0),dy=(pointer?.offsetY||0);ghost.style.left=(x-dx*m.a-dy*m.c)+'px';ghost.style.top=(y-dx*m.b-dy*m.d)+'px';}}
     function clientInside(x,y){const r=svg.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;}
@@ -869,7 +922,7 @@
     $('zoom-in').addEventListener('click',()=>zoomStep(.05));$('zoom-out').addEventListener('click',()=>zoomStep(-.05));
     $('view-fit').addEventListener('click',()=>{
       if(!ready()||!view||demoActive||pointer)return;
-      stopGesture();groupMode=false;clearShapeSelection();$('selection-mode').value='part';viewport.fit(view,partCount()?designBounds(state):referenceBounds);renderView();render();hint('Assembly fitted to screen. Tap any part to continue editing.');
+      stopGesture();groupMode=false;clearShapeSelection();$('selection-mode').value='part';viewport.fit(view,look||!partCount()?modelBounds():designBounds(state));renderView();render();hint('Assembly fitted to screen. Tap any part to continue editing.');
     });
     $('zoom-level').addEventListener('click',()=>{
       if(!canMoveCanvas())return;
@@ -1173,7 +1226,7 @@
       cancel();onReset();recolorRequest++;
       if(keepHistory)state.placed={};
       else{transformUndo.length=transformRedo.length=0;state=create(state.age);}
-      clipboard=null;clearShapeSelection();dirty();groupMode=false;view=null;selected=null;storePick=null;page=0;keyboard=false;cursor=null;
+      clipboard=null;clearShapeSelection();dirty();groupMode=false;view=null;buildViewBeforeLook=null;shelfPages=[[]];selected=null;storePick=null;page=0;keyboard=false;cursor=null;
       $('part-axis').value='both';
       setLook(false);
       updateReference();
@@ -1184,7 +1237,8 @@
         $('reference').alt='Completed machine reference';
         return;
       }
-      $('reference').src=pose().reference||'';
+      if(pose().reference)$('reference').src=pose().reference;
+      else $('reference').removeAttribute('src');
       $('reference').alt=`${pose().label} reference`;
       pose().parts.forEach(warmMask);
     }
@@ -1340,7 +1394,7 @@
     }
     function leave(){cancel();active=false;room.hidden=true;app?.classList.remove('robot-active');}
     window.addEventListener('blur',cancel);window.addEventListener('pagehide',cancel);window.addEventListener('orientationchange',cancelPointer);
-    window.addEventListener('resize',()=>{if(active){if(pointer){pendingLayout=true;return;}renderShelf();fitCanvas();}});
+    window.addEventListener('resize',()=>{if(active)fitCanvas();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
     window.addEventListener('keydown',event=>{if(active&&event.key==='Escape'){cancel();deselect();setLook(false);}});
     return {start,leave,cancel,demo,reset};
