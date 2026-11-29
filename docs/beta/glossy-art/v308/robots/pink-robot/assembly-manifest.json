@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "pink-robot",
+  "label": "Pink Robot",
+  "age": 3,
+  "category": "robots",
+  "canvas": {
+    "width": 864,
+    "height": 1152
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 6,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.85,
+  "parts": [
+    {
+      "order": 1,
+      "id": "head",
+      "name": "Head",
+      "filename": "head.png",
+      "nativePng": "head.png",
+      "svg": "head.svg",
+      "assemblyPosition": {
+        "x": 384,
+        "y": 70
+      },
+      "dimensions": {
+        "width": 130,
+        "height": 149
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "chest",
+      "name": "Chest and pelvis",
+      "filename": "chest-and-pelvis.png",
+      "nativePng": "chest-and-pelvis.png",
+      "svg": "chest-and-pelvis.svg",
+      "assemblyPosition": {
+        "x": 303,
+        "y": 182
+      },
+      "dimensions": {
+        "width": 276,
+        "height": 409
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "arm-left",
+      "name": "Left arm and hand",
+      "filename": "left-arm-and-hand.png",
+      "nativePng": "left-arm-and-hand.png",
+      "svg": "left-arm-and-hand.svg",
+      "assemblyPosition": {
+        "x": 129,
+        "y": 165
+      },
+      "dimensions": {
+        "width": 227,
+        "height": 461
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "arm-right",
+      "name": "Right arm and hand",
+      "filename": "right-arm-and-hand.png",
+      "nativePng": "right-arm-and-hand.png",
+      "svg": "right-arm-and-hand.svg",
+      "assemblyPosition": {
+        "x": 541,
+        "y": 198
+      },
+      "dimensions": {
+        "width": 205,
+        "height": 449
+      },
+      "zIndex": 3
+    },
+    {
+      "order": 5,
+      "id": "leg-left",
+      "name": "Left leg with hip joint",
+      "filename": "left-leg-and-hip-joint.png",
+      "nativePng": "left-leg-and-hip-joint.png",
+      "svg": "left-leg-and-hip-joint.svg",
+      "assemblyPosition": {
+        "x": 162,
+        "y": 468
+      },
+      "dimensions": {
+        "width": 278,
+        "height": 646
+      },
+      "zIndex": 4
+    },
+    {
+      "order": 6,
+      "id": "leg-right",
+      "name": "Right leg with hip joint",
+      "filename": "right-leg-and-hip-joint.png",
+      "nativePng": "right-leg-and-hip-joint.png",
+      "svg": "right-leg-and-hip-joint.svg",
+      "assemblyPosition": {
+        "x": 461,
+        "y": 484
+      },
+      "dimensions": {
+        "width": 276,
+        "height": 615
+      },
+      "zIndex": 5
+    }
+  ]
+}
