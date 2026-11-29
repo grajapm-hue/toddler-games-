@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "twin-prop-plane",
+  "label": "Twin-Prop Plane",
+  "age": 3,
+  "category": "planes",
+  "canvas": {
+    "width": 1051,
+    "height": 551
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 4,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7345,
+  "parts": [
+    {
+      "order": 1,
+      "id": "cargo-body",
+      "name": "Cargo body and main wheels",
+      "filename": "cargo-body.png",
+      "nativePng": "cargo-body.png",
+      "svg": "cargo-body.svg",
+      "assemblyPosition": {
+        "x": 317,
+        "y": 206
+      },
+      "dimensions": {
+        "width": 510,
+        "height": 323
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "cockpit",
+      "name": "Cockpit and nose wheel",
+      "filename": "cockpit.png",
+      "nativePng": "cockpit.png",
+      "svg": "cockpit.svg",
+      "assemblyPosition": {
+        "x": 811,
+        "y": 205
+      },
+      "dimensions": {
+        "width": 218,
+        "height": 320
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "tail",
+      "name": "Tail and stabilizers",
+      "filename": "tail.png",
+      "nativePng": "tail.png",
+      "svg": "tail.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 310,
+        "height": 397
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "wing-and-engines",
+      "name": "Wing and twin engines",
+      "filename": "wing-and-engines.png",
+      "nativePng": "wing-and-engines.png",
+      "svg": "wing-and-engines.svg",
+      "assemblyPosition": {
+        "x": 241,
+        "y": 68
+      },
+      "dimensions": {
+        "width": 576,
+        "height": 233
+      },
+      "zIndex": 3
+    }
+  ]
+}
