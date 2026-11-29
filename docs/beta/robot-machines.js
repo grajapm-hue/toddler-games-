@@ -123,7 +123,7 @@
             <h2 class="robot-assembly-heading">Assemble</h2><output id="robot-progress" class="robot-sr" aria-live="polite"></output>
             <div class="robot-tool-group"><button id="robot-look" type="button" class="soft-button" aria-pressed="false">Look</button><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selection counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selection clockwise 45 degrees">↷</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected parts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button></div>
             <div class="robot-tool-group"><button id="robot-zoom-out" class="soft-button" type="button" aria-label="Zoom out">−</button><button id="robot-zoom-level" class="soft-button" type="button" aria-label="Reset canvas to reference 100 percent">100%</button><button id="robot-zoom-in" class="soft-button" type="button" aria-label="Zoom in">+</button><button id="robot-view-fit" class="soft-button" type="button" aria-label="Fit the current assembly within the canvas" title="Fit assembly to screen">Fit</button><button id="robot-grid" class="soft-button" type="button" aria-pressed="false">Grid</button><button id="robot-done" type="button" class="soft-button" disabled>Done</button><button id="robot-snapshot" type="button" class="soft-button" disabled aria-label="Save picture" title="Save picture">Save</button></div>
-            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="free">Free cutout</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selected part horizontally" aria-pressed="false" title="Flip selected part left or right">⇄ Mirror</button></div>
+            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="free">Free cutout</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
             <div id="robot-precision-tools" class="robot-precision-tools" role="group" aria-label="Precision transforms">
               <div id="robot-turn-controls" class="robot-precision-group">
                 <button id="robot-turn-minus" type="button" class="soft-button" aria-label="Rotate selection counterclockwise by one degree">−</button>
@@ -377,12 +377,13 @@
     }
     const buildHint=()=>partCount()?'Build your way. Tap Done when you’re ready.':'Pick any part from Stores and place it where you like.';
     function selectionHint(){
-      if(selectedShape()==='rect')return 'Drag a rectangle around the center of each part you want to select whole.';
+      if(selectedShape()==='rect')return 'Tap one part, or drag a rectangle around the centers of several parts.';
       if(selectedShape()==='free')return 'Tap dots around the artwork, then tap the green dot to cut out the shape.';
       return buildHint();
     }
     function syncButtons(){
       const at=selectedPart(),targets=selectionTargets();
+      svg.dataset.selectionCursor=canMoveCanvas()&&!look&&!groupMode&&!storePick?selectedShape():'';
       bringFront.disabled=!canMoveCanvas()||!!pointer||look||groupMode||!layersToRaise(targets).length;
       const count=partCount();
       $('progress').textContent=state.locked?'Locked':`${count} ${count===1?'part':'parts'}`;
@@ -688,22 +689,25 @@
     }
     function down(event){
       if(!canMoveCanvas()||event.button>0)return;
-      const inSelectionMode=event.currentTarget===svg&&selectedShape()!=='part'&&!groupMode&&!look&&!storePick;
-      const freePart=inSelectionMode&&selectedShape()==='free'&&selectedPart()?.outline?selectedPart():null;
+      const mode=selectedShape();
+      const inSelectionMode=event.currentTarget===svg&&mode!=='part'&&!groupMode&&!look&&!storePick;
+      if(inSelectionMode&&pointer)return;
+      const p=point(event.clientX,event.clientY);if(!p)return;
+      const currentPart=inSelectionMode?selectedPart():null;
+      const freePart=mode==='free'&&currentPart?.outline?currentPart:null;
+      const rectanglePart=mode==='rect'&&currentPart&&pickPart(p,event.pointerType)===currentPart?currentPart:null;
       if(freePart){
-        if(pointer)return;
-        const p=point(event.clientX,event.clientY);if(!p)return;
         const local=localPoint(freePart.part,freePart,p);
         if(!selectionContains('free',freePart.outline,local.x,local.y)){deselect(true);event.preventDefault();return;}
       }
-      if(inSelectionMode&&!freePart){
-        if(pointer)return;
-        const p=point(event.clientX,event.clientY),mode=selectedShape();if(!p)return;
+      if(inSelectionMode&&!freePart&&!rectanglePart){
         if(mode==='rect'){
-          const dragSelection=selectionStroke?.closed&&selectionContains('rect',selectionStroke.points,p.x,p.y);
+          const closed=selectionStroke?.closed;
+          const dragSelection=closed&&selectionContains('rect',selectionStroke.points,p.x,p.y);
           if(!dragSelection)deselect(true);
           pointer={
             kind:dragSelection?'rectangle-drag':'selection',
+            allowPartTap:!closed||dragSelection,
             transformStart:dragSelection?captureTransform(rectangleParts()):null,
             id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,
             lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType,start:p
@@ -723,16 +727,14 @@
         }
         event.preventDefault();return;
       }
-      if(groupMode&&!event.target.closest('[data-robot-part]')){const pt=point(event.clientX,event.clientY);if(!pt)return;pointer={kind:'group',id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};svg.setPointerCapture(event.pointerId);event.preventDefault();return;}
+      if(groupMode&&!event.target.closest('[data-robot-part]')){pointer={kind:'group',id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};svg.setPointerCapture(event.pointerId);event.preventDefault();return;}
       const source=event.target.closest('[data-robot-part]'),owner=source||svg;
       if(source&&(look||source.disabled||pointer))return;
       if(event.pointerType==='touch')touches.set(event.pointerId,{x:event.clientX,y:event.clientY,owner});
       if(touches.size>=2&&[...touches.values()].every(p=>clientInside(p.x,p.y))){startPinch();event.preventDefault();return;}
       if(pointer)return;
-      const p=point(event.clientX,event.clientY);
-      if(!p)return;
       const pending=!look&&!source&&storePick;
-      const previous=!look&&!source&&!pending?(freePart||pickPart(p,event.pointerType)):null;
+      const previous=!look&&!source&&!pending?(freePart||rectanglePart||pickPart(p,event.pointerType)):null;
       const picked=source?pose().parts.find(part=>part.id===source.dataset.robotPart):pending||previous?.part;
       if(picked){
         choose(picked,previous?.id);
@@ -782,17 +784,23 @@
         if(touches.size){const [id,p]=[...touches][0];pointer={kind:'pan',id,owner:svg,startX:p.x,startY:p.y,lastX:p.x,lastY:p.y,moved:true};}else stopGesture();return;
       }
       if(!pointer||pointer.id!==event.pointerId)return;
-      if(pointer.kind==='selection'){
-        const {moved,start}=pointer;
+      if(pointer.kind==='selection'||(pointer.kind==='rectangle-drag'&&!pointer.moved)){
+        const {moved,start,allowPartTap}=pointer;
         const end=point(event.clientX,event.clientY);
         stopGesture();
-        if(!moved||!end){deselect(true);return;}
+        if(!moved){
+          const hit=allowPartTap&&end&&clientInside(event.clientX,event.clientY)?pickPart(end,event.pointerType):null;
+          if(hit)choose(hit.part,hit.id);
+          else deselect(true);
+          return;
+        }
+        if(!end){deselect(true);return;}
         selectionStroke={mode:'rect',points:[start,end],closed:false};
         rectangleSelect();
         const count=rectangleIds.length;
         if(!count)clearShapeSelection();
         renderBoard();
-        hint(count?count+' whole '+(count===1?'part':'parts')+' selected. Tap outside to clear, or drag inside to move.':selectionHint());
+        hint(count?count+' '+(count===1?'part':'parts')+' selected. Tap a part to edit it, drag inside to move all, or tap outside to clear.':selectionHint());
         return;
       }
       const drag=pointer,inside=clientInside(event.clientX,event.clientY),r=svg.getBoundingClientRect();
@@ -994,7 +1002,7 @@
     }
     activateOnTap($('transform-undo'),()=>stepAssemblyHistory(false));
     activateOnTap($('transform-redo'),()=>stepAssemblyHistory(true));
-    $('part-mirror').addEventListener('click',()=>{
+    activateOnTap($('part-mirror'),()=>{
       const group=rectangleParts();
       if(!group.length){
         const at=selectedPart();if(!at)return;
@@ -1003,8 +1011,21 @@
       }
       if(!canMoveCanvas()||pointer)return;
       const before=captureTransform(group);
-      for(const at of group)at.flipX=!shapeOf(at).flipX;
-      finishTransform(before);hint('Selected parts mirrored in place.');
+      const bounds=partsBounds(group);
+      const mirrorX=bounds.x+bounds.width/2;
+      for(const at of group){
+        const shape=shapeOf(at);
+        if(group.length>1){
+          const center=partCenter(at);
+          // Reflect around the shared vertical axis, including each part's rotation.
+          positionPart(at,2*mirrorX-center.x,center.y);
+          at.angle=normalizeAngle(-shape.angle);
+        }
+        at.flipX=!shape.flipX;
+      }
+      if(group.length>1&&rectangleAngle!==360)rectangleAngle=normalizeAngle(-rectangleAngle);
+      finishTransform(before);
+      hint(group.length>1?'Selection mirrored as one assembly.':'Selected part mirrored in place.');
     });
     $('rotate-left').addEventListener('click',()=>turnSelection(-45));
     $('rotate-right').addEventListener('click',()=>turnSelection(45));
