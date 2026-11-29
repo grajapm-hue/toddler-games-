@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "cargo-aeroplane",
+  "label": "Cargo Aeroplane",
+  "age": 4,
+  "category": "planes",
+  "canvas": {
+    "width": 1536,
+    "height": 1024
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 7,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.5,
+  "parts": [
+    {
+      "order": 1,
+      "id": "cargo-fuselage",
+      "name": "Cargo fuselage",
+      "filename": "cargo-fuselage.png",
+      "nativePng": "cargo-fuselage.png",
+      "svg": "cargo-fuselage.svg",
+      "assemblyPosition": {
+        "x": 400,
+        "y": 344
+      },
+      "dimensions": {
+        "width": 899,
+        "height": 498
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "tail-assembly",
+      "name": "Tail assembly",
+      "filename": "tail-assembly.png",
+      "nativePng": "tail-assembly.png",
+      "svg": "tail-assembly.svg",
+      "assemblyPosition": {
+        "x": 9,
+        "y": 33
+      },
+      "dimensions": {
+        "width": 506,
+        "height": 502
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "far-wing",
+      "name": "Far wing",
+      "filename": "far-wing.png",
+      "nativePng": "far-wing.png",
+      "svg": "far-wing.svg",
+      "assemblyPosition": {
+        "x": 970,
+        "y": 166
+      },
+      "dimensions": {
+        "width": 410,
+        "height": 384
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "far-engine",
+      "name": "Far engine",
+      "filename": "far-engine.png",
+      "nativePng": "far-engine.png",
+      "svg": "far-engine.svg",
+      "assemblyPosition": {
+        "x": 1169,
+        "y": 470
+      },
+      "dimensions": {
+        "width": 186,
+        "height": 149
+      },
+      "zIndex": 3
+    },
+    {
+      "order": 5,
+      "id": "near-wing",
+      "name": "Near wing and main landing gear",
+      "filename": "near-wing.png",
+      "nativePng": "near-wing.png",
+      "svg": "near-wing.svg",
+      "assemblyPosition": {
+        "x": 30,
+        "y": 602
+      },
+      "dimensions": {
+        "width": 819,
+        "height": 275
+      },
+      "zIndex": 4
+    },
+    {
+      "order": 6,
+      "id": "near-engine",
+      "name": "Near engine",
+      "filename": "near-engine.png",
+      "nativePng": "near-engine.png",
+      "svg": "near-engine.svg",
+      "assemblyPosition": {
+        "x": 614,
+        "y": 706
+      },
+      "dimensions": {
+        "width": 259,
+        "height": 196
+      },
+      "zIndex": 5
+    },
+    {
+      "order": 7,
+      "id": "cockpit",
+      "name": "Cockpit and nose landing gear",
+      "filename": "cockpit.png",
+      "nativePng": "cockpit.png",
+      "svg": "cockpit.svg",
+      "assemblyPosition": {
+        "x": 1212,
+        "y": 605
+      },
+      "dimensions": {
+        "width": 292,
+        "height": 347
+      },
+      "zIndex": 6
+    }
+  ]
+}
