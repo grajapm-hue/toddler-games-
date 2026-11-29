@@ -123,7 +123,7 @@
             <h2 class="robot-assembly-heading">Assemble</h2><output id="robot-progress" class="robot-sr" aria-live="polite"></output>
             <div class="robot-tool-group"><button id="robot-look" type="button" class="soft-button" aria-pressed="false">Look</button><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selection counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selection clockwise 45 degrees">↷</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected parts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button></div>
             <div class="robot-tool-group"><button id="robot-zoom-out" class="soft-button" type="button" aria-label="Zoom out">−</button><button id="robot-zoom-level" class="soft-button" type="button" aria-label="Reset canvas to reference 100 percent">100%</button><button id="robot-zoom-in" class="soft-button" type="button" aria-label="Zoom in">+</button><button id="robot-view-fit" class="soft-button" type="button" aria-label="Fit the current assembly within the canvas" title="Fit assembly to screen">Fit</button><button id="robot-grid" class="soft-button" type="button" aria-pressed="false">Grid</button><button id="robot-done" type="button" class="soft-button" disabled>Done</button><button id="robot-snapshot" type="button" class="soft-button" disabled aria-label="Save picture" title="Save picture">Save</button></div>
-            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="free">Free cutout</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
+            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="rect-cut">Rectangle cutout</option><option value="free">Free cutout</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
             <div id="robot-precision-tools" class="robot-precision-tools" role="group" aria-label="Precision transforms">
               <div id="robot-turn-controls" class="robot-precision-group">
                 <button id="robot-turn-minus" type="button" class="soft-button" aria-label="Rotate selection counterclockwise by one degree">−</button>
@@ -323,8 +323,9 @@
       const controlsAvailable=canMoveCanvas()&&!look;
       const editing=controlsAvailable&&!pointer;
       const draft=selectionStroke?.mode==='free'?selectionStroke:null;
-      const canUndo=controlsAvailable&&(draft?!draft.closed&&draft.points.length>0:transformUndo.some(entry=>matchesTransform(entry,'after')));
-      const canRedo=controlsAvailable&&(draft?!draft.closed&&draft.redo.length>0:transformRedo.some(entry=>matchesTransform(entry,'before')));
+      const cutting=selectionStroke?.closed&&selectionStroke.mode!=='rect';
+      const canUndo=controlsAvailable&&!cutting&&(draft?draft.points.length>0:transformUndo.some(entry=>matchesTransform(entry,'after')));
+      const canRedo=controlsAvailable&&!cutting&&(draft?draft.redo.length>0:transformRedo.some(entry=>matchesTransform(entry,'before')));
       const target=targets[0],slider=$('turn-slider');
       const disabled=!editing||!target;
       $('turn-minus').disabled=$('turn-plus').disabled=slider.disabled=disabled;
@@ -378,6 +379,7 @@
     const buildHint=()=>partCount()?'Build your way. Tap Done when you’re ready.':'Pick any part from Stores and place it where you like.';
     function selectionHint(){
       if(selectedShape()==='rect')return 'Tap one part, or drag a rectangle around the centers of several parts.';
+      if(selectedShape()==='rect-cut')return 'Drag a rectangle around the artwork you want to cut out.';
       if(selectedShape()==='free')return 'Tap dots around the artwork, then tap the green dot to cut out the shape.';
       return buildHint();
     }
@@ -449,7 +451,7 @@
       if(!selectionStroke||!selectionStroke.points.length||!view)return;
       const pts=selectionStroke.points,first=pts[0],last=pts[pts.length-1],mode=selectionStroke.mode;
       let markup='';
-      if(mode==='rect')markup=`<rect x="${Math.min(first.x,last.x)}" y="${Math.min(first.y,last.y)}" width="${Math.abs(last.x-first.x)}" height="${Math.abs(last.y-first.y)}"`;
+      if(mode==='rect'||mode==='rect-cut')markup=`<rect x="${Math.min(first.x,last.x)}" y="${Math.min(first.y,last.y)}" width="${Math.abs(last.x-first.x)}" height="${Math.abs(last.y-first.y)}"`;
       else markup=`<path d="M${pts.map(p=>`${p.x},${p.y}`).join(' L')}${selectionStroke.closed?' Z':''}"`;
       svg.insertAdjacentHTML('beforeend',markup+` data-selection-stroke="" fill="none" fill-opacity=".24" stroke="#e43d3d" stroke-width="${3/viewport.scale(view)}" stroke-dasharray="${8/viewport.scale(view)} ${5/viewport.scale(view)}" pointer-events="none"/>`);
       if(mode==='free')renderFreeDots(pts,'data-selection-stroke');
@@ -458,7 +460,7 @@
       const scale=viewport.scale(view);
       svg.insertAdjacentHTML('beforeend',points.map((p,i)=>`<circle ${attribute}="" cx="${p.x}" cy="${p.y}" r="${(i===0?8:5)/scale}" fill="${i===0?'#19b968':'#e43d3d'}" stroke="white" stroke-width="${2/scale}" pointer-events="none" aria-hidden="true"/>`).join(''));
     }
-    function partsUnderStroke({points},ordered){
+    function partsUnderStroke(points,ordered){
       const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
       const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
       return ordered.filter(at=>{
@@ -466,7 +468,7 @@
         return box.x<right&&box.x+box.width>left&&box.y<bottom&&box.y+box.height>top;
       });
     }
-    function traceFreePath(ctx,points){
+    function traceCutoutPath(ctx,points){
       ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);
       for(const point of points.slice(1))ctx.lineTo(point.x,point.y);
       ctx.closePath();
@@ -488,27 +490,27 @@
       for(let i=3;i<pixels.length;i+=4)if(pixels[i])return true;
       return false;
     }
-    function outsideFreePath(at,source,points){
+    function outsideCutoutPath(at,source,points){
       const ctx=partImageContext(at,source);
-      traceFreePath(ctx,points);
+      traceCutoutPath(ctx,points);
       ctx.resetTransform();ctx.drawImage(source,0,0);
       ctx.globalCompositeOperation='destination-out';ctx.fill();
       return ctx;
     }
-    async function splitFreePart(at,points){
+    async function splitCutoutPart(at,points){
       const source=await decodeImage(at.part.asset),inside=partImageContext(at,source);
-      traceFreePath(inside,points);inside.resetTransform();inside.clip();inside.drawImage(source,0,0);
+      traceCutoutPath(inside,points);inside.resetTransform();inside.clip();inside.drawImage(source,0,0);
       if(!hasArtwork(inside))return null;
-      const outside=outsideFreePath(at,source,points);
+      const outside=outsideCutoutPath(at,source,points);
       const remainder=hasArtwork(outside)?{...at.part,asset:outside.canvas.toDataURL('image/png')}:null;
-      const originalAsset=remainder&&at.originalAsset?outsideFreePath(at,await decodeImage(at.originalAsset),points).canvas.toDataURL('image/png'):undefined;
+      const originalAsset=remainder&&at.originalAsset?outsideCutoutPath(at,await decodeImage(at.originalAsset),points).canvas.toDataURL('image/png'):undefined;
       return {at,source,remainder,originalAsset};
     }
-    function freeCutoutAsset(parts,points,bounds){
+    function cutoutAsset(parts,points,bounds){
       const canvas=document.createElement('canvas'),scale=Math.min(1,2048/Math.max(bounds.width,bounds.height));
       canvas.width=Math.max(1,Math.ceil(bounds.width*scale));canvas.height=Math.max(1,Math.ceil(bounds.height*scale));
       const ctx=canvas.getContext('2d');ctx.scale(canvas.width/bounds.width,canvas.height/bounds.height);
-      ctx.translate(-bounds.x,-bounds.y);traceFreePath(ctx,points);ctx.clip();
+      ctx.translate(-bounds.x,-bounds.y);traceCutoutPath(ctx,points);ctx.clip();
       for(const {at,source} of parts){
         const shape=shapeOf(at),center=partCenter(at),part=at.part;
         ctx.save();ctx.translate(center.x,center.y);ctx.rotate(shape.angle*Math.PI/180);
@@ -517,21 +519,31 @@
       }
       return canvas.toDataURL('image/png');
     }
-    async function closeFreeSelection(){
-      const stroke=selectionStroke,points=stroke.points.slice(),revision=editRevision;
+    async function closeCutout(points){
+      const stroke=selectionStroke,revision=editRevision;
+      const rectangular=stroke.mode==='rect-cut';
+      function cutoutFailed(message){
+        if(rectangular)deselect();
+        else{stroke.closed=false;renderStroke();syncButtons();}
+        hint(message);
+      }
       const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.floor(Math.min(...xs)),y=Math.floor(Math.min(...ys));
       const width=Math.ceil(Math.max(...xs))-x,height=Math.ceil(Math.max(...ys))-y;
-      if(width<=0||height<=0){hint('Make an outline around the artwork before closing it.');return;}
+      if(width<=0||height<=0){cutoutFailed('Outline some artwork to cut it out.');return;}
       stroke.closed=true;renderStroke();syncButtons();
       try{
-        const candidates=partsUnderStroke(stroke,placedByLayer(state));
-        const parts=(await Promise.all(candidates.map(at=>splitFreePart(at,points)))).filter(Boolean);
+        const candidates=partsUnderStroke(points,placedByLayer(state));
+        const parts=(await Promise.all(candidates.map(at=>splitCutoutPart(at,points)))).filter(Boolean);
         if(selectionStroke!==stroke||!active)return;
         if(editRevision!==revision||!canMoveCanvas()||look||pointer){deselect(true);return;}
-        if(!parts.length){stroke.closed=false;renderStroke();syncButtons();hint('Add dots around visible artwork, then tap the green dot.');return;}
-        const asset=freeCutoutAsset(parts,points,{x,y,width,height});
+        if(!parts.length){
+          cutoutFailed(rectangular?'Drag a rectangle over visible artwork.':'Add dots around visible artwork, then tap the green dot.');
+          return;
+        }
+        const asset=cutoutAsset(parts,points,{x,y,width,height});
         const before=captureTransform(parts.map(({at})=>at));
-        const part={id:'free-'+state.nextId,name:'Free selection',asset,width,height,assemblyScale:1};
+        const name=rectangular?'Rectangle cutout':'Free selection';
+        const part={id:'cutout-'+state.nextId,name,asset,width,height,assemblyScale:1};
         const id=addPart(state,part,{x:x+width/2,y:y+height/2});
         const cutout=state.placed[id];
         cutout.outline=points.map(p=>({x:p.x-x,y:p.y-y}));
@@ -545,7 +557,7 @@
         choose(part,id);finishTransform(before);
         hint('Cutout ready. Drag inside to move it, or tap outside to clear the outline.');
       }catch{
-        if(selectionStroke===stroke&&active){stroke.closed=false;renderStroke();syncButtons();hint('The outline could not be selected. Add dots or try again.');}
+        if(selectionStroke===stroke&&active)cutoutFailed('The outline could not be cut out. Try again.');
       }
     }
     function renderGrid(){svg.querySelector('[data-robot-grid]')?.remove();if(!grid||!view)return;const b=viewport.rect(view),step=100,lines=[];for(let x=Math.ceil(b.x/step)*step;x<=b.x+b.width;x+=step)lines.push(`M${x} ${b.y}v${b.height}`);for(let y=Math.ceil(b.y/step)*step;y<=b.y+b.height;y+=step)lines.push(`M${b.x} ${y}h${b.width}`);svg.insertAdjacentHTML('afterbegin',`<path data-robot-grid="" d="${lines.join(' ')}" fill="none" stroke="#88a885" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".6" pointer-events="none"/>`);}
@@ -694,20 +706,22 @@
       if(inSelectionMode&&pointer)return;
       const p=point(event.clientX,event.clientY);if(!p)return;
       const currentPart=inSelectionMode?selectedPart():null;
-      const freePart=mode==='free'&&currentPart?.outline?currentPart:null;
       const rectanglePart=mode==='rect'&&currentPart&&pickPart(p,event.pointerType)===currentPart?currentPart:null;
-      if(freePart){
-        const local=localPoint(freePart.part,freePart,p);
-        if(!selectionContains('free',freePart.outline,local.x,local.y)){deselect(true);event.preventDefault();return;}
+      let cutoutPart=null;
+      if(currentPart?.outline&&(mode==='free'||mode==='rect-cut')){
+        const local=localPoint(currentPart.part,currentPart,p);
+        if(selectionContains('free',currentPart.outline,local.x,local.y))cutoutPart=currentPart;
+        else if(mode==='free'){deselect(true);event.preventDefault();return;}
       }
-      if(inSelectionMode&&!freePart&&!rectanglePart){
-        if(mode==='rect'){
+      if(inSelectionMode&&!cutoutPart&&!rectanglePart){
+        if(mode==='rect'||mode==='rect-cut'){
           const closed=selectionStroke?.closed;
-          const dragSelection=closed&&selectionContains('rect',selectionStroke.points,p.x,p.y);
+          if(mode==='rect-cut'&&closed){event.preventDefault();return;}
+          const dragSelection=mode==='rect'&&closed&&selectionContains('rect',selectionStroke.points,p.x,p.y);
           if(!dragSelection)deselect(true);
           pointer={
-            kind:dragSelection?'rectangle-drag':'selection',
-            allowPartTap:!closed||dragSelection,
+            kind:dragSelection?'rectangle-drag':'selection',mode,
+            allowPartTap:mode==='rect'&&(!closed||dragSelection),
             transformStart:dragSelection?captureTransform(rectangleParts()):null,
             id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,
             lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType,start:p
@@ -719,7 +733,7 @@
           if(!selectionStroke){deselect();selectionStroke={mode:'free',points:[],redo:[],closed:false};}
           const {points,redo}=selectionStroke,start=points[0];
           if(points.length>=3&&Math.hypot(p.x-start.x,p.y-start.y)<14/viewport.scale(view)){
-            closeFreeSelection();
+            closeCutout(points.slice());
           }else{
             points.push(p);redo.length=0;renderStroke();syncButtons();
             hint('Add dots around the artwork. Tap the green dot to close and cut.');
@@ -734,7 +748,7 @@
       if(touches.size>=2&&[...touches.values()].every(p=>clientInside(p.x,p.y))){startPinch();event.preventDefault();return;}
       if(pointer)return;
       const pending=!look&&!source&&storePick;
-      const previous=!look&&!source&&!pending?(freePart||rectanglePart||pickPart(p,event.pointerType)):null;
+      const previous=!look&&!source&&!pending?(cutoutPart||rectanglePart||pickPart(p,event.pointerType)):null;
       const picked=source?pose().parts.find(part=>part.id===source.dataset.robotPart):pending||previous?.part;
       if(picked){
         choose(picked,previous?.id);
@@ -758,7 +772,7 @@
       if(pointer.kind==='selection'){
         const p=point(event.clientX,event.clientY);
         if(pointer.moved&&p){
-          selectionStroke={mode:'rect',points:[pointer.start,p],closed:false};
+          selectionStroke={mode:pointer.mode,points:[pointer.start,p],closed:false};
           renderStroke();
         }
         event.preventDefault();return;
@@ -785,7 +799,7 @@
       }
       if(!pointer||pointer.id!==event.pointerId)return;
       if(pointer.kind==='selection'||(pointer.kind==='rectangle-drag'&&!pointer.moved)){
-        const {moved,start,allowPartTap}=pointer;
+        const {moved,start,mode,allowPartTap}=pointer;
         const end=point(event.clientX,event.clientY);
         stopGesture();
         if(!moved){
@@ -795,7 +809,12 @@
           return;
         }
         if(!end){deselect(true);return;}
-        selectionStroke={mode:'rect',points:[start,end],closed:false};
+        selectionStroke={mode,points:[start,end],closed:false};
+        if(mode==='rect-cut'){
+          if(start.x===end.x||start.y===end.y){deselect(true);return;}
+          closeCutout([start,{x:end.x,y:start.y},end,{x:start.x,y:end.y}]);
+          return;
+        }
         rectangleSelect();
         const count=rectangleIds.length;
         if(!count)clearShapeSelection();
@@ -987,6 +1006,7 @@
       button.title='Tap for 1°. Hold to keep turning.';
     }
     function stepAssemblyHistory(redo){
+      if(selectionStroke?.mode==='rect-cut'&&selectionStroke.closed)return;
       const draft=selectionStroke?.mode==='free'?selectionStroke:null;
       if(!draft){
         if(redo)stepTransformHistory(transformRedo,transformUndo,'before','after');
@@ -1027,8 +1047,8 @@
       finishTransform(before);
       hint(group.length>1?'Selection mirrored as one assembly.':'Selected part mirrored in place.');
     });
-    $('rotate-left').addEventListener('click',()=>turnSelection(-45));
-    $('rotate-right').addEventListener('click',()=>turnSelection(45));
+    activateOnTap($('rotate-left'),()=>turnSelection(-45));
+    activateOnTap($('rotate-right'),()=>turnSelection(45));
     $('part-original').addEventListener('click',()=>{
       const targets=selectionTargets().filter(at=>at.originalAsset);
       if(pointer||!targets.length)return;
