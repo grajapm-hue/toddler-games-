@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "cargo-ship",
+  "label": "Cargo Ship",
+  "age": 4,
+  "category": "ships",
+  "canvas": {
+    "width": 1024,
+    "height": 680
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 6,
+  "parts": [
+    {
+      "order": 1,
+      "id": "lower-hull",
+      "name": "Lower hull",
+      "filename": "lower-hull.png",
+      "nativePng": "lower-hull.png",
+      "assemblyPosition": {
+        "x": 38,
+        "y": 555
+      },
+      "dimensions": {
+        "width": 883,
+        "height": 105
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "upper-hull",
+      "name": "Upper hull",
+      "filename": "upper-hull.png",
+      "nativePng": "upper-hull.png",
+      "assemblyPosition": {
+        "x": 6,
+        "y": 403
+      },
+      "dimensions": {
+        "width": 1009,
+        "height": 164
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "bow-mast",
+      "name": "Bow mast",
+      "filename": "bow-mast.png",
+      "nativePng": "bow-mast.png",
+      "assemblyPosition": {
+        "x": 786,
+        "y": 160
+      },
+      "dimensions": {
+        "width": 232,
+        "height": 248
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "upper-cargo-containers",
+      "name": "Upper cargo containers",
+      "filename": "upper-cargo-containers.png",
+      "nativePng": "upper-cargo-containers.png",
+      "assemblyPosition": {
+        "x": 377,
+        "y": 273
+      },
+      "dimensions": {
+        "width": 378,
+        "height": 88
+      },
+      "zIndex": 3
+    },
+    {
+      "order": 5,
+      "id": "deck-and-lower-cargo",
+      "name": "Deck and lower cargo",
+      "filename": "deck-and-lower-cargo.png",
+      "nativePng": "deck-and-lower-cargo.png",
+      "assemblyPosition": {
+        "x": 6,
+        "y": 145
+      },
+      "dimensions": {
+        "width": 771,
+        "height": 308
+      },
+      "zIndex": 4
+    },
+    {
+      "order": 6,
+      "id": "bridge-and-radar",
+      "name": "Bridge and radar",
+      "filename": "bridge-and-radar.png",
+      "nativePng": "bridge-and-radar.png",
+      "assemblyPosition": {
+        "x": 158,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 234,
+        "height": 250
+      },
+      "zIndex": 5
+    }
+  ],
+  "assembledReference": "assembled.png",
+  "referenceScale": 0.75
+}
