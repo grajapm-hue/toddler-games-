@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "harbor-tug",
+  "label": "Harbor Tug",
+  "age": 3,
+  "category": "ships",
+  "canvas": {
+    "width": 1067,
+    "height": 1251
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 4,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7235,
+  "parts": [
+    {
+      "order": 1,
+      "id": "lower-hull",
+      "name": "Orange lower hull",
+      "filename": "lower-hull.png",
+      "nativePng": "lower-hull.png",
+      "svg": "lower-hull.svg",
+      "assemblyPosition": {
+        "x": 59,
+        "y": 990
+      },
+      "dimensions": {
+        "width": 896,
+        "height": 239
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "bumper-hull",
+      "name": "Blue hull and bumpers",
+      "filename": "bumper-hull.png",
+      "nativePng": "bumper-hull.png",
+      "svg": "bumper-hull.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 800
+      },
+      "dimensions": {
+        "width": 1023,
+        "height": 266
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "work-deck",
+      "name": "Work deck and winches",
+      "filename": "work-deck.png",
+      "nativePng": "work-deck.png",
+      "svg": "work-deck.svg",
+      "assemblyPosition": {
+        "x": 51,
+        "y": 675
+      },
+      "dimensions": {
+        "width": 960,
+        "height": 222
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "wheelhouse",
+      "name": "Top deck and wheelhouse",
+      "filename": "wheelhouse.png",
+      "nativePng": "wheelhouse.png",
+      "svg": "wheelhouse.svg",
+      "assemblyPosition": {
+        "x": 239,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 584,
+        "height": 673
+      },
+      "zIndex": 3
+    }
+  ]
+}
