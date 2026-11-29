@@ -22,6 +22,7 @@
     }
 
     .toolbar {
+      flex: none;
       position: relative;
       display: flex;
       flex-wrap: wrap;
@@ -87,6 +88,16 @@
       accent-color: #2563eb;
     }
 
+    #sizeVal, #xVal, #yVal {
+      flex: none;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+      white-space: nowrap;
+    }
+
+    #sizeVal { inline-size: 2ch; }
+    #xVal, #yVal { inline-size: 5ch; }
+
     .btn {
       display: inline-flex;
       align-items: center;
@@ -143,11 +154,17 @@
     .btn-save { background: #10b981; color: #ffffff; border-color: #059669; }
 
     #guideBar {
+      flex: none;
+      display: grid;
+      align-content: safe center;
+      block-size: calc(var(--guide-lines, 1) * 1.3em + 11px);
+      overflow: auto;
       position: relative;
       background: #1e293b;
       color: #38bdf8;
       font-size: 12px;
       font-weight: 600;
+      line-height: 1.3;
       padding: 5px 10px;
       text-align: center;
       border-bottom: 1px solid #334155;
@@ -232,16 +249,22 @@
       background: transparent;
     }
 
+    @media (max-width: 760px) {
+      #guideBar { --guide-lines: 2; }
+    }
+
+    @media (max-width: 340px) {
+      #guideBar { --guide-lines: 3; }
+    }
+
     @media (max-height: 450px), (max-width: 480px) {
       .toolbar { gap:3px; padding:3px 5px; }
       .toolbar button { min-height:26px; padding:2px 5px; font-size:11px; }
       .toolbar .color-btn { width:24px; height:24px; min-height:24px; padding:0; }
-      #guideBar { font-size:11px; padding:2px 4px; }
-      .toolbar { flex:0 0 auto; justify-content:flex-start; }
+      #guideBar { font-size:11px; padding:2px 4px; block-size:calc(var(--guide-lines, 1) * 1.3em + 5px); }
+      .toolbar { justify-content:flex-start; }
       .toolbar .tool-group { padding:1px 3px; gap:3px; white-space:nowrap; }
       .toolbar input[type="range"] { width:44px!important; }
-      #guideBar { flex:none; }
-
     }
   </style>
 </head>
@@ -335,6 +358,8 @@
       let prevTwoFingerAngle = null;
       let zDepthPx = 0;
       let currentFitScale = 0.88;
+      let inspectYaw = 0;
+      let inspectPitch = 0;
 
       let currentColor = '#111111';
       let currentColorName = 'Black';
@@ -367,14 +392,12 @@
       const xVal = document.getElementById('xVal');
 
       function setGuide(msg) {
-        guideBar.textContent = msg;
+        if (guideBar.textContent !== msg) guideBar.textContent = msg;
       }
 
       function wrapAngle(deg) {
-        let v = Math.round(deg);
-        if (v > 360) v = ((v + 360) % 720) - 360;
-        if (v < -360) v = ((v - 360) % 720) + 360;
-        return Math.abs(v) <= 4 ? 0 : v;
+        if (deg >= -360 && deg <= 360) return deg;
+        return ((deg + 360) % 720 + 720) % 720 - 360;
       }
 
       function computeFitScale(yDeg, xDeg, zPx) {
@@ -591,7 +614,7 @@
           stopDotCut();
           ensure3DTargetReady();
           apply3D(false);
-          setGuide('DONE LOCKED (Fit Screen) — slide finger Left/Right (Spin Y), Up/Down (Tilt X), or 2-finger round/depth');
+          setGuide('Done. Drag to spin or tilt. Twist or pinch with two fingers.');
         } else {
           restoreEditableBoard();
           setGuide('EDIT UNLOCKED — draw, cut, or tap Done to lock & spin/tilt by finger');
@@ -606,6 +629,10 @@
       stage.addEventListener('pointerdown', (e) => {
         if (!isDoneLocked) return;
         ensure3DTargetReady();
+        if (inspectPointers.size === 0) {
+          inspectYaw = rotY.valueAsNumber;
+          inspectPitch = rotX.valueAsNumber;
+        }
         try { stage.setPointerCapture(e.pointerId); } catch (_) {}
         inspectPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (inspectPointers.size === 2) {
@@ -621,16 +648,14 @@
         const curr = { x: e.clientX, y: e.clientY };
         inspectPointers.set(e.pointerId, curr);
 
-        let curY = parseInt(rotY.value, 10) || 0;
-        let curX = parseInt(rotX.value, 10) || 0;
         let moved3D = false;
 
         if (inspectPointers.size === 1) {
           const dx = curr.x - prev.x;
           const dy = curr.y - prev.y;
-          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-            curY = wrapAngle(curY + dx * 0.75);
-            curX = wrapAngle(curX - dy * 0.75);
+          if (dx !== 0 || dy !== 0) {
+            inspectYaw = wrapAngle(inspectYaw + dx * 0.75);
+            inspectPitch = wrapAngle(inspectPitch - dy * 0.75);
             moved3D = true;
           }
         } else if (inspectPointers.size >= 2) {
@@ -642,7 +667,7 @@
             const deltaDist = dist - prevTwoFingerDist;
             if (Math.abs(deltaDist) > 0.5) {
               zDepthPx = Math.max(-120, Math.min(140, zDepthPx + deltaDist * 0.5));
-              curX = wrapAngle(curX - deltaDist * 0.25);
+              inspectPitch = wrapAngle(inspectPitch - deltaDist * 0.25);
               moved3D = true;
             }
           }
@@ -651,7 +676,7 @@
             if (deltaDeg > 180) deltaDeg -= 360;
             if (deltaDeg < -180) deltaDeg += 360;
             if (Math.abs(deltaDeg) > 0.4) {
-              curY = wrapAngle(curY + deltaDeg * 1.2);
+              inspectYaw = wrapAngle(inspectYaw + deltaDeg * 1.2);
               moved3D = true;
             }
           }
@@ -661,10 +686,10 @@
 
         if (moved3D) {
           ensure3DTargetReady();
-          rotY.value = curY;
-          rotX.value = curX;
+          rotY.value = Math.round(inspectYaw);
+          rotX.value = Math.round(inspectPitch);
           apply3D(false);
-          setGuide(`Fit 3D View — Spin Y: ${curY}° | Tilt X: ${curX}° | Fit: ${Math.round(currentFitScale * 100)}%`);
+          setGuide(`Spin Y: ${rotY.value}° | Tilt X: ${rotX.value}° | Fit: ${Math.round(currentFitScale * 100)}%`);
         }
       });
 
@@ -910,15 +935,9 @@
 
       const centerBtn = document.getElementById('centerBtn');
 
-      function snapZero(v) {
-        return Math.abs(v) <= 6 ? 0 : v;
-      }
-
       function apply3D(autoWrapIfNeeded = false) {
-        const y = snapZero(parseInt(rotY.value, 10) || 0);
-        const x = snapZero(parseInt(rotX.value, 10) || 0);
-        rotY.value = y;
-        rotX.value = x;
+        const y = rotY.valueAsNumber;
+        const x = rotX.valueAsNumber;
         yVal.textContent = `${y > 0 ? '+' : ''}${y}°`;
         xVal.textContent = `${x > 0 ? '+' : ''}${x}°`;
 
