@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "red-floatplane",
+  "label": "Red Floatplane",
+  "age": 2,
+  "category": "planes",
+  "canvas": {
+    "width": 1045,
+    "height": 698
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 3,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7388,
+  "parts": [
+    {
+      "order": 1,
+      "id": "body",
+      "name": "Body and propeller",
+      "filename": "body.png",
+      "nativePng": "body.png",
+      "svg": "body.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 974,
+        "height": 435
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "floats",
+      "name": "Floats and support struts",
+      "filename": "floats.png",
+      "nativePng": "floats.png",
+      "svg": "floats.svg",
+      "assemblyPosition": {
+        "x": 220,
+        "y": 382
+      },
+      "dimensions": {
+        "width": 803,
+        "height": 294
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "main-wing",
+      "name": "Main wing",
+      "filename": "main-wing.png",
+      "nativePng": "main-wing.png",
+      "svg": "main-wing.svg",
+      "assemblyPosition": {
+        "x": 226,
+        "y": 300
+      },
+      "dimensions": {
+        "width": 472,
+        "height": 176
+      },
+      "zIndex": 2
+    }
+  ]
+}
