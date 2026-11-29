@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "recycling-truck",
+  "label": "Recycling Truck",
+  "age": 4,
+  "category": "cars",
+  "canvas": {
+    "width": 512,
+    "height": 384
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 5,
+  "parts": [
+    {
+      "order": 1,
+      "id": "front-wheel",
+      "name": "Front wheel",
+      "filename": "front-wheel.png",
+      "nativePng": "front-wheel.png",
+      "assemblyPosition": {
+        "x": 180,
+        "y": 214
+      },
+      "dimensions": {
+        "width": 127,
+        "height": 159
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "rear-wheel",
+      "name": "Rear wheel",
+      "filename": "rear-wheel.png",
+      "nativePng": "rear-wheel.png",
+      "assemblyPosition": {
+        "x": 24,
+        "y": 218
+      },
+      "dimensions": {
+        "width": 103,
+        "height": 133
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "lifting-arm",
+      "name": "Lifting arm",
+      "filename": "lifting-arm.png",
+      "nativePng": "lifting-arm.png",
+      "assemblyPosition": {
+        "x": 90,
+        "y": 19
+      },
+      "dimensions": {
+        "width": 134,
+        "height": 306
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "cab",
+      "name": "Cab",
+      "filename": "cab.png",
+      "nativePng": "cab.png",
+      "assemblyPosition": {
+        "x": 209,
+        "y": 11
+      },
+      "dimensions": {
+        "width": 298,
+        "height": 347
+      },
+      "zIndex": 3
+    },
+    {
+      "order": 5,
+      "id": "recycling-body",
+      "name": "Recycling body",
+      "filename": "recycling-body.png",
+      "nativePng": "recycling-body.png",
+      "assemblyPosition": {
+        "x": 9,
+        "y": 21
+      },
+      "dimensions": {
+        "width": 194,
+        "height": 249
+      },
+      "zIndex": 4
+    }
+  ],
+  "assembledReference": "assembled.png",
+  "referenceScale": 1.5
+}
