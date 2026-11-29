@@ -505,7 +505,7 @@
           frame.removeAttribute('src');
           whiteBoard.append(frame);
         }
-        frame.src='whiteboard-creative-studio.html?v318';
+        frame.src='whiteboard-creative-studio.html?v320';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){

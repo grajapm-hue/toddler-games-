@@ -1,239 +1,561 @@
 (() => {
   'use strict';
-  const app=document.getElementById('app');
-  if(!app)return;
-  const trigger=document.createElement('button');
-  trigger.id='how-to-play';trigger.type='button';trigger.className='guide-trigger';
-  trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','guide-panel');trigger.setAttribute('aria-expanded','false');
-  trigger.innerHTML='<span>How to Play</span><span aria-hidden="true">▾</span>';
-  document.getElementById('update-app').after(trigger);
-  const fullTrigger=trigger.cloneNode(true);fullTrigger.id='how-to-play-full';app.querySelector('.play-mat').append(fullTrigger);
-  const range=document.createElement('span');range.id='age-range';range.textContent='Age 2 to 5';range.setAttribute('aria-label','Games for ages 2 to 5');
-  trigger.after(range);
-  const shade=document.createElement('div');shade.id='parent-guide';shade.hidden=true;
-  shade.innerHTML='<section id="guide-panel" role="dialog" aria-modal="true" aria-labelledby="guide-title" tabindex="-1"><header class="guide-header"><div><small>For parents</small><h2 id="guide-title">How to Play</h2></div><button type="button" id="guide-close" aria-label="Close How to Play">Close <span aria-hidden="true">×</span></button></header><div id="guide-body" tabindex="0" aria-label="Instructions, scroll for more"></div></section>';
-  app.append(shade);
-  const panel=shade.querySelector('#guide-panel'),body=shade.querySelector('#guide-body'),closeButton=shade.querySelector('#guide-close');
-  let opener=trigger,held=[];
 
-  // Render the live control as an inert visual, including its current colors and icon.
-  // No listeners, IDs or game data attributes are carried into the guide.
-  function copyVisual(source){
-    const copy=source.cloneNode(true);
-    const originals=[source,...source.querySelectorAll('*')],copies=[copy,...copy.querySelectorAll('*')];
-    originals.forEach((node,i)=>{
-      const target=copies[i],style=getComputedStyle(node);
-      for(const attr of [...target.attributes])if(attr.name==='id'||attr.name==='class'||attr.name==='name'||attr.name.startsWith('data-')||attr.name.startsWith('aria-')||attr.name==='tabindex'||attr.name.startsWith('on'))target.removeAttribute(attr.name);
-      for(const key of style)target.style.setProperty(key,style.getPropertyValue(key),'important');
-      target.style.setProperty('animation','none','important');target.style.setProperty('transition','none','important');target.style.setProperty('pointer-events','none','important');
-      if(target instanceof HTMLElement){target.tabIndex=-1;if(target.tagName==='A')target.removeAttribute('href');}
-      if(node instanceof HTMLElement)for(const pseudo of ['::before','::after']){
-        const computed=getComputedStyle(node,pseudo),content=computed.content;
-        if(!content||content==='none'||content==='normal')continue;
-        const decoration=document.createElement('span');decoration.textContent=content.replace(/^['"]|['"]$/g,'');
-        for(const key of computed)decoration.style.setProperty(key,computed.getPropertyValue(key),'important');
-        decoration.style.setProperty('pointer-events','none','important');
-        if(pseudo==='::before')target.prepend(decoration);else target.append(decoration);
+  const app = document.getElementById('app');
+  const studioToolbar = document.getElementById('toolbar');
+  if (!app && (!studioToolbar || window.parent !== window)) return;
+
+  const root = app || document.body;
+  const preview = (selector, options = {}) => ({selector, ...options});
+  const options = selector => preview(selector, {options: true});
+  const sample = (selector, limit = 3) => preview(selector, {limit});
+  const required = selector => preview(selector, {hidden: true});
+  const art = selector => preview(selector, {art: true, limit: 1});
+  const boardMenu = ['#white-board-guide-trigger',preview('#white-board-guide',{hidden:true,menu:'#white-board-guide-trigger'})];
+  const boardCharacters = sample('[data-board-guide]',5);
+
+  const shared = [
+    ['Age 2, 3, 4 and 5', required('[data-age-option]'), 'Choose the age in the header. Changing age starts a fresh round with that age’s pictures and challenges.'],
+    ['Demo', required('#show-me'), 'Watch SaNa show an action. Tap again to stop the demonstration and return to your game.'],
+    ['New', required('#again'), 'Start a fresh round in the current game or mode. In assembly, confirm before clearing the current design.'],
+    ['Back, Games and Front', required('#game-back,#game-home,#game-front'), 'Back and Front move through the games and modes. Games returns to the game chooser.'],
+    ['Play settings', required('#play-settings > summary'), 'Open the gear to find sound, background music and touch feedback.'],
+    ['Game sound', required('#sound'), 'Turn game sounds and the Demo voice on or off.'],
+    ['Background music', required('#music-toggle'), 'Turn the background music on or off independently of game sounds.'],
+    ['Touch feedback', required('#vibration-toggle'), 'Turn touch vibration on or off where the device supports it.'],
+    ['Fullscreen', '#fullscreen,#exit-play', 'Expand the playing area using the square. Use the fullscreen exit square to bring the header back.'],
+    ['Home and SaNa', required('#home,.brand'), 'Return to the SaNa welcome screen.'],
+    ['Update app', required('#update-app'), 'Check for an app update. The number shows the release running on this device.']
+  ];
+
+  const rooms = {
+    home: {
+      title: 'Choose a game',
+      intro: 'Pick a game picture. Open How to Play again in the game you choose.',
+      play: [
+        ['Choose a game picture', '[data-activity]', 'Tap one of these pictures to open its game.'],
+        ['See more games', '#first-games,#more-games', 'More games shows the next page. Back to first game returns to the first six games.']
+      ],
+      tools: [
+        ['Page arrows', '#previous-games,#next-games', 'Use the arrows, swipe the game row, or tap More games to browse.'],
+        ['Age 2 to 5', '#age-range', 'Open a game, then choose an age in its header.']
+      ]
+    },
+    drag: {
+      title: 'Shape Picnic', intro: 'Match each shape to its pocket.',
+      play: [
+        ['Pick a shape', art('[data-piece]'), 'Drag a shape, or tap it once to pick it up.'],
+        ['Match the pocket', art('[data-target]'), 'Release over the matching shadow, or tap the shadow after picking the shape.'],
+        ['Watch your matches', sample('#item-progress-strip .item-chip'), 'The picture row ticks as shapes fit. Finish the set to get more shapes.']
+      ],
+      tools: [['Picture row', sample('#item-progress-strip .item-chip'), 'See which shapes have been matched in this set.']]
+    },
+    bubbles: {
+      title: 'Bubble Garden', intro: 'Tap a bubble or sweep through it to pop it.',
+      play: [
+        ['Pop a bubble', art('[data-balloon-visual]'), 'Tap or swipe over a moving bubble. Missed items come around again.'],
+        ['Follow the picture row', sample('#item-progress-strip .item-chip'), 'Plain shows recent pops. The other modes track the items you’ve collected.']
+      ],
+      tools: [
+        ['Plain, numbers, letters and shapes', '[data-bubble-mode]', 'Choose free popping or collect numbers, letters or shapes. A mode change starts its collection.'],
+        ['Full collection', '#bubble-full-set', 'When this tab is shown, switch between the current set and the full bubble collection.'],
+        ['Speed', '[data-bubble-speed]', 'Slow, Medium and High set how fast the bubbles travel.'],
+        ['Size', '[data-bubble-size]', 'Small, Medium and Large change the size of the bubbles.']
+      ]
+    },
+    slide: {
+      title: 'Peek-a-boo Friends', intro: 'Find the friend hiding behind the door.',
+      play: [
+        ['Open the door', art('[data-cave-door]'), 'Slide right to reveal the friend.'],
+        ['Close and continue', art('[data-slide-door-action]'), 'Slide left to close the door. After a short pause the next friend is ready.']
+      ],
+      tools: [
+        ['SaNa eye tab', art('[data-slide-peek]'), 'Tap the eye to open or close the door.'],
+        ['Picture row', sample('#item-progress-strip .item-chip'), 'See the friends in this set and which ones you’ve found.']
+      ]
+    },
+    clean: {
+      title: 'Little Art Studio · Brush Clean', intro: 'Rub the muddy spots to wash the picture.',
+      play: [['Choose a picture', sample('[data-brush-choice]:not(.white-board-choice)'), 'Tap a picture, then drag over the mud. Clean pictures receive a tick.']]
+    },
+    paint: {
+      title: 'Little Art Studio · Finger Paint', intro: 'Choose a color and draw inside the picture.',
+      play: [['Choose a picture', sample('[data-brush-choice]:not(.white-board-choice)'), 'Tap a picture and move your finger or pointer inside its outline to paint.']]
+    },
+    board: {
+      title: 'Little Art Studio · White Board', intro: 'Draw freely on Blank Board or choose a letter, number or sign to trace.',
+      play: [
+        ['Choose what to draw', boardMenu, 'Choose Blank Board to draw anywhere, or open Uppercase, Lowercase, Numbers or Signs. The choices follow your selected age.'],
+        ['Trace the character', [sample('[data-board-guide][aria-pressed="true"]',1),boardCharacters], 'Tap a character and follow its faint guide. For Dot, tap inside the circle. For Division, trace the bar and tap the two dots.']
+      ],
+      tools: [
+        ['Category and character tabs', [...boardMenu,boardCharacters], 'Switch between drawing and tracing. Tap a character to open its guide.'],
+        ['Direction marks', '#white-board-directions', 'Show or hide the tracing start points and arrows where the character has them.'],
+        ['Undo and Redo', '#white-board-undo,#white-board-redo', 'Undo takes back the last drawing action. Redo reapplies it.'],
+        ['Clear board', '#white-board-clear', 'Clear the ink from the current page and keep its tracing guide.'],
+        ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off on supported devices.'],
+        ['Board fullscreen', '#white-board-fullscreen', 'Expand the board. Use the fullscreen exit square to return.'],
+        ['Creative Studio', required('#white-board-studio-toggle'), 'Open the studio from Blank Board for photos, Dot Cut, Spin and Tilt. Tap Creative Studio again to return.']
+      ]
+    },
+    studio: {
+      title: 'Little Art Studio · Creative Studio', intro: 'Draw or add a photo, then turn the result to see it from different angles.',
+      play: [
+        ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Draw with the current brush or use + Photo to open an image from your device.'],
+        ['Make a cutout', ['#dotCutBtn',required('#finishCutBtn')], 'Tap Dot Cut and place points around what you want. Tap the first point to close the outline, or use Finish Cut after at least three points.'],
+        ['Inspect and save', '#doneBtn,#saveBtn', 'Tap Done and drag left or right to spin, or up and down to tilt. Save PNG exports the artwork.']
+      ],
+      tools: [
+        ['Colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose a solid brush color or Rainbow for changing colors as you draw.'],
+        ['Brush and Eraser', '#brushSize,#eraserBtn', 'Move Brush to set stroke width. Toggle Eraser to rub out ink.'],
+        ['Undo and Redo', '#undoBtn,#redoBtn', 'Step back or forward through drawing and angle changes. While Dot Cut is open, step through the points.'],
+        ['White, Black and Grid backgrounds', '#bgWhiteBtn,#bgBlackBtn,#bgGridBtn', 'Change the board background while keeping the drawing.'],
+        ['Spin Y, Tilt X and 0°', '#rotY,#rotX,#centerBtn', 'Spin turns the object left or right. Tilt tips it up or down. Tap 0° to reset the angles and depth.'],
+        ['Done', '#doneBtn', 'Done locks drawing for inspection. Drag with one finger to turn, or use two fingers to twist and adjust depth. Tap Done again to edit.'],
+        ['Add Photo', '#addPhotoBtn', 'Choose a photo from your device to place on the board.'],
+        ['Dot Cut and Finish Cut', ['#dotCutBtn',required('#finishCutBtn')], 'Tap around the area to keep. After at least three points, tap the first dot or Finish Cut.'],
+        ['Biometric Beam', '#scannerBtn', 'Turn on the light effect, then use two fingers on the board to see the beam between them.'],
+        ['Clear Cut and Clear All', '#clearCutBtn,#clearAllBtn', 'Clear Cut removes the current cutout. Clear All resets the studio.'],
+        ['Save PNG', '#saveBtn', 'Save the drawing or cutout as a PNG to your device.'],
+        ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
+      ]
+    },
+    apples: {
+      title: 'Counting Adventures · Apples', intro: 'Move apples from the tree into the basket.',
+      play: [['Move one apple', [art('[data-count-fruit]'),art('[data-count-drop="basket"]')], 'Drag an apple to the basket. Continue until you reach the target total.']],
+      tools: [['Count and progress', sample('#item-progress-strip .item-chip'), 'The goal is the total in the basket. The apples already collected count toward the next total.']]
+    },
+    carrots: {
+      title: 'Counting Adventures · Carrots', intro: 'Feed the rabbit one carrot at a time.',
+      play: [['Move one carrot', [art('[data-count-fruit]'),art('[data-count-drop="rabbit"]')], 'Drag carrots from the garden to the rabbit until you reach the target total.']],
+      tools: [['Count and progress', sample('#item-progress-strip .item-chip'), 'The goal is the total fed to the rabbit, including the carrots already collected.']]
+    },
+    train: {
+      title: 'Counting Adventures · Number Train', intro: 'Find the carriage with the number SaNa asks for.',
+      play: [['Choose a carriage', [art('[data-count-choice]'),art('[data-train-engine]')], 'Tap the matching carriage. Wait briefly for the next number or carriage group.']],
+      tools: [['Number row', sample('#item-progress-strip .item-chip'), 'A tick records a number you’ve found.']]
+    },
+    abacus: {
+      title: 'Counting Adventures · Abacus', intro: 'Slide beads in either direction to count and subtract.',
+      play: [
+        ['Slide a bead or group', art('[data-bead-row]'), 'Drag along a row. Beads push their neighbors as you slide them.'],
+        ['Read the two sides', [art('[data-abacus-left]'),art('[data-abacus-right]')], 'Each row has ten beads. The ends show how many beads are on each side.']
+      ],
+      tools: [
+        ['Count monitor', [art('[data-color-label]'),art('[data-abacus-total]'),sample('#item-progress-strip .item-chip')], 'The row colors, number words, sums and total update as you move beads.'],
+        ['Abacus and Cookie Counting', options('#count-room-picker'), 'Switch between the abacus and the cookie-matching game.']
+      ]
+    },
+    cookies: {
+      title: 'Counting Adventures · Cookie Counting', intro: 'Match the holes in a cookie to the same number.',
+      play: [['Count, then match', [sample('[data-cookie-value]',2),sample('[data-cookie-spot]',2)], 'Drag a cookie onto the numbered pocket, or tap the cookie and then the pocket.']],
+      tools: [
+        ['Cookie shapes', '[data-cookie-shape]', 'Pick the shape of the cookies. The holes still give the number to match.'],
+        ['Score and Next batch', ['#cookie-score',required('[data-cookie-next]')], 'Check your match count. Next batch appears when the current batch is complete.'],
+        ['Abacus and Cookie Counting', options('#count-room-picker'), 'Switch between the cookie-matching game and the abacus.']
+      ]
+    },
+    puzzle: {
+      title: 'Picture Puzzle', intro: 'Build a picture from its pieces. The grid size follows the selected age.',
+      play: [
+        ['Choose a picture', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Tap SaNa for the built-in picture, or tap Picture to add one or more photos. Tap a thumbnail to play it.'],
+        ['Fit each piece', [sample('[data-puzzle-tile]:not([hidden])',2),sample('[data-puzzle-target]',2)], 'Drag a piece into its pocket, or tap the piece and then its matching pocket.']
+      ],
+      tools: [
+        ['SaNa, Picture and thumbnails', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Switch between the built-in puzzle and photos from this device. Scroll the thumbnail row for more.'],
+        ['Look and Play', '#puzzle-preview', 'Look shows the full picture. Tap Play to return to the pieces.'],
+        ['Numbers', '#puzzle-numbers', 'Show or hide matching numbers on the pieces and pockets.'],
+        ['Grid and Placed', '#puzzle-grid-label,#puzzle-placed', 'Ages 2–5 use grids from 2×2 to 5×5. Placed shows how many pieces have been fitted.'],
+        ['Again', '#puzzle-again', 'Reshuffle the current picture and return its pieces to the tray.'],
+        ['Remove', required('#puzzle-remove'), 'Remove an added photo from the game. If the thumbnails show ×, tap the one to remove or choose Cancel. The built-in SaNa picture stays.']
+      ]
+    },
+    glossy: {
+      title: 'Glossy Blocks', intro: 'Choose pieces from Stores and build with them on the Assemble board.',
+      play: [
+        ['Choose a collection', '#glossy-category-toggle', 'Open Blocks to choose a collection. Use Previous and Next to see more pieces.'],
+        ['Place and move pieces', preview('[data-glossy-item]',{art:true,limit:3}), 'Drag from Stores to Assemble, or tap a block and then its destination. Select a placed piece to move or edit it.']
+      ],
+      tools: [
+        ['Blocks', ['#glossy-category-toggle',preview('#glossy-category',{hidden:true,menu:'#glossy-category-toggle'})], 'Open the Blocks menu to switch to another collection.'],
+        ['Count, Previous and Next', '#glossy-inventory,#glossy-store-prev,#glossy-store-page-label,#glossy-store-next', 'Browse the shelf. The count shows how many pieces are in the current collection.'],
+        ['Look', '#glossy-look', 'When available, Look shows the completed reference. Back to build returns to your pieces.'],
+        ['Colour', ['#glossy-colour-toggle',required('#glossy-colour'),required('[data-glossy-colour]')], 'Pick a swatch or custom color for a selected block or for the next block you place.'],
+        ['Size', ['#glossy-size-toggle',preview('#glossy-axis',{hidden:true,options:true}),required('#glossy-decrease,#glossy-increase')], 'Select a piece and open Size. Choose Both, Width or Height and use − or + to change it.'],
+        ['Rotate and Flip', '#glossy-rotate-left,#glossy-rotate-right,#glossy-flip', 'Rotate the selected block by 45° in either direction, or mirror it left to right.'],
+        ['Grid and block count', '#glossy-grid,#glossy-count', 'Turn the grid on to snap pieces into cells, or off for free placement. The count shows the blocks in Assemble.'],
+        ['Remove and Clear', '#glossy-remove,#glossy-clear', 'Remove the selected piece or clear the board to start a fresh build.'],
+        ['Done, Edit and Save', '#glossy-finish,#glossy-snapshot', 'Finish the design, return to editing, or save a picture of the build.']
+      ]
+    },
+    machines: {
+      title: 'Kids Assemble Exploring', intro: 'Choose a model and fit its pieces together on the Assemble board.',
+      play: [
+        ['Choose a model', '#robot-category,#robot-store,#robot-variant', 'Choose a category and model from Stores. Use Parts or Connectors when that picker appears.'],
+        ['Place parts', sample('[data-robot-part]'), 'Drag pieces from the shelf to Assemble, or tap a shelf piece and then its destination. Look shows how the model fits together.'],
+        ['Select a piece or an area', options('#robot-selection-mode'), 'Tap part selects a piece. For Rectangle, drag a box. For Free, tap points and close the outline at the first dot. Drag inside either shape to move what it covers.']
+      ],
+      tools: [
+        ['Stores and model', [options('#robot-category'),options('#robot-store'),options('#robot-variant')], 'Choose a category, which parts to show, and a model. The choices change with age and category.'],
+        ['Shelf pages', '#robot-previous-page,#robot-page-label,#robot-next-page', 'Use Previous and Next to browse the available parts.'],
+        ['Look and Build', '#robot-look', 'See the assembled reference and return to your own build.'],
+        ['Tap part, Rectangle and Free', options('#robot-selection-mode'), 'Tap one whole part, drag a rectangle, or close a free outline at its first dot. Both area shapes select what they cover, including a portion of a part.'],
+        ['Move and pan', options('#robot-selection-mode'), 'Drag inside a closed outline to move its contents. Tap outside to clear it. In Tap part, drag a piece to move it or empty space to pan.'],
+        ['Copy, Paste, Remove and Clear', '#robot-copy,#robot-paste,#robot-remove,#robot-clear', 'Copy a part or outlined area, then Paste a duplicate. Remove deletes the selection. Clear empties the build after confirmation.'],
+        ['Color, Apply and Original', '#robot-color,#robot-apply-color,#robot-part-original', 'Choose and apply a color to the selection. Original restores its original appearance.'],
+        ['Bring to Front and Mirror', '#robot-bring-front,#robot-part-mirror', 'Move the selected part in front of other pieces, or flip the selection left to right.'],
+        ['45° turns and precise Turn', '#robot-rotate-left,#robot-rotate-right,#robot-turn-minus,#robot-turn-slider,#robot-turn-plus', 'Use ↶ or ↷ for 45° turns, tap − or + beside Turn for 1° steps, or drag Turn from 0° to 360°.'],
+        ['Undo and Redo', '#robot-transform-undo,#robot-transform-redo', 'Undo or redo transforms. Undoing the first move or turn of a cut restores the uncut artwork. While drawing a Free outline, these buttons step through its points.'],
+        ['Size and zoom', [options('#robot-part-axis'),'#robot-zoom-out,#robot-zoom-level,#robot-zoom-in'], 'With a selection, − and + resize it. For one part choose Both, Width or Height. With no selection they zoom the board. The percentage button resets size or zoom.'],
+        ['Fit and Grid', '#robot-view-fit,#robot-grid', 'Fit brings the design into view. Grid shows or hides the guide lines.'],
+        ['Done, Edit and Save', '#robot-done,#robot-snapshot', 'Done locks the build. Edit lets you adjust its pieces again. Save exports a picture.']
+      ]
+    }
+  };
+
+  const brushTools = [
+    ['Brush sizes', '[data-brush-size]', 'Choose the Small, Medium or Large stroke.'],
+    ['Colors and Rainbow', '[data-paint],#white-board-rainbow', 'Choose a color for your brush. Rainbow changes the colors along a White Board stroke.'],
+    ['Eraser', '#erase-paint', 'Erase ink or paint by rubbing over it. Select a color to start painting again.']
+  ];
+  const pictureTools = [
+    ['Brush Clean and Finger Paint', '#clean-mode,#paint-mode', 'Brush Clean washes the picture. Finger Paint lets you color it.'],
+    ['Picture thumbnails', sample('[data-brush-choice]:not(.white-board-choice)'), 'Tap a thumbnail to switch pictures. A tick shows a finished picture.'],
+    ['White Board', '.white-board-choice', 'Tap White Board to draw, trace, or open Creative Studio.']
+  ];
+
+  function currentRoom() {
+    if (!app || app.hasAttribute('data-creative-studio')) return 'studio';
+    const {view, age} = app.dataset;
+    if (view === 'brush') {
+      if (app.hasAttribute('data-white-board')) return 'board';
+      return document.getElementById('paint-mode').getAttribute('aria-pressed') === 'true' ? 'paint' : 'clean';
+    }
+    if (view === 'abacus') {
+      if (app.hasAttribute('data-cookie-room')) return 'cookies';
+      return ({2:'apples',3:'carrots',4:'train'})[age] || 'abacus';
+    }
+    return rooms[view] ? view : 'home';
+  }
+
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function makeTrigger(id) {
+    const button = element('button', 'guide-trigger');
+    button.id = id;
+    button.type = 'button';
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-controls','guide-panel');
+    button.setAttribute('aria-expanded','false');
+    const caret = element('span','','▾');
+    caret.setAttribute('aria-hidden','true');
+    button.append(element('span','','How to Play'),caret);
+    return button;
+  }
+
+  const trigger = makeTrigger('how-to-play');
+  let fullTrigger;
+  if (app) {
+    document.getElementById('update-app').after(trigger);
+    const ageRange = element('span','','Age 2 to 5');
+    ageRange.id = 'age-range';
+    ageRange.setAttribute('aria-label','Games for ages 2 to 5');
+    trigger.after(ageRange);
+    fullTrigger = makeTrigger('how-to-play-full');
+    app.querySelector('.play-mat').append(fullTrigger);
+  } else {
+    studioToolbar.append(trigger);
+  }
+
+  const shade = element('div');
+  shade.id = 'parent-guide';
+  shade.hidden = true;
+  shade.innerHTML = `
+    <section id="guide-panel" role="dialog" aria-modal="true" aria-labelledby="guide-title" tabindex="-1">
+      <header class="guide-header">
+        <h2 id="guide-title"></h2>
+        <button type="button" id="guide-close" aria-label="Close How to Play">Close <span aria-hidden="true">×</span></button>
+      </header>
+      <div class="guide-tabs" role="tablist" aria-label="How to Play sections"></div>
+    </section>`;
+  root.append(shade);
+  const panel = shade.querySelector('#guide-panel');
+  const title = shade.querySelector('#guide-title');
+  const closeButton = shade.querySelector('#guide-close');
+  const tablist = shade.querySelector('.guide-tabs');
+  const tabs = [];
+
+  for (const [key,label] of [['play','Play'],['tools','Controls'],['shared','Game buttons']]) {
+    if (key === 'shared' && !app) continue;
+    const tab = element('button','',label);
+    const page = element('div','guide-page');
+    tab.type = 'button';
+    tab.id = 'guide-tab-' + key;
+    tab.setAttribute('role','tab');
+    tab.setAttribute('aria-controls','guide-page-' + key);
+    page.id = 'guide-page-' + key;
+    page.setAttribute('role','tabpanel');
+    page.setAttribute('aria-labelledby',tab.id);
+    page.tabIndex = 0;
+    tabs.push({key,tab,page});
+    tablist.append(tab);
+    panel.append(page);
+    tab.addEventListener('click',() => activate(key));
+  }
+
+  function activate(key) {
+    for (const section of tabs) {
+      const active = section.key === key;
+      section.tab.setAttribute('aria-selected',String(active));
+      section.tab.tabIndex = active ? 0 : -1;
+      section.page.hidden = !active;
+      if (active) section.page.scrollTop = 0;
+    }
+  }
+
+  function controlName(source) {
+    const text = source.innerText?.trim() || source.textContent.trim();
+    const label = source.getAttribute('aria-label') || source.getAttribute('title') || source.alt || '';
+    return (text || label).replace(/\s+/g,' ');
+  }
+
+  let pictureCount = 0;
+  function artwork(source) {
+    const svg = source.matches('svg') ? source : source.querySelector('svg');
+    const image = source.matches('img') ? source : source.querySelector('img');
+    if (image && !svg) {
+      const photo = element('img','guide-art');
+      photo.src = image.currentSrc || image.src;
+      photo.alt = '';
+      return photo;
+    }
+    if (!svg && !source.ownerSVGElement) return null;
+    const visual = (svg || source).cloneNode(true);
+    let picture = visual;
+    if (!svg) {
+      const bounds = source.getBBox();
+      if (!bounds.width || !bounds.height) return null;
+      const padding = Math.max(bounds.width,bounds.height) * .035;
+      picture = document.createElementNS('http://www.w3.org/2000/svg','svg');
+      picture.setAttribute('viewBox',[bounds.x-padding,bounds.y-padding,bounds.width+2*padding,bounds.height+2*padding].join(' '));
+      visual.removeAttribute('transform');
+      picture.append(visual);
+    }
+    const nodes = [picture,...picture.querySelectorAll('*')];
+    const ids = new Map();
+    const prefix = 'guide-art-' + ++pictureCount + '-';
+    for (const node of nodes) {
+      if (node.id) ids.set(node.id,prefix + node.id);
+    }
+    for (const node of nodes) {
+      for (const {name,value} of [...node.attributes]) {
+        if (name === 'id') node.setAttribute(name,ids.get(value));
+        else if (/^(data-|aria-|on)/.test(name) || ['class','role','tabindex','focusable'].includes(name)) node.removeAttribute(name);
+        else if ((name === 'href' || name === 'xlink:href') && ids.has(value.slice(1))) node.setAttribute(name,'#' + ids.get(value.slice(1)));
+        else if (value.includes('url(#')) node.setAttribute(name,value.replace(/url\(#([^)]*)\)/g,(match,id) => ids.has(id) ? 'url(#' + ids.get(id) + ')' : match));
       }
-    });
-    return copy;
-  }
-  function preview(selector,{value,showOptions=false}={}){
-    const source=app.querySelector(selector);if(!source)return null;
-    const machine=shade.dataset.guideFor==='machines';
-    const holder=document.createElement('div');holder.className='guide-preview';holder.dataset.guideSource=selector;holder.setAttribute('role','img');holder.setAttribute('aria-label',source.getAttribute('aria-label')||source.textContent.trim()||'Game control');holder.inert=true;
-    let visual=copyVisual(source),width,height;
-    if(source instanceof SVGGraphicsElement&&source.tagName.toLowerCase()!=='svg'){
-      const box=source.getBBox(),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      width=Math.max(1,box.width+8);height=Math.max(1,box.height+8);svg.setAttribute('viewBox',`${box.x-4} ${box.y-4} ${width} ${height}`);
-      visual.removeAttribute('transform');visual.style.setProperty('transform','none','important');svg.append(visual);visual=svg;
-    }else{
-      const style=getComputedStyle(source);width=source.offsetWidth||parseFloat(style.width)||84;height=source.offsetHeight||parseFloat(style.height)||36;
     }
-    if(machine&&source instanceof HTMLSelectElement)width=Math.max(width,116);
-    const scale=Math.min(1,118/width,58/height);
-    Object.entries({position:'relative',inset:'auto',margin:'0',flex:'none',width:width+'px',height:height+'px','min-width':width+'px','min-height':height+'px','max-width':'none','max-height':'none',transform:`scale(${scale})`,'transform-origin':'center center'}).forEach(([key,value])=>visual.style.setProperty(key,value,'important'));
-    holder.style.width=Math.ceil(width*scale+4)+'px';holder.style.height=Math.ceil(height*scale+4)+'px';
-    visual.setAttribute('aria-hidden','true');holder.append(visual);
-    if(source instanceof HTMLSelectElement){
-      visual.value=value??source.value;
-      holder.setAttribute('aria-label',`${source.getAttribute('aria-label')||'Select'}: ${visual.selectedOptions[0]?.textContent||''}`);
-      if(showOptions){
-        const menu=document.createElement('ul');menu.className='guide-select-options';menu.setAttribute('aria-hidden','true');
-        for(const option of source.options){
-          const entry=document.createElement('li');entry.textContent=option.textContent;
-          const label=option.getAttribute('aria-label');
-          if(label&&label!==option.textContent)entry.append(` ${label}`);
-          entry.classList.toggle('guide-option-selected',option.value===visual.value);
-          menu.append(entry);
-        }
-        const example=document.createElement('div');example.className='guide-select-example';example.append(holder,menu);return example;
+    picture.classList.add('guide-art');
+    picture.setAttribute('aria-hidden','true');
+    return picture;
+  }
+
+  function displayControl(source) {
+    return source.matches('select') && source.nextElementSibling?.matches('.robot-picker')
+      ? source.nextElementSibling.querySelector('summary') : source;
+  }
+
+  function copyStyle(chip,source) {
+    const style = source.ownerDocument.defaultView.getComputedStyle(displayControl(source));
+    for (const property of ['background-color','background-image','border-color','color']) {
+      const value = style.getPropertyValue(property);
+      if (value && value !== 'rgba(0, 0, 0, 0)' && value !== 'none') chip.style.setProperty(property,value);
+    }
+  }
+
+  function visual(source,spec) {
+    const chip = element('span','guide-chip');
+    chip.dataset.guideSource = source.id ? '#' + source.id : spec.selector;
+    copyStyle(chip,source);
+    const name = controlName(source);
+    if (source.matches('input[type="color"],button[data-color],[data-paint],[data-glossy-colour]')) {
+      const color = source.matches('input') ? source.value : source.dataset.color || source.dataset.paint || source.dataset.glossyColour;
+      if (color && CSS.supports('color',color)) chip.style.backgroundColor = color;
+      chip.classList.add('guide-swatch');
+      chip.title = source.getAttribute('aria-label') || source.title || color || name;
+      chip.setAttribute('role','img');
+      chip.setAttribute('aria-label',chip.title || 'Color swatch');
+      return chip;
+    }
+    if (source.matches('input[type="range"]')) {
+      const name = source.labels?.[0]?.textContent.trim().replace(/:$/,'') || 'Turn';
+      const slider = element('span','guide-range');
+      const fraction = (Number(source.value)-Number(source.min))/(Number(source.max)-Number(source.min));
+      slider.style.setProperty('--guide-value',(fraction*100) + '%');
+      chip.append(element('span','',name),slider);
+      return chip;
+    }
+    if (source.matches('select')) {
+      const selected = source.selectedOptions[0]?.textContent.trim();
+      const labels = [...source.options].map(option => option.textContent.trim());
+      const hasVisibleTrigger = spec.menu && source.ownerDocument.querySelector(spec.menu)?.getClientRects().length;
+      if (!hasVisibleTrigger) chip.append(element('span','',selected || name),element('span','','▾'));
+      if (spec.menu || spec.options) chip.append(element('small','guide-menu-options',labels.join(' · ')));
+      return chip;
+    }
+    if (source.matches('[data-puzzle-tile],[data-puzzle-target]')) {
+      const style = source.ownerDocument.defaultView.getComputedStyle(source);
+      const tile = element('span','guide-puzzle-tile');
+      for (const property of ['background-image','background-position','background-size','background-color']) {
+        tile.style.setProperty(property,style.getPropertyValue(property));
+      }
+      tile.textContent = name;
+      tile.dataset.filled = source.dataset.filled || '';
+      chip.append(tile);
+      return chip;
+    }
+    const picture = artwork(source);
+    if (picture) {
+      chip.append(picture);
+      if (spec.art || source.matches('[data-activity],[data-robot-part],[data-brush-choice],.item-chip')) chip.classList.add('guide-photo');
+    }
+    const label = source.matches('[data-activity]') ? source.getAttribute('aria-label')?.split(':')[0] : name;
+    if (label && (!spec.art || !picture)) chip.append(element('span','',label));
+    if (spec.art && picture && label) chip.title = label;
+    return chip.hasChildNodes() ? chip : null;
+  }
+
+  function addRow(list,row,sourceDocument,onlyVisible) {
+    const [heading,sources,text] = row;
+    const visuals = element('div','guide-visuals');
+    const matches = new Set();
+    for (const target of [].concat(sources)) {
+      const spec = typeof target === 'string' ? {selector:target} : target;
+      const doc = spec.parent ? document : sourceDocument;
+      const nodes = [...(doc?.querySelectorAll(spec.selector) || [])].filter(node =>
+        !shade.contains(node) && (spec.hidden || displayControl(node).getClientRects().length)
+      ).slice(0,spec.limit);
+      for (const node of nodes) {
+        if (matches.has(node)) continue;
+        matches.add(node);
+        const example = visual(node,spec);
+        if (example) visuals.append(example);
       }
     }
-    if(machine&&source instanceof HTMLButtonElement&&parseFloat(getComputedStyle(source).fontSize)===0&&visual.textContent.trim()&&!visual.querySelector('svg,span')){
-      visual.style.setProperty('font-size','11px','important');
+    if (!visuals.childElementCount && onlyVisible) return;
+    const item = element('li','guide-row');
+    const words = element('div','guide-copy');
+    words.append(element('h3','',heading),element('p','',text));
+    if (visuals.childElementCount) item.append(visuals);
+    item.append(words);
+    list.append(item);
+  }
+
+  function fill(page,rows,source,{intro,onlyVisible = false} = {}) {
+    page.replaceChildren();
+    if (intro) page.append(element('p','guide-intro',intro));
+    const list = element('ul','guide-list');
+    rows.forEach(row => addRow(list,row,source,onlyVisible));
+    page.append(list);
+  }
+
+  function build() {
+    const key = currentRoom();
+    const guide = rooms[key];
+    const frame = app?.querySelector('#white-board-studio');
+    const source = key === 'studio' && frame ? frame.contentDocument : document;
+    shade.dataset.guideFor = key;
+    title.textContent = 'How to Play · ' + guide.title;
+    let tools = guide.tools || [];
+    if (key === 'board') tools = [
+      ...brushTools,
+      ['White Board','.white-board-choice','Tap White Board again to return to the painting pictures.'],
+      ...tools
+    ];
+    if (key === 'clean' || key === 'paint') tools = [...pictureTools,...brushTools];
+    if (key === 'studio' && !app) tools = tools.filter(([,spec]) => !spec.parent);
+    if (key !== 'home' && key !== 'studio') tools = tools.concat([
+      ['Difficulty','[data-level]','Choose Easy, Medium or Challenge where the game shows difficulty buttons.'],
+      ['Progress','#game-results','Check what you’ve completed in this round.'],
+      ['Retry art','#game-art-retry','Load the current game picture again when it fails to open.']
+    ]);
+    fill(tabs[0].page,guide.play,source,{intro:guide.intro});
+    fill(tabs[1].page,tools,source,{onlyVisible:key !== 'studio'});
+    if (app) {
+      let gameButtons = shared;
+      if (key === 'home') gameButtons = shared.slice(5);
+      if (key === 'board' || key === 'studio') gameButtons = shared.filter(([heading]) => heading !== 'Demo' && heading !== 'New');
+      fill(tabs[2].page,gameButtons,document,{onlyVisible:true});
     }
-    return holder;
+    activate('play');
   }
-  // Compact, recognizable control chips.  Use the live control's SVG or label
-  // where possible; the chips are inert and never take focus or trigger gameplay.
-  function controlChip(selector){
-    const source=app.querySelector(selector);
-    if(!source)return null;
-    const chip=document.createElement('span');chip.className='guide-control-chip';
-    const computed=getComputedStyle(source);
-    chip.style.backgroundColor=computed.backgroundColor==='rgba(0, 0, 0, 0)'?'#dcebdd':computed.backgroundColor;
-    chip.style.color=computed.color||'#173e35';
-    chip.style.borderColor=computed.borderColor||'#8aa67a';
-    const svg=source.matches('svg')?source:source.querySelector('svg');
-    if(svg){const icon=svg.cloneNode(true);icon.removeAttribute('id');icon.removeAttribute('class');icon.removeAttribute('style');icon.setAttribute('aria-hidden','true');chip.append(icon);}
-    let label='';
-    if(source.matches('select'))label=source.selectedOptions?.[0]?.textContent||source.getAttribute('aria-label')||'Select';
-    else if(source.matches('input[type=color]')){chip.classList.add('guide-color-chip');chip.style.backgroundColor=source.value;chip.setAttribute('aria-label','Color picker');}
-    else if(source.matches('button,input'))label=source.querySelector('[data-update-label]')?.textContent||source.textContent?.trim()||source.getAttribute('aria-label')||source.value||'';
-    else label=source.getAttribute('aria-label')||source.textContent?.trim()||'';
-    if(label){const span=document.createElement('span');span.textContent=label.slice(0,18);chip.append(span);}
-    if(!chip.childNodes.length)return null;
-    chip.setAttribute('aria-hidden','true');return chip;
+
+  let opener = trigger;
+  let held = [];
+  function close() {
+    if (shade.hidden) return;
+    shade.hidden = true;
+    for (const [node,inert] of held) node.inert = inert;
+    held = [];
+    opener.setAttribute('aria-expanded','false');
+    opener.focus({preventScroll:true});
   }
-  // Render the same real controls children see in the game, as inert snapshots.
-  function step(parent,sources,title,text,maxControls=3){
-    const item=document.createElement('li');item.className='guide-step';
-    const controls=document.createElement('div');controls.className='guide-pictures';
-    const selectors=Array.isArray(sources)?sources:[sources];
-    for(const source of selectors){
-      if(controls.childElementCount>=maxControls)break;
-      const options=typeof source==='string'?{selector:source}:source;
-      try{const visual=preview(options.selector,options);if(visual)controls.append(visual);}catch{/* An unavailable game control must not break the guide. */}
-    }
-    if(!controls.childElementCount){
-      const fallback=document.createElement('span');fallback.className='guide-control-cue';
-      fallback.textContent=title.replace(/^\d+\.\s*/,'').slice(0,22);controls.append(fallback);
-    }
-    const words=document.createElement('div');words.className='guide-words';
-    const heading=document.createElement('h3');heading.textContent=title;
-    const copy=document.createElement('p');copy.textContent=text;
-    words.append(heading,copy);item.append(controls,words);parent.append(item);
+
+  function open(event) {
+    opener = event.currentTarget;
+    app?.dispatchEvent(new Event('sana-guide-open'));
+    build();
+    held = [...root.children].filter(node => node !== shade).map(node => [node,node.inert]);
+    for (const [node] of held) node.inert = true;
+    shade.hidden = false;
+    opener.setAttribute('aria-expanded','true');
+    panel.focus({preventScroll:true});
   }
-  const list=parent=>{const ol=document.createElement('ol');ol.className='guide-steps';parent.append(ol);return ol;};
-  function machineGuide(notes){
-    const row=(sources,title,description)=>step(notes,sources,title,description,5);
-    row(['#robot-category','#robot-store','#robot-variant'],'Stores and models','Choose Robots or Cars, Parts or Connectors, then a model. Tap or drag a part into Assemble. Previous and Next show more parts.');
-    row({selector:'#robot-selection-mode',value:'part',showOptions:true},'Select and move','Choose Tap part. Tap a placed part and drag it. Drag empty space to pan the canvas.');
-    row({selector:'#robot-selection-mode',value:'rect'},'Rectangle selection','Draw around the centres of the parts you want. Drag inside the rectangle to move them together. Apply changes their color, and + / − resizes them in 5% steps. The parts stay separate.');
-    row([{selector:'#robot-selection-mode',value:'free'},{selector:'#robot-selection-mode',value:'oval'}],'Free Selection and Oval / Tube','Choose ▧ and start on the part you want to copy. Tap to place red points, then tap the green starting point to close the outline. Use Copy and Paste. With Oval / Tube, start on a part and drag.');
-    row(['#robot-copy','#robot-paste','#robot-remove','#robot-clear'],'Copy, Paste, Remove and Clear','Copy a selected part or outlined region, then Paste a separate copy. Remove deletes the selected part. Clear empties the canvas after confirmation.');
-    row(['#robot-color','#robot-apply-color','#robot-part-original'],'Color, Apply and Original','Select a part or rectangle, pick a color, and tap Apply. Reuse it on another selection with Apply. Original restores a part’s colors. Eyes, outlines, and metallic details keep their appearance.');
-    row(['#robot-rotate-left','#robot-rotate-right','#robot-part-mirror','#robot-part-axis'],'Rotate, Mirror and size','↶ and ↷ turn a part by 45°. Mirror flips it left to right. Choose Both, Width or Height before resizing a selected part with + / −.');
-    row(['#robot-zoom-out','#robot-zoom-in','#robot-zoom-level','#robot-view-fit','#robot-grid'],'Zoom, Fit and Grid','With the canvas selected, + / − zooms in 5% steps. Fit brings the assembly into view and keeps each part editable. Grid shows or hides guide lines.');
-    row([{selector:'#robot-store',value:'connectors'},'#robot-look'],'Connectors and Look','Connectors appear behind solid parts. Look shows the assembled model for reference. Build takes you back to your assembly.');
-    row(['#robot-done','#robot-snapshot','#again'],'Done, Edit, Save and New','Done freezes the assembly. Edit unlocks the individual parts and returns to Tap part. Save exports the picture. New starts a fresh assembly after confirmation.');
-  }
-  function common(parent,home=false){
-    const notes=list(parent);
-    if(home){
-      step(notes,'[data-activity="drag"]','1. Choose a game','Tap any game picture. The first six games appear together; Glossy Blocks is on the More games page.');
-      step(notes,['#first-games','#more-games'],'2. Browse the games','Tap More games to open Glossy Blocks. Back to first game returns to the six original games. The Games control returns to the page that contains your current game.');
-      step(notes,'#age-range','3. Choose an age inside a game','Age 2 to 5 is the shared age range. Open a game, then choose 2, 3, 4 or 5 in its header.');
-    }else{
-      if(app.classList.contains('immersive'))step(notes,'#exit-play','Return to all controls','Tap the square to leave fullscreen and reach age, Demo, Again, Back, Front and Games. Your current play stays.');
-      step(notes,'.parent-age','Age buttons','Choose a starting age from 2 to 5. Changing age begins a fresh round. Exit fullscreen first to see these buttons.');
-      step(notes,'#show-me','Demo','Tap once to watch SaNa show one action. The finger holds the object for one second, then acts. Tap Demo again to stop. Your real progress stays.');
-      step(notes,'#again','Again','Begin the current activity again. This resets its round.');
-      step(notes,['#game-back','#game-front'],'Back and Front','Visit the previous or next game or mode. This begins that activity.');
-      step(notes,'#game-home','Games','Return to the game-choice page.');
-      step(notes,app.classList.contains('immersive')?'#exit-play':'#fullscreen','Fullscreen square','Expand the play area. Tap the square again to return. Switching screen size keeps the current play.');
-    }
-    step(notes,'#sound','Sound','Tap to turn game sounds and Demo voice on or off. Green is on; the red crossed icon is off.');
-    step(notes,'#music-toggle','Music','Tap the music note to turn background music on or off. It is separate from game sounds.');
-    step(notes,'#vibration-toggle','Vibration','Tap the striped square to turn touch vibration on or off, on devices that support it.');
-    step(notes,'#update-app','Update','Check for the latest version. The number shows the version currently running. Updates finish without restarting an open game; return to Games to apply them.');
-    if(home)step(notes,'.brand','SaNa','Return to the welcome page for About, sharing and installation.');
-  }
-  function content(){
-    body.replaceChildren();const game=app.dataset.view,age=Number(app.dataset.age),paint=document.getElementById('paint-mode').getAttribute('aria-pressed')==='true';
-    const titles={home:'Choose a game',drag:'Drag shapes',bubbles:'Pop bubbles',slide:'Slide to reveal',brush:paint?'Finger paint':'Brush clean',abacus:age===2?'Count apples':age===3?'Count carrots':age===4?'Number train':'Count with the abacus',puzzle:'Picture Puzzle',glossy:'Glossy Blocks',machines:'Kids Assemble Exploring'};
-    shade.dataset.guideFor=game==='abacus'?({2:'count-apples',3:'count-carrots',4:'count-train',5:'count-beads'}[age]||'count-beads'):game;shade.dataset.guideMode=game==='brush'?(paint?'paint':'clean'):'';
-    document.getElementById('guide-title').textContent='How to Play · '+titles[game];
-    const lead=document.createElement('p');lead.className='guide-lead';lead.textContent=game==='home'?'Play together at your child’s pace. These notes match the controls on this page.':'Follow these steps together. The pictures below show the controls in this game.';body.append(lead);
-    if(game==='machines')lead.textContent=age===5?'Build and customize robots together.':age===4?'Build and customize Robotic Giraffe together.':'Explore the Stores menus. Assembly models for this age are coming later.';
-    if(game==='home'){common(body,true);return;}
-    const notes=list(body);
-    if(game==='drag'){
-      step(notes,'[data-piece]','1. Pick a shape','Touch and drag a shape toward the matching shadow.');
-      step(notes,'[data-target]','2. Fit it into its pocket','Release inside the matching shadow and the shape fits. You can also tap a shape, then its shadow.');
-      step(notes,'#item-progress-strip .item-chip','3. Follow the picture row','The matching picture ticks when it is fitted. More shapes appear as the set is finished.');
-    }else if(game==='bubbles'){
-      step(notes,['[data-bubble-mode="plain"]','[data-bubble-mode="numbers"]','[data-bubble-mode="letters"]','[data-bubble-mode="shapes"]'],'1. Choose what to pop','Plain gives free popping. 1–20, A–Z and Shapes collect the matching items. Choosing a mode starts a fresh collection.');
-      step(notes,'[data-bubble]','2. Tap or sweep across a balloon','It grows briefly, splashes and disappears. Missed items come round again.');
-      step(notes,'#item-progress-strip .item-chip','3. Watch the collection','The matching thumbnail changes as an item is popped. Plain shows recent pops.');
-      step(notes,['[data-bubble-speed="slow"]','[data-bubble-speed="medium"]','[data-bubble-speed="fast"]'],'Speed','Slow, Medium and High change how quickly the balloons travel. Yellow marks the selected choice.');
-      step(notes,['[data-bubble-size="small"]','[data-bubble-size="medium"]','[data-bubble-size="large"]'],'Size','Small, Medium and Large change balloon size and how many fit safely. Yellow marks the selected choice.');
-    }else if(game==='slide'){
-      step(notes,'[data-cave-door]','1. Open the door','Slide the door to the right to reveal the hidden friend.');
-      step(notes,'[data-slide-peek]','2. Try SaNa peek-a-boo','Tap the SaNa eye tab to open or close the door without dragging.');
-      step(notes,'[data-slide-door-action]','3. Close and continue','Slide left to close the open door. After the short pause, the next hidden friend is ready.');
-      step(notes,'#item-progress-strip .item-chip','Picture row','Shows the friends in this set and the ones already discovered.');
-    }else if(game==='brush'){
-      step(notes,['#clean-mode','#paint-mode'],'1. Choose Brush clean or Finger paint','Brush clean washes the muddy picture. Finger paint colors inside the picture. Changing mode begins that picture again.');
-      step(notes,'#item-progress-strip [data-brush-choice]','2. Choose a picture','Tap a picture thumbnail to choose what to clean or paint. A completed picture receives a tick.');
-      step(notes,['[data-brush-size="small"]','[data-brush-size="medium"]','[data-brush-size="large"]'],'3. Choose brush size','Small, Medium or Large changes the width of your finger’s brush.');
-      step(notes,'[data-paint]','4. Choose a color','Tap a color, then move your finger over the object. In Brush clean it colors the cleaning brush; in Finger paint it colors the picture.');
-      if(paint)step(notes,'#erase-paint','Eraser','Tap Eraser and rub over paint to remove it. Tap a color to paint again.');
-    }else if(game==='abacus'&&(age===2||age===3)){
-      const apple=age===2;
-      step(notes,'[data-count-fruit]','1. Move one '+(apple?'apple':'carrot'),apple?'Drag one apple from the tree into the basket.':'Drag one carrot from the garden to the rabbit.');
-      step(notes,apple?'[data-count-drop="basket"]':'[data-count-drop="rabbit"]','2. Keep counting together','Each successful move adds one to the running collection. The next target keeps the objects already collected.');
-      step(notes,'#item-progress-strip .item-chip','3. Wait for the next count','The number shows the total to reach, not how many extra objects to add. Watch the collected objects during the short pause, then continue.');
-    }else if(game==='abacus'&&age===4){
-      step(notes,'[data-count-choice]','1. Find the requested number','Read the number in the top instruction, then tap the carriage showing that number.');
-      step(notes,'#item-progress-strip .item-chip','2. Watch the number grow and tick','The selected number enlarges, then the completed thumbnail ticks. After the short pause, the next number is ready.');
-      step(notes,'[data-train-engine]','3. Continue with SaNa Express','Carriage groups change as you finish them. Their numbers stay fixed.');
-    }else if(game==='abacus'){
-      step(notes,'[data-bead-row]','1. Slide a bead or a group','Move beads along any row in either direction. Beads push their neighbors and settle at an end when released.');
-      step(notes,['[data-abacus-left]','[data-abacus-right]'],'2. Count both sides','The two ends show how many beads are on each side. Every row has ten beads in total.');
-      step(notes,['[data-color-label]','[data-abacus-total]'],'3. Watch the monitor','The matching color, number word, sums and total update as beads move to the counted side. Move them back to subtract.');
-      step(notes,'#item-progress-strip .item-chip','4. Enjoy the rainbow','A color lights up when that row has counted beads. The rainbow is a monitor; you can keep sliding after it is full.');
-    }else if(game==='machines'){
-      if(age===5)machineGuide(notes);
-    }else if(game==='glossy'){
-      step(notes,'#glossy-category-toggle','1. Choose blocks','Open Blocks to choose Shapes, Letters, Numbers or another collection. Swipe the Stores pages for more pieces. The number of choices increases with age.');
-      step(notes,'[data-glossy-item]','2. Build together','Drag a block into Assemble, or tap a block and then its destination. Grid snaps pieces into cells; turn Grid off to place them freely.');
-      step(notes,['#glossy-colour','#glossy-remove'],'3. Change your idea','Select a placed block to change its Colour, Rotate it 45°, adjust Size, or Remove it. Use Clear or Again to start over.');
-      step(notes,['#glossy-finish'],'4. Finish your design','Tap Done to celebrate your design. Use Demo to see an example without changing your blocks.');
-    }else if(game==='puzzle'){
-      step(notes,'#puzzle-upload','1. Add your pictures','Tap Picture and choose one or several images from the device. They stay in this browser; they are not uploaded.');
-      step(notes,'#puzzle-gallery [data-puzzle-choice]','2. Choose a thumbnail','Tap any picture in the top row. Swipe the row for more. Switching pictures keeps their placed pieces during this play session.');
-      step(notes,['[data-puzzle-tile]:not([hidden])','[data-puzzle-target]'],'3. Build the picture','Drag a piece from Pieces onto Your picture. It snaps into its correct pocket. Or tap a piece, then the right grid. Every piece is included.');
-      step(notes,'#puzzle-preview','Look','Preview the whole picture. Tap Play to return to your pieces without losing progress.');
-      step(notes,'#puzzle-numbers','Numbers','Show or hide the numbers on the pieces and their pockets.');
-      step(notes,'#puzzle-default','SaNa','Choose the built-in picture of SaNa eating a banana. Your added pictures stay in the thumbnail row.');
-      step(notes,'#puzzle-again','Again','Reshuffle the selected picture and put all its pieces back on the left.');
-      step(notes,['#puzzle-grid-label','#puzzle-placed'],'Grid and Placed','Ages 2, 3, 4 and 5 use 2×2, 3×3, 4×4 and 5×5 grids. Placed shows pieces already fitted out of the total. These two tabs report progress.');
-      step(notes,'#puzzle-remove','Remove','Remove the selected added picture. With SaNa open, tap Remove, then tap a photo marked ×. Cancel returns to normal choices. Remove also lets you stop a photo that is still loading. The locked Built-in label protects SaNa when no added photos remain. Original device images stay.');
-    }
-    const shared=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Shared controls: age, Demo, sound and navigation';shared.append(summary);common(shared);body.append(shared);
-  }
-  function close(){
-    if(shade.hidden)return;shade.hidden=true;held.forEach(([node,inert])=>node.inert=inert);held=[];
-    trigger.setAttribute('aria-expanded','false');fullTrigger.setAttribute('aria-expanded','false');opener.focus({preventScroll:true});
-  }
-  function open(event){
-    if(!shade.hidden){close();return;}opener=event.currentTarget;app.dispatchEvent(new Event('sana-guide-open'));content();
-    const header=app.querySelector('.topbar'),top=app.classList.contains('immersive')?8:header.offsetHeight+4;
-    shade.style.setProperty('--guide-top',top+'px');held=[...app.children].filter(node=>node!==shade).map(node=>[node,node.inert]);held.forEach(([node])=>node.inert=true);
-    shade.hidden=false;opener.setAttribute('aria-expanded','true');body.scrollTop=0;panel.focus({preventScroll:true});
-  }
-  trigger.addEventListener('click',open);fullTrigger.addEventListener('click',open);closeButton.addEventListener('click',close);
-  shade.addEventListener('click',event=>{if(event.target===shade){event.stopPropagation();close();}});
-  document.addEventListener('keydown',event=>{
-    if(shade.hidden)return;
-    if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}
-    else if(event.key==='Tab'){
-      const focusable=[...panel.querySelectorAll('button,summary,[tabindex="0"]')].filter(node=>!node.closest('.guide-preview')&&node.getClientRects().length&& !node.closest('details:not([open]) :not(summary)'));
-      const index=focusable.indexOf(document.activeElement),next=event.shiftKey?(index<=0?focusable.length-1:index-1):(index+1)%focusable.length;
-      event.preventDefault();event.stopImmediatePropagation();focusable[next]?.focus({preventScroll:true});
+
+  trigger.addEventListener('click',open);
+  fullTrigger?.addEventListener('click',open);
+  closeButton.addEventListener('click',close);
+  shade.addEventListener('click',event => {
+    if (event.target === shade) close();
+  });
+  document.addEventListener('keydown',event => {
+    if (shade.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      close();
+    } else if (event.key === 'Tab') {
+      const focusable = [closeButton,...panel.querySelectorAll('[aria-selected="true"],.guide-page:not([hidden])')];
+      const index = focusable.indexOf(document.activeElement);
+      const next = event.shiftKey ? (index <= 0 ? focusable.length-1 : index-1) : (index+1)%focusable.length;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      focusable[next].focus({preventScroll:true});
+    } else if (tablist.contains(document.activeElement) && ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+      const index = tabs.findIndex(({tab}) => tab === document.activeElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 :
+        (index+tabs.length+(event.key === 'ArrowLeft' ? -1 : 1))%tabs.length;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      activate(tabs[next].key);
+      tabs[next].tab.focus();
     }
   },true);
-  new MutationObserver(()=>{if(!shade.hidden)close();}).observe(app,{attributes:true,attributeFilter:['data-view','data-age']});
+
+  if (app) {
+    new MutationObserver(close).observe(app,{attributes:true,attributeFilter:['data-view','data-age','data-white-board','data-creative-studio','data-cookie-room']});
+    app.addEventListener('load',event => {
+      if (!shade.hidden && event.target.id === 'white-board-studio' && currentRoom() === 'studio') {
+        const active = tabs.find(({tab}) => tab.getAttribute('aria-selected') === 'true').key;
+        build();
+        activate(active);
+      }
+    },true);
+  }
 })();
