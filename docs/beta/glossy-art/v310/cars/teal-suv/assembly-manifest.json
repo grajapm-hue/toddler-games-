@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "teal-suv",
+  "label": "Teal SUV",
+  "age": 2,
+  "category": "cars",
+  "canvas": {
+    "width": 1507,
+    "height": 830
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 3,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.5123,
+  "parts": [
+    {
+      "order": 1,
+      "id": "body",
+      "name": "Car body",
+      "filename": "body.png",
+      "nativePng": "body.png",
+      "svg": "body.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 1463,
+        "height": 690
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "front-wheel",
+      "name": "Front wheel",
+      "filename": "front-wheel.png",
+      "nativePng": "front-wheel.png",
+      "svg": "front-wheel.svg",
+      "assemblyPosition": {
+        "x": 189,
+        "y": 500
+      },
+      "dimensions": {
+        "width": 300,
+        "height": 308
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "rear-wheel",
+      "name": "Rear wheel",
+      "filename": "rear-wheel.png",
+      "nativePng": "rear-wheel.png",
+      "svg": "rear-wheel.svg",
+      "assemblyPosition": {
+        "x": 1065,
+        "y": 501
+      },
+      "dimensions": {
+        "width": 294,
+        "height": 307
+      },
+      "zIndex": 2
+    }
+  ]
+}
