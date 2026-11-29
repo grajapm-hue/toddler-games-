@@ -144,11 +144,11 @@
     scene.after(room);
     const $=name=>room.querySelector('#robot-'+name),svg=$('board'),app=scene.closest('#app');
     let state=create(),active=false,selected=null,storePick=null,storeModel=null;
-    let page=0,pointer=null,ghost=null,look=false,demoTimer=null,demoActive=false,demoParts=[];
+    let page=0,pointer=null,ghost=null,look=false,demoMotion=null,demoActive=false,demoParts=[];
     let shelfPages=[[]],shelfScale=0,buildViewBeforeLook=null;
     let keyboard=false,cursor=null,canvasFrame=0,view=null,pendingLayout=false,grid=false;
     const touches=new Map(),masks=new Map();
-    let demoSavedView=null,picture=null,groupMode=false,editRevision=0,saveSerial=0,selectionStroke=null,selectedGroupIds=[];
+    let demoRestore=null,picture=null,groupMode=false,editRevision=0,saveSerial=0,selectionStroke=null,selectedGroupIds=[];
     let clipboard=null,slideTurn=null;
     const bringFront=$('bring-front');
     function activateOnTap(control,activate){
@@ -471,7 +471,7 @@
         const scale=shelfScale*defaultPartScale(part);
         return `<button type="button" style="grid-column:span ${span}" data-robot-part="${part.id}" aria-label="${esc(part.name)}" aria-pressed="${storePick===part}" ${state.locked||look||groupMode||demoActive?'disabled':''}><div class="robot-part-preview"><img src="${part.asset}" style="width:${part.width*scale}px;height:${part.height*scale}px" alt="" draggable="false"></div><span>${esc(part.name)}</span></button>`;
       }).join('');
-      $('page-label').textContent=`${page+1} / ${pageCount()}`;$('previous-page').disabled=state.locked||page===0;$('next-page').disabled=state.locked||page===pageCount()-1;
+      $('page-label').textContent=`${page+1} / ${pageCount()}`;$('previous-page').disabled=state.locked||demoActive||page===0;$('next-page').disabled=state.locked||demoActive||page===pageCount()-1;
     }
     const pieceImage=(part,placed,extra='')=>{const s=shapeOf(placed),cx=placed.x+part.width/2,cy=placed.y+part.height/2;return `<image href="${part.asset}" x="${placed.x}" y="${placed.y}" width="${part.width}" height="${part.height}" transform="translate(${cx} ${cy}) rotate(${s.angle}) scale(${s.baseScale*s.widthScale*(s.flipX?-1:1)} ${s.baseScale*s.heightScale}) translate(${-cx} ${-cy})" preserveAspectRatio="xMidYMid meet" ${extra}/>`;};
     function renderSelection(){
@@ -618,14 +618,14 @@
     function renderBoard(){
       svg.dataset.assembly=JSON.stringify(state.placed);
       svg.dataset.canvasBounds=JSON.stringify(view?viewport.rect(view):referenceBounds);
-      svg.innerHTML=look&&pose()?pose().parts.map(part=>pieceImage(part,referencePart(part),`data-robot-reference-part="${part.id}" pointer-events="none" aria-hidden="true"`)).join(''):placedByLayer(state).map(at=>pieceImage(at.part,at,`data-robot-placed="${at.id}" class="${selected===at.id?'robot-selected':''}" aria-label="${esc(at.part.name)}"`)).join('');
+      svg.innerHTML=demoActive?'':look&&pose()?pose().parts.map(part=>pieceImage(part,referencePart(part),`data-robot-reference-part="${part.id}" pointer-events="none" aria-hidden="true"`)).join(''):placedByLayer(state).map(at=>pieceImage(at.part,at,`data-robot-placed="${at.id}" class="${selected===at.id?'robot-selected':''}" aria-label="${esc(at.part.name)}"`)).join('');
       renderGrid();renderStroke();
       const at=selectedPart(),preview=storePick||at?.part;
       if(keyboard&&preview&&!look){
         const position={...(at||{baseScale:defaultPartScale(preview)}),x:cursor.x-preview.width/2,y:cursor.y-preview.height/2};
         svg.insertAdjacentHTML('beforeend',pieceImage(preview,position,'data-robot-keyboard-preview="" opacity=".5" style="pointer-events:none" aria-hidden="true"'));
       }
-      if(demoActive)svg.insertAdjacentHTML('beforeend',demoParts.map(({part,offset})=>pieceImage(part,referencePart(part,offset),'class="robot-demo-piece" pointer-events="none"')).join(''));
+      if(demoActive)svg.insertAdjacentHTML('beforeend',demoParts.map(part=>pieceImage(part,referencePart(part),'class="robot-demo-piece" pointer-events="none" aria-hidden="true"')).join(''));
       renderSelection();syncButtons();
     }
     function render(){renderShelf();renderBoard();}
@@ -678,8 +678,14 @@
     }
     function cancel(){
       const drawing=pointer?.kind==='selection';
-      stopGesture();if(storePick||drawing)deselect(true);clearTimeout(demoTimer);demoTimer=null;demoActive=false;demoParts=[];
-      if(demoSavedView){view=demoSavedView;demoSavedView=null;const r=svg.getBoundingClientRect();viewport.resize(view,r.width,r.height);renderView();}
+      stopGesture();if(storePick||drawing)deselect(true);
+      demoMotion?.stop();demoMotion=null;demoActive=false;demoParts=[];
+      if(demoRestore){
+        const saved=demoRestore;demoRestore=null;
+        view=saved.view;page=saved.page;
+        if(saved.look)setLook(true);
+        else {renderShelf();renderView();}
+      }
       document.getElementById('show-me')?.setAttribute('aria-pressed','false');
       if(active)renderBoard();
     }
@@ -1373,17 +1379,47 @@
       setTimeout(()=>URL.revokeObjectURL(url),30000);
       hint('Picture sent to your device’s downloads.');
     });
-    function demo(){
-      if(!ready()||state.locked||!view)return;if(demoActive){cancel();hint(buildHint());return;}
-      stopGesture();setLook(false);demoSavedView={...view,basis:{...view.basis}};viewport.reset(view);renderView();demoActive=true;demoParts=[];document.getElementById('show-me').setAttribute('aria-pressed','true');
-      const namedParts=['chest','head','upper_arm_L'].map(id=>pose().parts.find(p=>p.id===id)).filter(Boolean);
-      const sample=namedParts.length?namedParts:pose().parts.slice(0,3);let step=0;
-      const next=()=>{
-        if(!active||!demoActive)return;
-        if(step===sample.length){cancel();hint(buildHint());return;}
-        const part=sample[step++];demoParts.push({part,offset:150});renderBoard();hint(`Drag ${part.name.toLowerCase()} to a place you choose.`);
-        demoTimer=setTimeout(()=>{if(!demoActive)return;demoParts[demoParts.length-1].offset=0;renderBoard();demoTimer=setTimeout(next,900);},700);
-      };next();
+    async function demo(){
+      if(!ready()||state.locked||!view)return;
+      if(demoActive){cancel();hint(buildHint());return;}
+      stopGesture();
+      const wasLooking=look;
+      setLook(false);
+      demoRestore={view:{...view,basis:{...view.basis}},page,look:wasLooking};
+      viewport.reset(view);
+      demoActive=true;demoParts=[];
+      const motion=window.SaNaDemoMotion.start('assembly');
+      demoMotion=motion;
+      document.getElementById('show-me').setAttribute('aria-pressed','true');
+      renderView();renderBoard();
+
+      const preferred=['chest','head','upper_arm_L'].map(id=>pose().parts.find(part=>part.id===id)).filter(Boolean);
+      const sample=[...new Set([...preferred,...pose().parts])].slice(0,3);
+      for(const part of sample){
+        if(motion.signal.aborted)return;
+        const partPage=shelfPages.findIndex(items=>items.some(item=>item.part===part));
+        if(partPage<0)continue;
+        page=partPage;renderShelf();
+        const source=$('parts').querySelector('[data-robot-part="'+part.id+'"] img');
+        if(!source)continue;
+        svg.insertAdjacentHTML('beforeend',pieceImage(part,referencePart(part),'data-demo-landing="" visibility="hidden" aria-hidden="true"'));
+        const landing=svg.querySelector('[data-demo-landing]');
+        const from=source.getBoundingClientRect(),to=landing.getBoundingClientRect();
+        const sprite=source.cloneNode();
+        sprite.removeAttribute('style');
+        hint('Demo: pick up '+part.name.toLowerCase()+' in Stores.');
+        const flight=motion.carry(sprite,from,to);
+        source.style.visibility='hidden';
+        if(!await motion.pause(550))return;
+        hint('Demo: slide '+part.name.toLowerCase()+' into Assemble.');
+        if(!await flight.slide())return;
+        demoParts.push(part);flight.remove();
+        renderBoard();
+        hint('Demo: release '+part.name.toLowerCase()+' to place it.');
+        if(!await motion.pause(750))return;
+      }
+      hint('Demo: fit more parts together to finish the model.');
+      if(await motion.pause(1400)){cancel();hint(buildHint());}
     }
     function start(age){
       look=false;
@@ -1394,7 +1430,7 @@
     }
     function leave(){cancel();active=false;room.hidden=true;app?.classList.remove('robot-active');}
     window.addEventListener('blur',cancel);window.addEventListener('pagehide',cancel);window.addEventListener('orientationchange',cancelPointer);
-    window.addEventListener('resize',()=>{if(active)fitCanvas();});
+    window.addEventListener('resize',()=>{if(active){if(demoActive)cancel();fitCanvas();}});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
     window.addEventListener('keydown',event=>{if(active&&event.key==='Escape'){cancel();deselect();setLook(false);}});
     return {start,leave,cancel,demo,reset};

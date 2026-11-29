@@ -13,6 +13,7 @@
   const art = selector => preview(selector, {art: true, limit: 1});
   const boardMenu = ['#white-board-guide-trigger',preview('#white-board-guide',{hidden:true,menu:'#white-board-guide-trigger'})];
   const boardCharacters = sample('[data-board-guide]',5);
+  const boardCategory = name => required('#white-board-guide-menu [data-category="'+name+'"]');
 
   const shared = [
     ['Age 2, 3, 4 and 5', required('[data-age-option]'), 'Choose the age in the header. Changing age starts a fresh round with that age’s pictures and challenges.'],
@@ -83,40 +84,54 @@
       play: [['Choose a picture', sample('[data-brush-choice]:not(.white-board-choice)'), 'Tap a picture and move your finger or pointer inside its outline to paint.']]
     },
     board: {
-      title: 'Little Art Studio · White Board', intro: 'Draw freely on Blank Board or choose a letter, number or sign to trace.',
+      title: 'Little Art Studio · White Board',
+      intro: 'Use Blank Board to draw or open a practice page for a letter, number or sign.',
       play: [
-        ['Choose what to draw', boardMenu, 'Choose Blank Board to draw anywhere, or open Uppercase, Lowercase, Numbers or Signs. The choices follow your selected age.'],
-        ['Trace the character', [sample('[data-board-guide][aria-pressed="true"]',1),boardCharacters], 'Tap a character and follow its faint guide. For Dot, tap inside the circle. For Division, trace the bar and tap the two dots.']
+        ['Choose a board', boardMenu, 'Blank Board lets you write anywhere. Uppercase, Lowercase, Numbers and Signs open guided practice. Each age has its own set.'],
+        ['Draw or trace', [sample('[data-board-guide][aria-pressed="true"]',1),art('#white-board-template')], 'Pick a character to see its gray outline. Follow the numbered strokes and arrows. The guide keeps ink within the character. On Blank Board, drag anywhere to draw.'],
+        ['Watch the current board', '#white-board-demo', 'Tap Demo to see the current board drawn or traced. Select Eraser first to see how to erase. Tap Demo again to stop.']
       ],
       tools: [
-        ['Category and character tabs', [...boardMenu,boardCharacters], 'Switch between drawing and tracing. Tap a character to open its guide.'],
-        ['Direction marks', '#white-board-directions', 'Show or hide the tracing start points and arrows where the character has them.'],
-        ['Undo and Redo', '#white-board-undo,#white-board-redo', 'Undo takes back the last drawing action. Redo reapplies it.'],
-        ['Clear board', '#white-board-clear', 'Clear the ink from the current page and keep its tracing guide.'],
-        ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off on supported devices.'],
-        ['Board fullscreen', '#white-board-fullscreen', 'Expand the board. Use the fullscreen exit square to return.'],
-        ['Creative Studio', required('#white-board-studio-toggle'), 'Open the studio from Blank Board for photos, Dot Cut, Spin and Tilt. Tap Creative Studio again to return.']
+        ['Uppercase and Lowercase', [boardCategory('upper'),boardCategory('lower'),'#white-board-example-image','#white-board-example[data-kind="letter"] figcaption'], 'Choose a letter tab. For example, uppercase A and lowercase a have their own tracing pages. The example picture gives a word for the letter.'],
+        ['Numbers and apple examples', [boardCategory('numbers'),'#white-board-example[data-kind="quantity"] figcaption',sample('#white-board-quantity span',6)], 'Choose Numbers and a number tab. The apples beside the number show how many it stands for. Count them before tracing the number.'],
+        ['Signs, Dot and Division', [boardCategory('signs'),sample('[data-board-guide]:is([data-board-guide="●"],[data-board-guide="÷"],[data-board-guide="+"])',3)], 'Choose Signs for the current age. Tap inside Dot. For Division, trace the bar and tap once above and once below it.'],
+        ['Direction marks', [required('#white-board-directions'),art('#white-board-order')], 'Turn numbered start marks and arrows on or off where they appear. Follow the directions to trace letters, numbers and signs with strokes.'],
+        ['Eraser on a guide', '#erase-paint', 'Rub over your ink to remove it. The gray outline stays ready for tracing. Tap a color or Rainbow to draw again.'],
+        ['Undo and Redo', '#white-board-undo,#white-board-redo', 'Undo removes your last mark, erasure or clear action. Redo reapplies it. Each practice page has its own ink and history while you play.'],
+        ['Clear board', '#white-board-clear', 'Clear the current page’s ink. The guide and its example stay. Use Undo to bring the ink back.'],
+        ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off for supported devices.'],
+        ['Board fullscreen', '#white-board-fullscreen,#exit-play', 'Expand the board. Tap the exit square to bring back the rest of the playroom.'],
+        ['White Board Demo', '#white-board-demo', 'The example follows the current drawing or tracing page and shows erasing if the Eraser is on. Your marks and history stay ready to continue.'],
+        ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
       ]
     },
     studio: {
-      title: 'Little Art Studio · Creative Studio', intro: 'Draw or add a photo, then turn the result to see it from different angles.',
+      title: 'Little Art Studio · Creative Studio',
+      intro: 'Draw or add a photo, cut out a shape and inspect it in 2.5D.',
       play: [
-        ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Draw with the current brush or use + Photo to open an image from your device.'],
-        ['Make a cutout', ['#dotCutBtn',required('#finishCutBtn')], 'Tap Dot Cut and place points around what you want. Tap the first point to close the outline, or use Finish Cut after at least three points.'],
-        ['Inspect and save', '#doneBtn,#saveBtn', 'Tap Done and drag left or right to spin, or up and down to tilt. Save PNG exports the artwork.']
+        ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color, drag to draw, or tap + Photo to pick an image on your device.'],
+        ['Make a cutout', ['#dotCutBtn',required('#finishCutBtn')], 'Place the green start point, then at least two more points around the area. Return to the green point or tap Finish Cut.'],
+        ['Turn the artwork', '#rotY,#rotX,#doneBtn', 'Try Spin Y and Tilt X. Tap Done to use finger or pointer gestures to see another angle.'],
+        ['Watch a practice demo', [options('#studio-demo-topic'),'#studio-demo-start'], 'Choose Draw & erase, Photo, cut & turn, or Light Beam, then tap Demo. Choose Stop Demo whenever you want to return.']
       ],
       tools: [
-        ['Colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose a solid brush color or Rainbow for changing colors as you draw.'],
-        ['Brush and Eraser', '#brushSize,#eraserBtn', 'Move Brush to set stroke width. Toggle Eraser to rub out ink.'],
-        ['Undo and Redo', '#undoBtn,#redoBtn', 'Step back or forward through drawing and angle changes. While Dot Cut is open, step through the points.'],
-        ['White, Black and Grid backgrounds', '#bgWhiteBtn,#bgBlackBtn,#bgGridBtn', 'Change the board background while keeping the drawing.'],
-        ['Spin Y, Tilt X and 0°', '#rotY,#rotX,#centerBtn', 'Spin turns the object left or right. Tilt tips it up or down. Tap 0° to reset the angles and depth.'],
-        ['Done', '#doneBtn', 'Done locks drawing for inspection. Drag with one finger to turn, or use two fingers to twist and adjust depth. Tap Done again to edit.'],
-        ['Add Photo', '#addPhotoBtn', 'Choose a photo from your device to place on the board.'],
-        ['Dot Cut and Finish Cut', ['#dotCutBtn',required('#finishCutBtn')], 'Tap around the area to keep. After at least three points, tap the first dot or Finish Cut.'],
-        ['Biometric Beam', '#scannerBtn', 'Turn on the light effect, then use two fingers on the board to see the beam between them.'],
-        ['Clear Cut and Clear All', '#clearCutBtn,#clearAllBtn', 'Clear Cut removes the current cutout. Clear All resets the studio.'],
-        ['Save PNG', '#saveBtn', 'Save the drawing or cutout as a PNG to your device.'],
+        ['Solid colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose one of the color dots for a solid stroke. Rainbow changes the color along the stroke. Choose a color again to return to solid ink.'],
+        ['Brush width', '#brushSize,#sizeVal', 'Move the Brush slider for a thinner or wider stroke. The number shows the current width.'],
+        ['Eraser', '#eraserBtn', 'Tap Eraser, then rub the area to remove. Choose a color or Rainbow to draw again.'],
+        ['Drawing history', '#undoBtn,#redoBtn', 'Undo and Redo step through drawing, photo, background and angle changes. In Dot Cut mode, these buttons become Undo dot and Redo dot.'],
+        ['Background', '#bgWhiteBtn,#bgBlackBtn,#bgGridBtn', 'Choose White, Black or Grid. Black makes the beam easier to see, and Grid gives you lines to draw against.'],
+        ['Add Photo', '#addPhotoBtn', 'Tap + Photo and use the device picker. The photo lands centered on the board. Draw on it, place a cutout around it, or inspect it in Done.'],
+        ['Green start and red cut points', '#dotCutBtn', 'Tap Dot Cut. Tap once for the green start, then tap around the picture to place red points. Use Undo dot and Redo dot to adjust the outline.'],
+        ['Finish Cut or Cancel cut', ['#dotCutBtn',required('#finishCutBtn')], 'After three points, tap the green point or Finish Cut to lift the outlined area into a separate object. Tap Cancel cut to leave the picture before cutting.'],
+        ['Spin Y slider', '#rotY,#yVal', 'Move Spin Y to rotate the object left or right. The degrees update as you move it.'],
+        ['Tilt X slider', '#rotX,#xVal', 'Move Tilt X to tip the object up or down. The degrees update as you move it.'],
+        ['Done and one-finger turn', '#doneBtn', 'Tap Done to lock editing. Drag left or right to spin and up or down to tilt. Tap Done again when you want to edit the board.'],
+        ['Two-finger twist and depth', '#doneBtn,#centerBtn', 'In Done, twist two fingers to spin. Spread or pinch them to adjust depth. Tap 0° to center the angles and depth.'],
+        ['Biometric Beam', '#scannerBtn', 'Turn on the light effect. Draw with one touch for a glow or hold and move two fingers for a light bridge. Pick a solid color or Rainbow for the beam.'],
+        ['Clear Cut', '#clearCutBtn', 'Clear the 2.5D object and center the angles. The artwork still on the board stays.'],
+        ['Clear All', '#clearAllBtn', 'Clear the board and cutout and reset the angles. Undo returns to the previous history entry.'],
+        ['Save PNG', '#saveBtn', 'Export the current board and its fitted cutout view, including the displayed angles.'],
+        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start'], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows dots, cutout, sliders and Done. Light Beam shows the glow and two-touch bridge.'],
         ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
       ]
     },
@@ -148,8 +163,12 @@
     },
     cookies: {
       title: 'Counting Adventures · Cookie Counting', intro: 'Match the holes in a cookie to the same number.',
-      play: [['Count, then match', [sample('[data-cookie-value]',2),sample('[data-cookie-spot]',2)], 'Drag a cookie onto the numbered pocket, or tap the cookie and then the pocket.']],
+      play: [
+        ['Count, then match', [sample('[data-cookie-value]',2),sample('[data-cookie-spot]',2)], 'Drag a cookie onto the numbered pocket, or tap the cookie and then the pocket.'],
+        ['Watch one match', '[data-cookie-demo]', 'Tap Demo beside the score. Count the holes, then watch the cookie slide into the matching number.']
+      ],
       tools: [
+        ['Cookie Counting Demo', '[data-cookie-demo]', 'Watch one of the remaining cookies move into its numbered pocket. The example leaves your score and matches as they were. Tap Demo again to stop.'],
         ['Cookie shapes', '[data-cookie-shape]', 'Pick the shape of the cookies. The holes still give the number to match.'],
         ['Score and Next batch', ['#cookie-score',required('[data-cookie-next]')], 'Check your match count. Next batch appears when the current batch is complete.'],
         ['Abacus and Cookie Counting', options('#count-room-picker'), 'Switch between the cookie-matching game and the abacus.']
@@ -193,6 +212,7 @@
       play: [
         ['Choose a model', '#robot-category,#robot-store,#robot-variant', 'Choose a category and model from Stores. Use Parts or Connectors when that picker appears.'],
         ['Place parts', sample('[data-robot-part]'), 'Drag pieces from the shelf to Assemble, or tap a shelf piece and then its destination. Look shows how the model fits together.'],
+        ['Watch parts slide from Stores', '#show-me', 'Tap Demo and watch the finger take parts from Stores, slide them to Assemble and release them into place. Your build returns when the sample ends.'],
         ['Select a piece or an area', options('#robot-selection-mode'), 'Tap part selects a piece. For Rectangle, drag a box. For Free, tap points and close the outline at the first dot. Drag inside either shape to move what it covers.']
       ],
       tools: [
@@ -347,6 +367,15 @@
       visual.removeAttribute('transform');
       picture.append(visual);
     }
+    if (source.matches('#white-board-template,#white-board-order')) {
+      const originals = [...source.querySelectorAll('path,circle,text')];
+      [...picture.querySelectorAll('path,circle,text')].forEach((node,index)=>{
+        const style = getComputedStyle(originals[index]);
+        for (const property of ['fill','stroke','stroke-width','stroke-dasharray','stroke-linecap','font-size']) {
+          node.style.setProperty(property,style.getPropertyValue(property));
+        }
+      });
+    }
     const nodes = [picture,...picture.querySelectorAll('*')];
     const ids = new Map();
     const prefix = 'guide-art-' + ++pictureCount + '-';
@@ -420,6 +449,19 @@
       chip.append(tile);
       return chip;
     }
+    if (source.matches('#white-board-example-image,#white-board-quantity span') || source.querySelector('.cookie-shape-image')) {
+      const picture = element('span','guide-picture-tile');
+      const original = source.querySelector('.cookie-shape-image') || source;
+      const style = getComputedStyle(original);
+      Object.assign(picture.style,{
+        backgroundImage:style.backgroundImage,
+        backgroundPosition:style.backgroundPosition,
+        backgroundSize:style.backgroundSize
+      });
+      chip.append(picture);
+      if (name) chip.append(element('span','',name));
+      return chip;
+    }
     const picture = artwork(source);
     if (picture) {
       chip.append(picture);
@@ -474,7 +516,7 @@
     title.textContent = 'How to Play · ' + guide.title;
     let tools = guide.tools || [];
     if (key === 'board') tools = [
-      ...brushTools,
+      ...brushTools.filter(([heading]) => heading !== 'Eraser'),
       ['White Board','.white-board-choice','Tap White Board again to return to the painting pictures.'],
       ...tools
     ];
@@ -509,7 +551,7 @@
 
   function open(event) {
     opener = event.currentTarget;
-    app?.dispatchEvent(new Event('sana-guide-open'));
+    root.dispatchEvent(new Event('sana-guide-open'));
     build();
     held = [...root.children].filter(node => node !== shade).map(node => [node,node.inert]);
     for (const [node] of held) node.inert = true;

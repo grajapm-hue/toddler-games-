@@ -84,7 +84,9 @@
     const spots=root.querySelector('[data-cookie-spots]');
     const message=root.querySelector('[data-cookie-status]');
     const next=root.querySelector('[data-cookie-next]');
+    const demoButton=root.querySelector('[data-cookie-demo]');
     let batch=0,selected=null,drag=null,muteClick=null,advanceTimer=null,shape='Round';
+    let demoMotion=null;
     installCookieArt();
     const lastOrder=new Map();
     const placed=new Set();
@@ -106,6 +108,7 @@
     }
 
     function setShape(name){
+      stopDemo();
       cancelDrag();
       shape=name;
       for(const button of shapeStrip.querySelectorAll('[data-cookie-shape]')){
@@ -154,6 +157,7 @@
       feedback();
       const done=placed.size===batches[batch].length;
       if(done){
+        demoButton.disabled=true;
         next.hidden=false;
         const last=batch===batches.length-1;
         next.textContent=last?'Play again':'Next batch';
@@ -175,6 +179,8 @@
     }
 
     function build(){
+      stopDemo();
+      demoButton.disabled=false;
       clearTimeout(advanceTimer);
       cancelDrag();
       placed.clear();
@@ -190,6 +196,7 @@
     }
 
     root.addEventListener('click',event=>{
+      if(event.target.closest('[data-cookie-value],[data-cookie-spot]'))stopDemo();
       const cookie=event.target.closest('[data-cookie-value]');
       if(cookie){
         if(muteClick===cookie&&event.detail!==0){muteClick=null;return;}
@@ -206,6 +213,7 @@
     tray.addEventListener('pointerdown',event=>{
       const button=event.target.closest('[data-cookie-value]');
       if(!button||button.disabled||!event.isPrimary||event.button!==0)return;
+      stopDemo();
       muteClick=null;
       drag={button,id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
     });
@@ -241,8 +249,52 @@
       if(button&&!root.hidden)setShape(button.dataset.cookieShape);
     });
 
+    function stopDemo() {
+      demoMotion?.stop();
+    }
+
+    async function demo(){
+      if(demoMotion){stopDemo();return;}
+      const cookie=tray.querySelector('button:not(:disabled)');
+      if(!cookie||root.hidden)return;
+      cancelDrag();
+      const value=Number(cookie.dataset.cookieValue);
+      const spot=spots.querySelector('[data-cookie-spot="'+value+'"]');
+      const texture=cookie.querySelector('svg:not(.cookie-placeholder)');
+      const sprite=texture.cloneNode(true);
+      const from=texture.getBoundingClientRect(),to=spot.getBoundingClientRect();
+      const size=Math.min(to.height,to.width)*.76;
+      const motion=window.SaNaDemoMotion.start('cookies');
+      demoMotion=motion;
+      demoButton.setAttribute('aria-pressed','true');
+      cookie.classList.add('cookie-demo');
+      const before=message.textContent;
+      const fly=motion.carry(sprite,from,{left:to.left+(to.width-size)/2,top:to.top+(to.height-size)/2,width:size,height:size});
+      texture.style.visibility='hidden';
+      cookie.querySelector('.cookie-placeholder').style.visibility='visible';
+      motion.signal.addEventListener('abort',()=>{
+        demoMotion=null;
+        clearHint();
+        texture.style.removeProperty('visibility');
+        cookie.querySelector('.cookie-placeholder')?.style.removeProperty('visibility');
+        demoButton.setAttribute('aria-pressed','false');
+        message.textContent=before;
+      },{once:true});
+      message.textContent='Demo: count '+value+' '+(value===1?'hole':'holes')+' in this cookie.';
+      if(!await motion.pause(1250))return;
+      spot.classList.add('cookie-demo');
+      message.textContent='Demo: drag the cookie to '+value+'.';
+      if(!await fly.slide())return;
+      message.textContent='Demo: '+value+' '+(value===1?'hole matches':'holes match')+' the number '+value+'. Now you try.';
+      if(await motion.pause(1700))stopDemo();
+    }
+
+    demoButton.addEventListener('click',demo);
+    window.addEventListener('resize',stopDemo);
+    window.addEventListener('pagehide',stopDemo);
+
     return {
-      cancelDrag,
+      cancelDrag,stopDemo,demo,
       reset(){batch=0;build();showShapes();},
       show(){
         if(!spots.childElementCount)build();
@@ -250,16 +302,7 @@
         showShapes();
         if(!next.hidden)queueNext();
       },
-      leave(){clearTimeout(advanceTimer);cancelDrag();clearHint();},
-      demo(){
-        clearHint();
-        const cookie=tray.querySelector('button:not(:disabled)');
-        if(!cookie)return;
-        const value=Number(cookie.dataset.cookieValue);
-        cookie.classList.add('cookie-demo');
-        spots.querySelector('[data-cookie-spot="'+value+'"]').classList.add('cookie-demo');
-        report('This cookie has '+value+' '+(value===1?'hole':'holes')+'. Match it to '+value+'.');
-      }
+      leave(){clearTimeout(advanceTimer);cancelDrag();stopDemo();clearHint();}
     };
   }
 

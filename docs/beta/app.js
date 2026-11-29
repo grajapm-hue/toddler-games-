@@ -491,11 +491,14 @@
   let boardStroke=null,activeBoard=null,traceMaskId=0;
   let selectedGuide='',previousBrushPaintMode=false,rainbowBrush=false;
   const rainbowButton=$('white-board-rainbow');
-  const studioButton=$('white-board-studio-toggle');
+  const studioButton=$('white-board-studio-toggle'),boardDemoButton=$('white-board-demo');
+  let boardDemo=null;
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
   function toggleCreativeStudio(open){
     finishBoardStroke();
+    stopBoardDemo();
+    if(!open)studioFrame.contentWindow?.SaNaStudioDemo?.stop();
     if(open){
       let frame=studiosByAge.get(state.age);
       if(!frame){
@@ -505,7 +508,7 @@
           frame.removeAttribute('src');
           whiteBoard.append(frame);
         }
-        frame.src='whiteboard-creative-studio.html?v320';
+        frame.src='whiteboard-creative-studio.html?v321';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -515,6 +518,7 @@
       }
     }
     app.toggleAttribute('data-creative-studio',open);
+    boardDemoButton.hidden=open||!onWhiteBoard();
     studioButton.setAttribute('aria-pressed',String(open));
     studioFrame.inert=!open;
     studioFrame.setAttribute('aria-hidden',String(!open));
@@ -746,13 +750,122 @@
     return guideHit.getImageData(x+hitCanvas.width/2,y+hitCanvas.height/2,1,1).data[3]>127;
   }
   function chooseBoardGuide(value){
+    stopBoardDemo();
     finishBoardStroke();
     selectedGuide=value;
     updateTracingGuide();
     selectAgeBoard();
     showBoardChoices();
-    hint(value==='●'?'Tap inside the circle to draw a dot.':value==='÷'?'Draw a flat line, then tap a dot above it and a dot below it.':value?'Trace the gray guide.':'Write or draw anywhere on the White Board.');
+    hint(boardGuideHint(value));
   }
+  function boardGuideHint(value){
+    if(value==='●')return 'Tap inside the circle to draw a dot.';
+    if(value==='÷')return 'Draw a flat line, then tap a dot above it and a dot below it.';
+    return value?'Trace the gray guide.':'Write or draw anywhere on the White Board.';
+  }
+
+  function stopBoardDemo(){
+    boardDemo?.stop();
+  }
+
+  async function playBoardDemo(){
+    if(boardDemo){stopBoardDemo();return;}
+    if(!onWhiteBoard()||app.hasAttribute('data-creative-studio'))return;
+    finishBoardStroke();
+    const motion=window.SaNaDemoMotion.start('white-board');
+    boardDemo=motion;
+    boardDemoButton.setAttribute('aria-pressed','true');
+    const layer=document.createElementNS(boardSurface.namespaceURI,'g');
+    layer.dataset.boardDemo='';
+    layer.setAttribute('aria-hidden','true');
+    layer.setAttribute('pointer-events','none');
+    if(selectedGuide){
+      layer.setAttribute('transform',guideArt.getAttribute('transform'));
+      layer.setAttribute('mask','url(#white-board-boundary)');
+    }
+    boardSurface.append(layer);
+    motion.signal.addEventListener('abort',()=>{
+      boardDemo=null;
+      layer.remove();
+      boardDemoButton.setAttribute('aria-pressed','false');
+      if(onWhiteBoard())hint(boardGuideHint(selectedGuide));
+    },{once:true});
+    const color=rainbowBrush?'url(#white-board-rainbow-ink)':state.paintColor;
+    const widths=selectedGuide?{small:2,medium:5,large:10}:{small:6,medium:14,large:44};
+    const {width,height}=boardSurface.viewBox.baseVal;
+    const point=(x,y)=>new DOMPoint(x,y).matrixTransform(layer.getScreenCTM());
+    const steps=selectedGuide?[...guideArt.querySelectorAll('.guide-interior,circle')]:[];
+    if(!steps.length){
+      const path=document.createElementNS(boardSurface.namespaceURI,'path');
+      path.setAttribute('d','M'+width*.3+' '+height*.6+' Q'+width*.48+' '+height*.22+' '+width*.65+' '+height*.56+' T'+width*.79+' '+height*.4);
+      path.setAttribute('fill','none');
+      layer.append(path);
+      steps.push(path);
+    }
+    const erasing=state.erase;
+    let eraseMask,previewInk;
+    if(erasing){
+      eraseMask=document.createElementNS(layer.namespaceURI,'mask');
+      eraseMask.id='white-board-demo-erase';
+      eraseMask.setAttribute('maskUnits','userSpaceOnUse');
+      eraseMask.innerHTML='<rect x="-4000" y="-4000" width="12000" height="12000" fill="white"/>';
+      previewInk=document.createElementNS(layer.namespaceURI,'g');
+      previewInk.setAttribute('mask','url(#white-board-demo-erase)');
+      layer.append(eraseMask,previewInk);
+    }
+    for(const step of steps){
+      if(motion.signal.aborted)return;
+      const ink=strokePath(erasing?'black':color,widths[state.brushSize]+(erasing?2:0));
+      const strokeTarget=erasing?eraseMask:layer;
+      if(step.tagName.toLowerCase()==='circle'){
+        const {cx,cy}=step;
+        const x=cx.baseVal.value,y=cy.baseVal.value;
+        const dot='M'+x+' '+y+'l.1 .1';
+        ink.setAttribute('d',dot);
+        if(erasing){
+          const visibleDot=strokePath('#287e78',widths[state.brushSize]);
+          visibleDot.setAttribute('d',dot);
+          previewInk.append(visibleDot);
+        }
+        motion.point(point(x,y));
+        hint(erasing?'Demo: tap over the ink to erase the dot.':'Demo: tap inside the dot.');
+        if(!await motion.pause(450))return;
+        strokeTarget.append(ink);
+      }else{
+        const length=step.getTotalLength();
+        const offset=step.transform.baseVal.numberOfItems?step.transform.baseVal.getItem(0).matrix:null;
+        const start=step.getPointAtLength(0);
+        const place=(p)=>offset?p.matrixTransform(offset):p;
+        const startPoint=place(new DOMPoint(start.x,start.y));
+        ink.setAttribute('d',step.getAttribute('d'));
+        if(step.hasAttribute('transform'))ink.setAttribute('transform',step.getAttribute('transform'));
+        if(erasing){
+          const visibleStroke=ink.cloneNode();
+          visibleStroke.setAttribute('stroke','#287e78');
+          visibleStroke.setAttribute('stroke-width',widths[state.brushSize]);
+          previewInk.append(visibleStroke);
+        }
+        motion.point(point(startPoint.x,startPoint.y));
+        hint(erasing?'Demo: drag the Eraser along the ink.':selectedGuide?'Demo: start at the mark and trace this stroke.':'Demo: press on the board and drag to draw a line.');
+        if(!await motion.pause(450))return;
+        ink.style.strokeDasharray=length+' '+length;
+        ink.style.strokeDashoffset=length;
+        strokeTarget.append(ink);
+        if(!await motion.animate(850,progress=>{
+          const p=step.getPointAtLength(length*progress),pos=place(new DOMPoint(p.x,p.y));
+          ink.style.strokeDashoffset=length*(1-progress);
+          motion.point(point(pos.x,pos.y));
+        }))return;
+      }
+      if(!await motion.pause(320))return;
+    }
+    hint('Demo: now try it on your board.');
+    if(await motion.pause(1100))stopBoardDemo();
+  }
+  boardDemoButton.addEventListener('click',playBoardDemo);
+  app.addEventListener('click',event=>{
+    if(boardDemo&&event.target.closest('button,select,input,summary')!==boardDemoButton)stopBoardDemo();
+  },true);
   guideSelect.addEventListener('change',()=>{
     updateGuidePicker();
     if(!onWhiteBoard())return;
@@ -800,6 +913,7 @@
       returnBoardControls();
     }
     studioButton.hidden=!active;
+    boardDemoButton.hidden=!active||app.hasAttribute('data-creative-studio');
     app.toggleAttribute('data-white-board',active);
     whiteBoard.hidden=!active;
     guideSelect.hidden=!active||Boolean(guideTrigger);
@@ -897,6 +1011,7 @@
     rainbow.gradient.setAttribute('y2',rainbow.y+20*dy/distance);
   }
   const boardResize=new ResizeObserver(()=>{
+    stopBoardDemo();
     finishBoardStroke();
     fitWhiteBoard();
   });
@@ -904,6 +1019,7 @@
   boardResize.observe(example);
   boardSurface.addEventListener('pointerdown',event=>{
     if(boardStroke||event.button!==0)return;
+    stopBoardDemo();
     if(!boardSurface.hasAttribute('viewBox'))fitWhiteBoard();
     const {x,y}=boardPoint(event);
     const tracing=Boolean(activeBoard.guide);
@@ -1989,6 +2105,9 @@
   });
   function stopDemo(){
     picturePuzzle.stopDemo();
+    cookies.stopDemo();
+    stopBoardDemo();
+    studioFrame.contentWindow?.SaNaStudioDemo?.stop();
     const restoreCountHint=demoActive&&state.activity==='abacus'&&(state.age===2||state.age===3);
     demoGeneration++;demoActive=false;clearTimeout(guideTimer);
     const resume=demoResume;demoResume=null;resume?.(false);
@@ -2039,6 +2158,11 @@
   }
   async function showMe(){
     if(onCookies()){cookies.demo();return;}
+    if(onWhiteBoard()){
+      if(app.hasAttribute('data-creative-studio'))studioFrame.contentWindow?.SaNaStudioDemo?.toggle();
+      else void playBoardDemo();
+      return;
+    }
     if(state.activity==='machines'){robots.demo();return;}
     if(state.activity==='glossy'){glossy.demo();return;}
     if(state.activity==='puzzle'){void picturePuzzle.demo();return;}
@@ -2317,7 +2441,12 @@
   window.addEventListener('pageshow',scheduleFrameFit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFrameFit();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();if(audio?.state==='running')audio.suspend().catch(()=>{});}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
   window.addEventListener('pagehide',()=>{stopBubbles();cancelGesture();clearEffects();if(audio?.state==='running')audio.suspend().catch(()=>{});});
-  app.addEventListener('sana-guide-open',()=>{picturePuzzle.stopDemo();if(demoActive)stopDemo();cancelGesture();});
+  app.addEventListener('sana-guide-open',()=>{
+    stopDemo();
+    if(state.activity==='machines')robots.cancel();
+    if(state.activity==='glossy')glossy.cancel();
+    cancelGesture();
+  });
   levelControls();soundButton();home();fitFrame();
   // Release a previous document's lock when the platform exposes it.
   try{screen.orientation?.unlock?.();}catch{/* Native rotation remains device controlled. */}

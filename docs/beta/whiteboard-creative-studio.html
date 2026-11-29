@@ -267,7 +267,16 @@
       .toolbar input[type="range"] { width:44px!important; }
     }
   </style>
-  <link rel="stylesheet" href="parent-guide.css?v320">
+  <link rel="stylesheet" href="parent-guide.css?v321">
+  <style>
+    #studio-demo-controls{display:inline-flex;align-items:center;gap:3px}
+    #studio-demo-controls[hidden]{display:none}
+    #studio-demo-topic{max-width:126px;min-height:24px;border:1px solid #8bad9d;border-radius:6px;background:#f7fff9;color:#173e35;font:600 11px system-ui}
+    #studio-demo-start{background:#ffe795;color:#3b2b03}
+    #studio-demo-layer{position:fixed;inset:0;z-index:50;background:#fff}
+    #studio-demo-frame{width:100%;height:100%;border:0;display:block}
+    #studio-demo-stop{position:absolute;bottom:8px;right:8px;z-index:2;background:#ffe795;color:#3b2b03;border:1px solid #9e7b36}
+  </style>
 </head>
 <body>
 
@@ -322,6 +331,14 @@
     <button type="button" id="clearCutBtn" class="btn btn-clear-cut">Clear Cut</button>
     <button type="button" id="clearAllBtn" class="btn btn-clear-all">Clear All</button>
     <button type="button" id="saveBtn" class="btn btn-save">Save PNG</button>
+    <div id="studio-demo-controls">
+      <select id="studio-demo-topic" aria-label="Creative Studio demo topic">
+        <option value="draw">Draw &amp; erase</option>
+        <option value="cut">Photo, cut &amp; turn</option>
+        <option value="beam">Light Beam</option>
+      </select>
+      <button type="button" id="studio-demo-start" class="btn" aria-label="Creative Studio Demo" aria-pressed="false">Demo</button>
+    </div>
   </div>
 
   <div id="guideBar">Ready — draw or add a photo, tap Done to lock &amp; spin/tilt by finger, then Save PNG</div>
@@ -336,6 +353,7 @@
   </div>
 
 
+  <script src="demo-motion.js?v321"></script>
   <script>
     (function () {
       const stage = document.getElementById('stage');
@@ -1029,33 +1047,27 @@
         const reader = new FileReader();
         reader.onload = (ev) => {
           const img = new Image();
-          img.onload = () => {
-            sourceCutCanvas = document.createElement('canvas');
-            sourceCutCanvas.width = logicalWidth;
-            sourceCutCanvas.height = logicalHeight;
-            const sCtx = sourceCutCanvas.getContext('2d');
-
-            const scale = Math.min(
-              (logicalWidth * 0.86) / img.width,
-              (logicalHeight * 0.86) / img.height
-            );
-            const w = img.width * scale;
-            const h = img.height * scale;
-            const ox = (logicalWidth - w) / 2;
-            const oy = (logicalHeight - h) / 2;
-
-            ctx.drawImage(img, ox, oy, w, h);
-            sCtx.drawImage(img, ox, oy, w, h);
-            captureSnapshot();
-
-            stopDotCut();
-            setGuide('Photo loaded. Draw on it, use Dot Cut, or tap Done to spin and tilt.');
-          };
+          img.onload = () => placePhoto(img);
           img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
         imageInput.value = '';
       });
+
+      function placePhoto(img) {
+        sourceCutCanvas = document.createElement('canvas');
+        sourceCutCanvas.width = logicalWidth;
+        sourceCutCanvas.height = logicalHeight;
+        const scale = Math.min(logicalWidth * .86 / img.width, logicalHeight * .86 / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        const x = (logicalWidth - w) / 2, y = (logicalHeight - h) / 2;
+        ctx.drawImage(img, x, y, w, h);
+        sourceCutCanvas.getContext('2d').drawImage(img, x, y, w, h);
+        captureSnapshot();
+        stopDotCut();
+        setGuide('Photo loaded. Draw on it, use Dot Cut, or tap Done to spin and tilt.');
+        return {x,y,w,h};
+      }
 
       function startDotCut() {
         if (isDoneLocked) return;
@@ -1122,10 +1134,10 @@
         if (lassoPoints.length >= 3) performCutout(lassoPoints);
       });
 
-      lassoCanvas.addEventListener('pointerdown', (e) => {
-        if (isDoneLocked || !isLassoMode) return;
-        const pt = getCoords(e, lassoCanvas);
+      lassoCanvas.addEventListener('pointerdown', (e) => addCutPoint(getCoords(e, lassoCanvas)));
 
+      function addCutPoint(pt) {
+        if (isDoneLocked || !isLassoMode) return;
         if (lassoPoints.length >= 3) {
           const d = Math.hypot(pt.x - lassoPoints[0].x, pt.y - lassoPoints[0].y);
           if (d <= 26) {
@@ -1147,7 +1159,7 @@
           finishCutBtn.style.display = 'inline-flex';
           setGuide('Step 3: Tap the GREEN dot (or "Finish Cut") to cut out');
         }
-      });
+      }
 
       function renderDots() {
         lassoCtx.clearRect(0, 0, logicalWidth, logicalHeight);
@@ -1394,8 +1406,208 @@
         }
       });
 
+      const demoButton = document.getElementById('studio-demo-start');
+      const demoTopic = document.getElementById('studio-demo-topic');
+      const demoControls = document.getElementById('studio-demo-controls');
+      const toolbar = document.getElementById('toolbar');
+      const sampleFrame = window.frameElement;
+      const demoSample = sampleFrame?.id === 'studio-demo-frame'
+        ? new URLSearchParams(location.search).get('sana-demo') : null;
+      let demoLayer = null;
+
+      function stopStudioDemo() {
+        if (!demoLayer) return;
+        const focused = demoLayer.contains(document.activeElement);
+        demoLayer.remove();
+        demoLayer = null;
+        toolbar.inert = stage.inert = false;
+        demoButton.setAttribute('aria-pressed','false');
+        if (focused) demoButton.focus({preventScroll:true});
+      }
+
+      function toggleStudioDemo() {
+        if (demoLayer) {stopStudioDemo();return;}
+        const url = new URL(location.href);
+        url.searchParams.set('sana-demo',demoTopic.value);
+        const frame = document.createElement('iframe');
+        frame.id = 'studio-demo-frame';
+        frame.title = 'Creative Studio practice demonstration';
+        frame.src = url.href;
+        const stop = document.createElement('button');
+        stop.type = 'button';
+        stop.id = 'studio-demo-stop';
+        stop.className = 'btn';
+        stop.textContent = 'Stop Demo';
+        stop.addEventListener('click',stopStudioDemo);
+        demoLayer = document.createElement('div');
+        demoLayer.id = 'studio-demo-layer';
+        demoLayer.append(frame,stop);
+        demoButton.setAttribute('aria-pressed','true');
+        toolbar.inert = stage.inert = true;
+        document.body.append(demoLayer);
+        stop.focus({preventScroll:true});
+      }
+
+      if (demoSample) {
+        demoControls.hidden = true;
+        toolbar.inert = stage.inert = true;
+        requestAnimationFrame(() => { void playStudioSample(demoSample); });
+      } else {
+        window.SaNaStudioDemo = {
+          toggle:toggleStudioDemo,
+          stop:stopStudioDemo,
+          finish(frame) {
+            if (frame && frame.parentElement === demoLayer) stopStudioDemo();
+          }
+        };
+        demoButton.addEventListener('click',toggleStudioDemo);
+        document.body.addEventListener('sana-guide-open',stopStudioDemo);
+        window.addEventListener('resize',stopStudioDemo);
+        window.addEventListener('pagehide',stopStudioDemo);
+      }
+      document.addEventListener('keydown',event => {
+        if (event.key !== 'Escape') return;
+        if (demoSample) window.parent.SaNaStudioDemo.stop();
+        else if (demoLayer) stopStudioDemo();
+      });
+
+      // The temporary studio has its own canvas and undo history. Its demo uses
+      // the same drawing, cutting, photo placement and rotation code as play.
+      async function playStudioSample(topic) {
+        const motion = window.SaNaDemoMotion.start('studio');
+        const center = window.SaNaDemoMotion.center;
+        window.addEventListener('pagehide',motion.stop,{once:true});
+        const phase = (key,caption) => {
+          stage.dataset.studioDemoPhase = key;
+          setGuide('Demo: ' + caption);
+        };
+        const screen = ({x,y}) => {
+          const box = canvas.getBoundingClientRect();
+          return {x:box.left+x,y:box.top+y};
+        };
+        const at = (x,y) => ({x:x*logicalWidth,y:y*logicalHeight});
+        async function use(button,key,caption) {
+          motion.point(center(button));
+          phase(key,caption);
+          if (!await motion.pause(650)) return false;
+          button.click();
+          phase(key,caption);
+          return motion.pause(520);
+        }
+        async function mark(points,key,caption) {
+          phase(key,caption);
+          motion.point(screen(points[0]));
+          if (!await motion.pause(350)) return false;
+          let last=points[0];
+          for (const end of points.slice(1)) {
+            const start=last;
+            if (!await motion.animate(350,t => {
+              const from=last;
+              const {x,y}=start;
+              const next={x:x+(end.x-x)*t,y:y+(end.y-y)*t};
+              drawStroke(from.x,from.y,next.x,next.y);
+              last=next;
+              motion.point(screen(next));
+            })) return false;
+          }
+          captureSnapshot();
+          return motion.pause(400);
+        }
+        async function setAngle(slider,target,key,caption) {
+          phase(key,caption);
+          const value=slider.valueAsNumber;
+          const {left,top,width,height}=slider.getBoundingClientRect();
+          const min=Number(slider.min),max=Number(slider.max);
+          await motion.animate(800,progress => {
+            slider.value=Math.round(value+(target-value)*progress);
+            slider.dispatchEvent(new Event('input'));
+            setGuide('Demo: '+caption+' '+slider.value+'°');
+            motion.point({x:left+width*(slider.valueAsNumber-min)/(max-min),y:top+height/2});
+          });
+          slider.dispatchEvent(new Event('change'));
+          return motion.pause(520);
+        }
+
+        try {
+          if (topic==='cut') {
+            motion.point(center(addPhotoBtn));
+            phase('photo','Use + Photo to pick an image. Here is a sample from SaNa.');
+            if (!await motion.pause(1150)) return;
+            const image=new Image();
+            image.src='sana-puppy-v199-192.png';
+            await image.decode();
+            const box=placePhoto(image);
+            if (!await use(dotCutBtn,'dot-cut','Choose Dot Cut and place the first green point.')) return;
+            const points=[[.08,.16],[.9,.16],[.9,.91],[.08,.91]].map(([x,y])=>({x:box.x+box.w*x,y:box.y+box.h*y}));
+            for(const [index,point] of points.entries()){
+              motion.point(screen(point));
+              phase('cut-points',index===0?'Tap once for the green start point.':'Tap around the photo to place red points.');
+              if (!await motion.pause(455)) return;
+              addCutPoint(point);
+            }
+            if (!await use(undoBtn,'undo-dot','Undo dot removes the last point.')) return;
+            if (!await use(redoBtn,'redo-dot','Redo dot puts the point back.')) return;
+            if (!await use(finishCutBtn,'finish-cut','Tap Finish Cut or tap the green start point to lift the cutout.')) return;
+            if (!await setAngle(rotY,55,'spin','Drag Spin Y to turn left or right.')) return;
+            if (!await setAngle(rotX,25,'tilt','Drag Tilt X to tip up or down.')) return;
+            if (!await use(doneBtn,'done','Tap Done to lock the board for finger gestures.')) return;
+            const from=screen(at(.45,.45));
+            const gesture=(type,x,y)=>stage.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:x,clientY:y,bubbles:true}));
+            motion.point(from);
+            gesture('pointerdown',from.x,from.y);
+            phase('drag-tilt','Drag across and down to spin and tilt the locked object.');
+            if (!await motion.animate(950,t=>{
+              const x=from.x+logicalWidth*.22*t,y=from.y+logicalHeight*.2*t;
+              gesture('pointermove',x,y);motion.point({x,y});
+              setGuide('Demo: Drag to spin and tilt. '+rotY.value+'° / '+rotX.value+'°');
+            })) return;
+            gesture('pointerup',from.x,from.y);
+            if (!await use(centerBtn,'center','Tap 0° to center both angles and depth.')) return;
+            if (!await use(doneBtn,'edit','Tap Done again to unlock editing.')) return;
+          } else if (topic==='beam') {
+            if (!await use(bgBlackBtn,'background','Choose Black to see the glow clearly.')) return;
+            if (!await use(rainbowBtn,'rainbow','Choose Rainbow for a changing glow color.')) return;
+            if (!await use(scannerBtn,'beam','Turn on Biometric Beam. One touch glows. Two touches draw a light bridge.')) return;
+            const first=at(.34,.5),second=at(.64,.52);
+            let last=second;
+            motion.point(screen(first));
+            const moveSecond=motion.addPointer(screen(second));
+            activePointers.set(1,first);
+            drawStroke(first.x,first.y,first.x+.5,first.y+.5);
+            phase('two-touches','Hold one finger and move a second finger to draw the light bridge.');
+            if (!await motion.animate(1650,t=>{
+              const next=at(.64+.12*t,.52+.18*t);
+              moveSecond(screen(next));
+              activePointers.set(2,next);
+              drawStroke(last.x,last.y,next.x,next.y);
+              drawScannerBridge();
+              last=next;
+            })) return;
+            activePointers.clear();
+          } else {
+            if (!await use(bgGridBtn,'background','Choose Grid to guide your strokes.')) return;
+            if (!await use(rainbowBtn,'rainbow','Choose Rainbow to change color as you draw.')) return;
+            motion.point(center(brushSizeInput));
+            phase('brush','Move the Brush slider to make a wider line.');
+            if (!await motion.pause(680)) return;
+            brushSizeInput.value=25;
+            brushSizeInput.dispatchEvent(new Event('input'));
+            if (!await mark([at(.28,.59),at(.41,.38),at(.54,.61),at(.69,.4)],'draw','Drag across the board to draw.')) return;
+            if (!await use(eraserBtn,'eraser','Tap Eraser to remove a portion of the line.')) return;
+            if (!await mark([at(.44,.52),at(.52,.48),at(.59,.47)],'erase','Drag the eraser across the colored line.')) return;
+            if (!await use(undoBtn,'undo','Undo brings back what you erased.')) return;
+            if (!await use(redoBtn,'redo','Redo reapplies the eraser stroke.')) return;
+          }
+          phase('ready','Your own artwork is ready to edit.');
+          await motion.pause(1200);
+        } finally {
+          motion.stop();
+          window.parent.SaNaStudioDemo?.finish(sampleFrame);
+        }
+      }
+
     })();
   </script>
-  <script src="parent-guide.js?v320"></script>
+  <script src="parent-guide.js?v321"></script>
 </body>
 </html>

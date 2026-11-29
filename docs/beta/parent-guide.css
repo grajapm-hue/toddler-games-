@@ -98,3 +98,5 @@ body>#parent-guide{position:fixed;font:14px system-ui,sans-serif}
   #parent-guide .guide-tabs button,#guide-close{min-height:30px}
 }
 .guide-puzzle-tile{display:grid;place-items:center;width:26px;aspect-ratio:1;border:1px solid #799887;border-radius:4px;background-repeat:no-repeat;color:#173e35;text-shadow:0 0 4px white,0 0 4px white}
+
+.guide-picture-tile{display:block;width:32px;aspect-ratio:1;border-radius:5px;background-repeat:no-repeat}
