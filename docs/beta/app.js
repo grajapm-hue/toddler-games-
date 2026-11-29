@@ -637,7 +637,7 @@
     if(activeBoard?.guide)activeBoard.layer.setAttribute('transform',transform);
   }
   function updateDirections(){
-    directions.hidden=!selectedGuide;
+    directions.hidden=!selectedGuide||!guideOrder.querySelector('path,text');
     directions.setAttribute('aria-pressed',String(showDirections));
     guideOrder.style.display=showDirections?'':'none';
   }
@@ -751,7 +751,7 @@
     updateTracingGuide();
     selectAgeBoard();
     showBoardChoices();
-    hint(value==='÷'?'Draw a flat line, then tap a dot above it and a dot below it.':value?'Trace the gray guide.':'Write or draw anywhere on the White Board.');
+    hint(value==='●'?'Tap inside the circle to draw a dot.':value==='÷'?'Draw a flat line, then tap a dot above it and a dot below it.':value?'Trace the gray guide.':'Write or draw anywhere on the White Board.');
   }
   guideSelect.addEventListener('change',()=>{
     updateGuidePicker();
