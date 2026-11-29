@@ -33,9 +33,8 @@
     return {x:at.x+part.width/2-width/2,y:at.y+part.height/2-height/2,width,height};
   }
 
-  function selectionContains(mode,points,x,y){
-    const a=points[0],b=points.at(-1);
-    if(mode==='rect')return x>=Math.min(a.x,b.x)&&x<=Math.max(a.x,b.x)&&y>=Math.min(a.y,b.y)&&y<=Math.max(a.y,b.y);
+  const rectangleOutline=(a,b)=>[a,{x:b.x,y:a.y},b,{x:a.x,y:b.y}];
+  function selectionContains(points,x,y){
     let inside=false;
     for(let i=0,j=points.length-1;i<points.length;j=i++){
       const a=points[i],b=points[j];
@@ -123,7 +122,7 @@
             <h2 class="robot-assembly-heading">Assemble</h2><output id="robot-progress" class="robot-sr" aria-live="polite"></output>
             <div class="robot-tool-group"><button id="robot-look" type="button" class="soft-button" aria-pressed="false">Look</button><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selection counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selection clockwise 45 degrees">↷</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected parts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button></div>
             <div class="robot-tool-group"><button id="robot-zoom-out" class="soft-button" type="button" aria-label="Zoom out">−</button><button id="robot-zoom-level" class="soft-button" type="button" aria-label="Reset canvas to reference 100 percent">100%</button><button id="robot-zoom-in" class="soft-button" type="button" aria-label="Zoom in">+</button><button id="robot-view-fit" class="soft-button" type="button" aria-label="Fit the current assembly within the canvas" title="Fit assembly to screen">Fit</button><button id="robot-grid" class="soft-button" type="button" aria-pressed="false">Grid</button><button id="robot-done" type="button" class="soft-button" disabled>Done</button><button id="robot-snapshot" type="button" class="soft-button" disabled aria-label="Save picture" title="Save picture">Save</button></div>
-            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="rect-cut">Rectangle cutout</option><option value="free">Free cutout</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
+            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="free">Free</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
             <div id="robot-precision-tools" class="robot-precision-tools" role="group" aria-label="Precision transforms">
               <div id="robot-turn-controls" class="robot-precision-group">
                 <button id="robot-turn-minus" type="button" class="soft-button" aria-label="Rotate selection counterclockwise by one degree">−</button>
@@ -147,7 +146,7 @@
     let page=0,pointer=null,ghost=null,look=false,demoTimer=null,demoActive=false,demoParts=[];
     let keyboard=false,cursor=null,canvasFrame=0,view=null,pendingLayout=false,grid=false;
     const touches=new Map(),masks=new Map();
-    let demoSavedView=null,picture=null,groupMode=false,editRevision=0,saveSerial=0,selectionStroke=null,rectangleIds=[];
+    let demoSavedView=null,picture=null,groupMode=false,editRevision=0,saveSerial=0,selectionStroke=null,selectedGroupIds=[];
     let clipboard=null,slideTurn=null;
     const bringFront=$('bring-front');
     function activateOnTap(control,activate){
@@ -256,10 +255,10 @@
     const pageRange=()=>{const total=ready()?pose().parts.length:0,pages=pageCount(),base=Math.floor(total/pages),extra=total%pages,start=page*base+Math.min(page,extra);return{start,end:start+base+(page<extra?1:0),size:base+(page<extra?1:0)};};
     const partCount=()=>Object.keys(state.placed).length;
     const selectedShape=()=>$('selection-mode').value;
-    const rectangleParts=()=>rectangleIds.map(id=>state.placed[id]).filter(Boolean);
-    const selectionTargets=()=>rectangleParts().length?rectangleParts():selectedPart()?[selectedPart()]:[];
-    let rectangleAngle=0;
-    const clearShapeSelection=()=>{rectangleIds=[];selectionStroke=null;rectangleAngle=0;};
+    const selectedGroupParts=()=>selectedGroupIds.map(id=>state.placed[id]).filter(Boolean);
+    const selectionTargets=()=>selectedGroupParts().length?selectedGroupParts():selectedPart()?[selectedPart()]:[];
+    let selectedGroupAngle=0;
+    const clearShapeSelection=()=>{selectedGroupIds=[];selectionStroke=null;selectedGroupAngle=0;};
     function layersToRaise(targets){
       if(!targets.length)return [];
       const ordered=placedByLayer(state),selectedLayers=new Set(targets);
@@ -267,18 +266,18 @@
     }
     const transformUndo=[],transformRedo=[];
     const transformKeys=['x','y','widthScale','heightScale','angle','flipX','turnAtFullCircle','layer','part','originalAsset'];
-    const selectionPose=()=>({key:rectangleIds.join(','),angle:rectangleAngle});
+    const selectionPose=()=>({key:selectedGroupIds.join(','),angle:selectedGroupAngle});
     const captureTransform=(parts,present=true)=>({
       pose:selectionPose(),parts:parts.map(at=>({at,present,values:transformKeys.map(key=>at[key])}))
     });
-    function updateRectangleBounds(){
-      const parts=rectangleParts();
+    function updateGroupBounds(){
+      const parts=selectedGroupParts();
       if(!parts.length||!selectionStroke?.closed)return;
       const boxes=parts.map(at=>partBounds(at.part,at)),pad=8/viewport.scale(view);
-      selectionStroke.points=[
+      selectionStroke.points=rectangleOutline(
         {x:Math.min(...boxes.map(box=>box.x))-pad,y:Math.min(...boxes.map(box=>box.y))-pad},
         {x:Math.max(...boxes.map(box=>box.x+box.width))+pad,y:Math.max(...boxes.map(box=>box.y+box.height))+pad}
-      ];
+      );
     }
     function recordTransform(before){
       const changes=before.parts.map(({at,present,values})=>({
@@ -287,9 +286,23 @@
       })).filter(({presence,fields})=>presence.before!==presence.after||fields.length);
       const after=selectionPose();
       if(!changes.length&&(before.pose.key!==after.key||before.pose.angle===after.angle))return;
-      transformUndo.push({changes,before:before.pose,after});
+      const previous=transformUndo.at(-1);
+      const firstCutoutEdit=previous?.newCutout&&changes.length===1&&changes[0].at===previous.newCutout.at;
+      if(firstCutoutEdit){
+        // The first edit of a new cutout also owns the split that created it.
+        const [change]=changes;
+        previous.newCutout.presence.after=change.presence.after;
+        previous.newCutout.fields=change.fields;
+        previous.after=after;
+        delete previous.newCutout;
+        transformRedo.length=0;
+        return previous;
+      }
+      const entry={changes,before:before.pose,after};
+      transformUndo.push(entry);
       if(transformUndo.length>360)transformUndo.shift();
       transformRedo.length=0;
+      return entry;
     }
     function matchesTransform(entry,side){
       if(!entry.changes.length)return entry[side].key===selectionPose().key;
@@ -309,11 +322,11 @@
           else delete state.placed[at.id];
           for(const field of fields)at[field.key]=field[restore];
         }
-        if((selected&&!state.placed[selected])||rectangleIds.some(id=>!state.placed[id]))deselect();
+        if((selected&&!state.placed[selected])||selectedGroupIds.some(id=>!state.placed[id]))deselect();
         const pose=entry[restore];
-        if(pose.key===selectionPose().key)rectangleAngle=pose.angle;
+        if(pose.key===selectionPose().key)selectedGroupAngle=pose.angle;
         to.push(entry);
-        updateRectangleBounds();dirty();renderBoard();
+        updateGroupBounds();dirty();renderBoard();
         hint(restore==='before'?'Undid the last Assembly edit.':'Redid the last Assembly edit.');
         return;
       }
@@ -323,7 +336,7 @@
       const controlsAvailable=canMoveCanvas()&&!look;
       const editing=controlsAvailable&&!pointer;
       const draft=selectionStroke?.mode==='free'?selectionStroke:null;
-      const cutting=selectionStroke?.closed&&selectionStroke.mode!=='rect';
+      const cutting=selectionStroke?.closed&&selectionStroke.mode!=='group';
       const canUndo=controlsAvailable&&!cutting&&(draft?draft.points.length>0:transformUndo.some(entry=>matchesTransform(entry,'after')));
       const canRedo=controlsAvailable&&!cutting&&(draft?draft.redo.length>0:transformRedo.some(entry=>matchesTransform(entry,'before')));
       const target=targets[0],slider=$('turn-slider');
@@ -339,23 +352,12 @@
       if(Number(slider.value)!==angle)slider.value=angle;
       slider.setAttribute('aria-valuetext',angle+' degrees');
     }
-    function rectangleSelect(){
-      if(!selectionStroke||selectionStroke.mode!=='rect'||selectionStroke.points.length<2)return;
-      const a=selectionStroke.points[0],b=selectionStroke.points.at(-1),left=Math.min(a.x,b.x),right=Math.max(a.x,b.x),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
-      rectangleIds=Object.values(state.placed).filter(at=>{
-        const center=partCenter(at);
-        return center.x>=left&&center.x<=right&&center.y>=top&&center.y<=bottom;
-      }).map(at=>at.id);
-      selectionStroke.closed=true;
-      rectangleAngle=0;
-      updateRectangleBounds();
-    }
-    function resizeRectangle(factor){
-      const parts=rectangleParts();if(!parts.length)return;
+    function resizeSelectedGroup(factor){
+      const parts=selectedGroupParts();if(!parts.length)return;
       const before=captureTransform(parts);
       const cx=parts.reduce((v,p)=>v+p.x+p.part.width/2,0)/parts.length,cy=parts.reduce((v,p)=>v+p.y+p.part.height/2,0)/parts.length;
       for(const at of parts){const sh=shapeOf(at),nx=Math.max(.25,Math.min(4,sh.widthScale*factor)),ny=Math.max(.25,Math.min(4,sh.heightScale*factor));const actual=Math.min(nx/sh.widthScale,ny/sh.heightScale);at.x=cx+(at.x+at.part.width/2-cx)*actual-at.part.width/2;at.y=cy+(at.y+at.part.height/2-cy)*actual-at.part.height/2;at.widthScale=nx;at.heightScale=ny;}
-      recordTransform(before);updateRectangleBounds();dirty();render();
+      recordTransform(before);updateGroupBounds();dirty();render();
     }
     const selectedPart=()=>!groupMode&&!look&&!state.locked&&!demoActive?state.placed[selected]:null;
     const canFinish=()=>ready()&&!state.locked&&!demoActive&&!pointer&&partCount()>0;
@@ -378,9 +380,8 @@
     }
     const buildHint=()=>partCount()?'Build your way. Tap Done when you’re ready.':'Pick any part from Stores and place it where you like.';
     function selectionHint(){
-      if(selectedShape()==='rect')return 'Tap one part, or drag a rectangle around the centers of several parts.';
-      if(selectedShape()==='rect-cut')return 'Drag a rectangle around the artwork you want to cut out.';
-      if(selectedShape()==='free')return 'Tap dots around the artwork, then tap the green dot to cut out the shape.';
+      if(selectedShape()==='rect')return 'Drag a rectangle around the artwork you want to select.';
+      if(selectedShape()==='free')return 'Tap dots around the artwork, then tap the green dot to close the selection.';
       return buildHint();
     }
     function syncButtons(){
@@ -404,14 +405,14 @@
       $('snapshot').textContent=picture?.pending?'Preparing…':'Save';$('view-fit').textContent='Fit';$('view-fit').setAttribute('title','Fit current assembly to canvas without changing parts');
       $('category').disabled=$('store').disabled=$('variant').disabled=state.locked||demoActive;
       $('look').disabled=!ready()||state.locked||demoActive;
-      const multi=rectangleParts().length>0,editable=!!at&&!pointer&&!multi,s=shapeOf(at),axis=$('part-axis').value,scales=axis==='both'?[s.widthScale,s.heightScale]:[axis==='width'?s.widthScale:s.heightScale];
-      $('zoom-level').textContent=multi?`${Math.round(shapeOf(rectangleParts()[0]).widthScale*100)}%`:at?(axis==='both'&&s.widthScale!==s.heightScale?`${Math.round(s.widthScale*100)}×${Math.round(s.heightScale*100)}%`:`${Math.round(scales[0]*100)}%`):`${Math.round((view?.zoom||1)*100)}%`;
+      const multi=selectedGroupParts().length>0,editable=!!at&&!pointer&&!multi,s=shapeOf(at),axis=$('part-axis').value,scales=axis==='both'?[s.widthScale,s.heightScale]:[axis==='width'?s.widthScale:s.heightScale];
+      $('zoom-level').textContent=multi?`${Math.round(shapeOf(selectedGroupParts()[0]).widthScale*100)}%`:at?(axis==='both'&&s.widthScale!==s.heightScale?`${Math.round(s.widthScale*100)}×${Math.round(s.heightScale*100)}%`:`${Math.round(scales[0]*100)}%`):`${Math.round((view?.zoom||1)*100)}%`;
       $('zoom-level').setAttribute('aria-label',targets.length?'Reset selected dimension to 100 percent':'Reset canvas to reference 100 percent');
-      const target=multi?`${rectangleIds.length} selected parts`:at?`${at.part.name} ${axis==='both'?'size':axis}`:null;$('zoom-in').setAttribute('aria-label',target?`Increase ${target}`:'Zoom in');$('zoom-out').setAttribute('aria-label',target?`Decrease ${target}`:'Zoom out');
-      $('selected-label').textContent=multi?`${rectangleIds.length} ${rectangleIds.length===1?'part':'parts'} · size`:at?`${at.part.name} · size`:'Canvas · zoom';
+      const target=multi?`${selectedGroupIds.length} selected parts`:at?`${at.part.name} ${axis==='both'?'size':axis}`:null;$('zoom-in').setAttribute('aria-label',target?`Increase ${target}`:'Zoom in');$('zoom-out').setAttribute('aria-label',target?`Decrease ${target}`:'Zoom out');
+      $('selected-label').textContent=multi?`${selectedGroupIds.length} ${selectedGroupIds.length===1?'part':'parts'} · size`:at?`${at.part.name} · size`:'Canvas · zoom';
       const viewControlsDisabled=!canMoveCanvas()||!!pointer;
-      $('zoom-in').disabled=viewControlsDisabled||(multi?rectangleParts().every(p=>shapeOf(p).widthScale>=4-.000001):at?scales.every(n=>n>=4-.000001):view.zoom>=8);
-      $('zoom-out').disabled=viewControlsDisabled||(multi?rectangleParts().every(p=>shapeOf(p).widthScale<=.25+.000001):at?scales.every(n=>n<=.25+.000001):view.zoom<=.5);
+      $('zoom-in').disabled=viewControlsDisabled||(multi?selectedGroupParts().every(p=>shapeOf(p).widthScale>=4-.000001):at?scales.every(n=>n>=4-.000001):view.zoom>=8);
+      $('zoom-out').disabled=viewControlsDisabled||(multi?selectedGroupParts().every(p=>shapeOf(p).widthScale<=.25+.000001):at?scales.every(n=>n<=.25+.000001):view.zoom<=.5);
       $('zoom-level').disabled=viewControlsDisabled;
       $('view-fit').disabled=!ready()||!view||demoActive||!!pointer;
       $('part-axis').disabled=!editable;
@@ -441,7 +442,8 @@
       if(at.outline){
         const points=at.outline.map(point=>pointOnBoard(at,point));
         svg.insertAdjacentHTML('beforeend',`<polygon data-robot-selection="${at.id}" points="${points.map(({x,y})=>x+','+y).join(' ')}" fill="#ffe887" fill-opacity=".28" stroke="#e43d3d" stroke-width="${2/scale}" stroke-dasharray="${6/scale} ${4/scale}" pointer-events="none" aria-hidden="true"/>`);
-        renderFreeDots(points,'data-free-selection-marker');return;
+        if(at.part.freeOutline)renderFreeDots(points,'data-free-selection-marker');
+        return;
       }
       const bounds=partBounds(at.part,at),pad=4/scale;
       svg.insertAdjacentHTML('beforeend',`<rect data-robot-selection="${at.id}" class="robot-selection-outline" x="${bounds.x-pad}" y="${bounds.y-pad}" width="${bounds.width+pad*2}" height="${bounds.height+pad*2}" rx="${3/scale}" fill="none" stroke="#775400" stroke-width="${2/scale}" stroke-dasharray="${5/scale} ${4/scale}" pointer-events="none" aria-hidden="true"/>`);
@@ -451,7 +453,7 @@
       if(!selectionStroke||!selectionStroke.points.length||!view)return;
       const pts=selectionStroke.points,first=pts[0],last=pts[pts.length-1],mode=selectionStroke.mode;
       let markup='';
-      if(mode==='rect'||mode==='rect-cut')markup=`<rect x="${Math.min(first.x,last.x)}" y="${Math.min(first.y,last.y)}" width="${Math.abs(last.x-first.x)}" height="${Math.abs(last.y-first.y)}"`;
+      if(mode==='rect')markup=`<rect x="${Math.min(first.x,last.x)}" y="${Math.min(first.y,last.y)}" width="${Math.abs(last.x-first.x)}" height="${Math.abs(last.y-first.y)}"`;
       else markup=`<path d="M${pts.map(p=>`${p.x},${p.y}`).join(' L')}${selectionStroke.closed?' Z':''}"`;
       svg.insertAdjacentHTML('beforeend',markup+` data-selection-stroke="" fill="none" fill-opacity=".24" stroke="#e43d3d" stroke-width="${3/viewport.scale(view)}" stroke-dasharray="${8/viewport.scale(view)} ${5/viewport.scale(view)}" pointer-events="none"/>`);
       if(mode==='free')renderFreeDots(pts,'data-selection-stroke');
@@ -521,7 +523,7 @@
     }
     async function closeCutout(points){
       const stroke=selectionStroke,revision=editRevision;
-      const rectangular=stroke.mode==='rect-cut';
+      const rectangular=stroke.mode==='rect';
       function cutoutFailed(message){
         if(rectangular)deselect();
         else{stroke.closed=false;renderStroke();syncButtons();}
@@ -540,10 +542,19 @@
           cutoutFailed(rectangular?'Drag a rectangle over visible artwork.':'Add dots around visible artwork, then tap the green dot.');
           return;
         }
+        if(parts.every(({remainder})=>!remainder)){
+          // Keep original layers editable when the outline fully encloses them.
+          selectedGroupIds=parts.map(({at})=>at.id);
+          selectedGroupAngle=0;
+          selectionStroke={mode:'group',points,closed:true};
+          renderBoard();
+          hint('Selection ready. Drag inside to move it or tap outside to clear.');
+          return;
+        }
         const asset=cutoutAsset(parts,points,{x,y,width,height});
         const before=captureTransform(parts.map(({at})=>at));
         const name=rectangular?'Rectangle cutout':'Free selection';
-        const part={id:'cutout-'+state.nextId,name,asset,width,height,assemblyScale:1};
+        const part={id:'cutout-'+state.nextId,name,asset,width,height,assemblyScale:1,freeOutline:!rectangular};
         const id=addPart(state,part,{x:x+width/2,y:y+height/2});
         const cutout=state.placed[id];
         cutout.outline=points.map(p=>({x:p.x-x,y:p.y-y}));
@@ -554,8 +565,11 @@
         warmMask(part);
         before.parts.push(...captureTransform([cutout],false).parts);
         clearShapeSelection();
-        choose(part,id);finishTransform(before);
-        hint('Cutout ready. Drag inside to move it, or tap outside to clear the outline.');
+        choose(part,id);
+        const entry=recordTransform(before);
+        entry.newCutout=entry.changes.find(change=>change.at===cutout);
+        dirty();renderBoard();
+        hint('Cutout ready. Drag or turn it. Undo restores the original pieces.');
       }catch{
         if(selectionStroke===stroke&&active)cutoutFailed('The outline could not be cut out. Try again.');
       }
@@ -706,28 +720,28 @@
       if(inSelectionMode&&pointer)return;
       const p=point(event.clientX,event.clientY);if(!p)return;
       const currentPart=inSelectionMode?selectedPart():null;
-      const rectanglePart=mode==='rect'&&currentPart&&pickPart(p,event.pointerType)===currentPart?currentPart:null;
+      const selectedRectanglePart=mode==='rect'&&currentPart&&!currentPart.outline&&pickPart(p,event.pointerType)===currentPart?currentPart:null;
       let cutoutPart=null;
-      if(currentPart?.outline&&(mode==='free'||mode==='rect-cut')){
+      if(currentPart?.outline){
         const local=localPoint(currentPart.part,currentPart,p);
-        if(selectionContains('free',currentPart.outline,local.x,local.y))cutoutPart=currentPart;
+        if(selectionContains(currentPart.outline,local.x,local.y))cutoutPart=currentPart;
         else if(mode==='free'){deselect(true);event.preventDefault();return;}
       }
-      if(inSelectionMode&&!cutoutPart&&!rectanglePart){
-        if(mode==='rect'||mode==='rect-cut'){
-          const closed=selectionStroke?.closed;
-          if(mode==='rect-cut'&&closed){event.preventDefault();return;}
-          const dragSelection=mode==='rect'&&closed&&selectionContains('rect',selectionStroke.points,p.x,p.y);
+      if(inSelectionMode&&!cutoutPart&&!selectedRectanglePart){
+        const group=selectionStroke?.mode==='group'?selectionStroke:null;
+        const dragSelection=group&&selectionContains(group.points,p.x,p.y);
+        if(selectionStroke?.closed&&!group){event.preventDefault();return;}
+        if(dragSelection||mode==='rect'){
+          const allowPartTap=!!dragSelection||!group&&!currentPart?.outline;
           if(!dragSelection)deselect(true);
           pointer={
-            kind:dragSelection?'rectangle-drag':'selection',mode,
-            allowPartTap:mode==='rect'&&(!closed||dragSelection),
-            transformStart:dragSelection?captureTransform(rectangleParts()):null,
+            kind:dragSelection?'selection-group':'selection',allowPartTap,
+            transformStart:dragSelection?captureTransform(selectedGroupParts()):null,
             id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,
             lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType,start:p
           };
           svg.setPointerCapture(event.pointerId);
-        }else if(selectionStroke?.closed){
+        }else if(group){
           deselect(true);
         }else{
           if(!selectionStroke){deselect();selectionStroke={mode:'free',points:[],redo:[],closed:false};}
@@ -748,7 +762,7 @@
       if(touches.size>=2&&[...touches.values()].every(p=>clientInside(p.x,p.y))){startPinch();event.preventDefault();return;}
       if(pointer)return;
       const pending=!look&&!source&&storePick;
-      const previous=!look&&!source&&!pending?(cutoutPart||rectanglePart||pickPart(p,event.pointerType)):null;
+      const previous=!look&&!source&&!pending?(cutoutPart||selectedRectanglePart||pickPart(p,event.pointerType)):null;
       const picked=source?pose().parts.find(part=>part.id===source.dataset.robotPart):pending||previous?.part;
       if(picked){
         choose(picked,previous?.id);
@@ -772,15 +786,15 @@
       if(pointer.kind==='selection'){
         const p=point(event.clientX,event.clientY);
         if(pointer.moved&&p){
-          selectionStroke={mode:pointer.mode,points:[pointer.start,p],closed:false};
+          selectionStroke={mode:'rect',points:[pointer.start,p],closed:false};
           renderStroke();
         }
         event.preventDefault();return;
       }
       if(!pointer.moved)return;
-      if(pointer.kind==='rectangle-drag'){
+      if(pointer.kind==='selection-group'){
         const before=point(pointer.lastX,pointer.lastY),after=point(event.clientX,event.clientY);
-        if(before&&after){const dx=after.x-before.x,dy=after.y-before.y;for(const at of rectangleParts()){at.x+=dx;at.y+=dy;}for(const pt of selectionStroke.points){pt.x+=dx;pt.y+=dy;}dirty();renderBoard();}
+        if(before&&after){const dx=after.x-before.x,dy=after.y-before.y;for(const at of selectedGroupParts()){at.x+=dx;at.y+=dy;}for(const pt of selectionStroke.points){pt.x+=dx;pt.y+=dy;}dirty();renderBoard();}
       }
       else if(pointer.kind==='group'){const before=point(pointer.lastX,pointer.lastY),after=point(event.clientX,event.clientY);if(before&&after)groupTransform(after.x-before.x,after.y-before.y);}
       else if(pointer.kind==='pan'){viewport.pan(view,event.clientX-pointer.lastX,event.clientY-pointer.lastY);renderView();}
@@ -798,8 +812,8 @@
         if(touches.size){const [id,p]=[...touches][0];pointer={kind:'pan',id,owner:svg,startX:p.x,startY:p.y,lastX:p.x,lastY:p.y,moved:true};}else stopGesture();return;
       }
       if(!pointer||pointer.id!==event.pointerId)return;
-      if(pointer.kind==='selection'||(pointer.kind==='rectangle-drag'&&!pointer.moved)){
-        const {moved,start,mode,allowPartTap}=pointer;
+      if(pointer.kind==='selection'||(pointer.kind==='selection-group'&&!pointer.moved)){
+        const {moved,start,allowPartTap}=pointer;
         const end=point(event.clientX,event.clientY);
         stopGesture();
         if(!moved){
@@ -808,18 +822,9 @@
           else deselect(true);
           return;
         }
-        if(!end){deselect(true);return;}
-        selectionStroke={mode,points:[start,end],closed:false};
-        if(mode==='rect-cut'){
-          if(start.x===end.x||start.y===end.y){deselect(true);return;}
-          closeCutout([start,{x:end.x,y:start.y},end,{x:start.x,y:end.y}]);
-          return;
-        }
-        rectangleSelect();
-        const count=rectangleIds.length;
-        if(!count)clearShapeSelection();
-        renderBoard();
-        hint(count?count+' '+(count===1?'part':'parts')+' selected. Tap a part to edit it, drag inside to move all, or tap outside to clear.':selectionHint());
+        if(!end||start.x===end.x||start.y===end.y){deselect(true);return;}
+        selectionStroke={mode:'rect',points:[start,end],closed:false};
+        closeCutout(rectangleOutline(start,end));
         return;
       }
       const drag=pointer,inside=clientInside(event.clientX,event.clientY),r=svg.getBoundingClientRect();
@@ -850,13 +855,13 @@
     function zoom(factor){
       if(!canMoveCanvas())return;
       stopGesture();
-      if(rectangleParts().length)resizeRectangle(factor);else if(groupMode)groupTransform(0,0,0,factor);else if(selectedPart())resizeSelected(factor);
+      if(selectedGroupParts().length)resizeSelectedGroup(factor);else if(groupMode)groupTransform(0,0,0,factor);else if(selectedPart())resizeSelected(factor);
       else{viewport.zoomAt(view,factor);renderView();}
     }
     function zoomStep(delta){
       if(!canMoveCanvas())return;
-      const parts=rectangleParts();
-      if(parts.length){const n=shapeOf(parts[0]).widthScale;resizeRectangle(Math.max(.25,Math.min(4,n+delta))/n);}
+      const parts=selectedGroupParts();
+      if(parts.length){const n=shapeOf(parts[0]).widthScale;resizeSelectedGroup(Math.max(.25,Math.min(4,n+delta))/n);}
       else if(selectedPart()){const at=selectedPart(),axis=$('part-axis').value,sh=shapeOf(at),patch={};if(axis!=='height')patch.widthScale=Math.max(.25,Math.min(4,sh.widthScale+delta));if(axis!=='width')patch.heightScale=Math.max(.25,Math.min(4,sh.heightScale+delta));editPart(patch);}
       else{const target=Math.max(.5,Math.min(8,view.zoom+delta));viewport.zoomAt(view,target/view.zoom);renderView();}
       syncButtons();
@@ -869,7 +874,7 @@
     $('zoom-level').addEventListener('click',()=>{
       if(!canMoveCanvas())return;
       stopGesture();
-      if(rectangleParts().length){const first=rectangleParts()[0];resizeRectangle(1/Math.max(.25,shapeOf(first).widthScale));}
+      if(selectedGroupParts().length){const first=selectedGroupParts()[0];resizeSelectedGroup(1/Math.max(.25,shapeOf(first).widthScale));}
       else if(selectedPart()){
         const axis=$('part-axis').value;
         editPart({...(axis!=='height'?{widthScale:1}:{}),...(axis!=='width'?{heightScale:1}:{})});
@@ -891,12 +896,12 @@
       const panSteps={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]};
       if(state.locked){if(panSteps[event.key])event.preventDefault();return;}
       if(!canMoveCanvas())return;
-      if(rectangleParts().length&&panSteps[event.key]&&!look&&!pointer){
+      if(selectedGroupParts().length&&panSteps[event.key]&&!look&&!pointer){
         event.preventDefault();
-        const parts=rectangleParts(),before=captureTransform(parts),[dx,dy]=panSteps[event.key];
+        const parts=selectedGroupParts(),before=captureTransform(parts),[dx,dy]=panSteps[event.key];
         const step=viewport.scale(view);
         for(const at of parts){at.x-=dx/step/4;at.y-=dy/step/4;}
-        recordTransform(before);updateRectangleBounds();dirty();renderBoard();return;
+        recordTransform(before);updateGroupBounds();dirty();renderBoard();return;
       }
       if((!selected&&!storePick||look)&&panSteps[event.key]){event.preventDefault();viewport.pan(view,...panSteps[event.key]);renderView();return;}
       if(look||(!selected&&!storePick))return;
@@ -924,10 +929,10 @@
     }
     function positionPart(at,x,y){at.x=x-at.part.width/2;at.y=y-at.part.height/2;}
     function finishTransform(before){
-      recordTransform(before);updateRectangleBounds();dirty();renderBoard();
+      recordTransform(before);updateGroupBounds();dirty();renderBoard();
     }
     function selectionAngle(target){
-      if(rectangleIds.length>1)return rectangleAngle;
+      if(selectedGroupIds.length>1)return selectedGroupAngle;
       const angle=normalizeAngle(Math.round(shapeOf(target).angle));
       return angle===0&&target?.turnAtFullCircle?360:angle;
     }
@@ -945,7 +950,7 @@
           at.turnAtFullCircle=undefined;
         }
       }
-      if(targets.length>1)rectangleAngle=next;
+      if(targets.length>1)selectedGroupAngle=next;
       else targets[0].turnAtFullCircle=next===360?true:undefined;
     }
     function turnSelection(step){
@@ -968,7 +973,7 @@
       if(turnSlider.disabled||!targets.length)return;
       slideTurn??=captureTransform(targets);
       setSelectionAngle(targets,Number(turnSlider.value));
-      updateRectangleBounds();dirty();renderBoard();
+      updateGroupBounds();dirty();renderBoard();
     });
     for(const event of ['change','blur','pointercancel'])turnSlider.addEventListener(event,finishSliderTurn);
     document.addEventListener('pointerdown',event=>{
@@ -1006,7 +1011,7 @@
       button.title='Tap for 1°. Hold to keep turning.';
     }
     function stepAssemblyHistory(redo){
-      if(selectionStroke?.mode==='rect-cut'&&selectionStroke.closed)return;
+      if(selectionStroke?.mode==='rect'&&selectionStroke.closed)return;
       const draft=selectionStroke?.mode==='free'?selectionStroke:null;
       if(!draft){
         if(redo)stepTransformHistory(transformRedo,transformUndo,'before','after');
@@ -1023,7 +1028,7 @@
     activateOnTap($('transform-undo'),()=>stepAssemblyHistory(false));
     activateOnTap($('transform-redo'),()=>stepAssemblyHistory(true));
     activateOnTap($('part-mirror'),()=>{
-      const group=rectangleParts();
+      const group=selectedGroupParts();
       if(!group.length){
         const at=selectedPart();if(!at)return;
         editPart({flipX:!shapeOf(at).flipX});
@@ -1043,7 +1048,7 @@
         }
         at.flipX=!shape.flipX;
       }
-      if(group.length>1&&rectangleAngle!==360)rectangleAngle=normalizeAngle(-rectangleAngle);
+      if(group.length>1&&selectedGroupAngle!==360)selectedGroupAngle=normalizeAngle(-selectedGroupAngle);
       finishTransform(before);
       hint(group.length>1?'Selection mirrored as one assembly.':'Selected part mirrored in place.');
     });
@@ -1123,7 +1128,7 @@
       if(!canMoveCanvas()||pointer||look||!targets.length)return;
       const selectedParts=new Set(targets);
       const parts=placedByLayer(state).filter(at=>selectedParts.has(at)).map(at=>({...at}));
-      clipboard={parts,bounds:partsBounds(parts),angle:rectangleAngle};
+      clipboard={parts,bounds:partsBounds(parts),angle:selectedGroupAngle};
       syncButtons();
       hint(parts.length===1?'Copied one piece. Tap Paste to add an independent copy.':`Copied ${parts.length} parts together. Tap Paste to add the group.`);
     });
@@ -1150,13 +1155,15 @@
       storePick=null;keyboard=false;clearShapeSelection();
       $('part-axis').value='both';
       if(copies.length===1){
-        selected=copies[0].id;$('selection-mode').value=copies[0].outline?'free':'part';
+        selected=copies[0].id;
+        $('selection-mode').value=copies[0].outline?(copies[0].part.freeOutline?'free':'rect'):'part';
         cursor=partCenter(copies[0]);
       }else{
         raiseParts(copies);
-        selected=null;rectangleIds=copies.map(at=>at.id);rectangleAngle=angle;
-        selectionStroke={mode:'rect',points:[],closed:true};
-        $('selection-mode').value='rect';updateRectangleBounds();
+        selected=null;selectedGroupIds=copies.map(at=>at.id);selectedGroupAngle=angle;
+        selectionStroke={mode:'group',points:[],closed:true};
+        if(selectedShape()==='part')$('selection-mode').value='rect';
+        updateGroupBounds();
       }
       recordTransform(captureTransform(copies,false));
       dirty();render();hint(copies.length===1?'Pasted. Drag or resize this copy independently.':`Pasted ${copies.length} parts together. Drag the selection to move them.`);
