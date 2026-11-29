@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "supply-rocket",
+  "label": "Supply Rocket",
+  "age": 4,
+  "category": "rockets",
+  "canvas": {
+    "width": 1024,
+    "height": 1536
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 6,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.5,
+  "parts": [
+    {
+      "order": 1,
+      "id": "supply-capsule",
+      "name": "Supply capsule",
+      "filename": "supply-capsule.png",
+      "nativePng": "supply-capsule.png",
+      "svg": "supply-capsule.svg",
+      "assemblyPosition": {
+        "x": 526,
+        "y": 42
+      },
+      "dimensions": {
+        "width": 322,
+        "height": 368
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "upper-stage",
+      "name": "Upper stage",
+      "filename": "upper-stage.png",
+      "nativePng": "upper-stage.png",
+      "svg": "upper-stage.svg",
+      "assemblyPosition": {
+        "x": 446,
+        "y": 342
+      },
+      "dimensions": {
+        "width": 375,
+        "height": 369
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "lower-core",
+      "name": "Lower core",
+      "filename": "lower-core.png",
+      "nativePng": "lower-core.png",
+      "svg": "lower-core.svg",
+      "assemblyPosition": {
+        "x": 313,
+        "y": 650
+      },
+      "dimensions": {
+        "width": 430,
+        "height": 590
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "engine-base",
+      "name": "Engine base",
+      "filename": "engine-base.png",
+      "nativePng": "engine-base.png",
+      "svg": "engine-base.svg",
+      "assemblyPosition": {
+        "x": 236,
+        "y": 1173
+      },
+      "dimensions": {
+        "width": 405,
+        "height": 344
+      },
+      "zIndex": 3
+    },
+    {
+      "order": 5,
+      "id": "red-booster",
+      "name": "Red booster",
+      "filename": "red-booster.png",
+      "nativePng": "red-booster.png",
+      "svg": "red-booster.svg",
+      "assemblyPosition": {
+        "x": 152,
+        "y": 591
+      },
+      "dimensions": {
+        "width": 283,
+        "height": 672
+      },
+      "zIndex": 4
+    },
+    {
+      "order": 6,
+      "id": "green-booster",
+      "name": "Green booster",
+      "filename": "green-booster.png",
+      "nativePng": "green-booster.png",
+      "svg": "green-booster.svg",
+      "assemblyPosition": {
+        "x": 631,
+        "y": 677
+      },
+      "dimensions": {
+        "width": 243,
+        "height": 675
+      },
+      "zIndex": 5
+    }
+  ]
+}
