@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "blue-space-shuttle",
+  "label": "Blue Space Shuttle",
+  "age": 2,
+  "category": "rockets",
+  "canvas": {
+    "width": 1004,
+    "height": 1479
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 3,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7302,
+  "parts": [
+    {
+      "order": 1,
+      "id": "nose-cockpit",
+      "name": "Nose and cockpit",
+      "filename": "nose-cockpit.png",
+      "nativePng": "nose-cockpit.png",
+      "svg": "nose-cockpit.svg",
+      "assemblyPosition": {
+        "x": 369,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 280,
+        "height": 404
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "winged-body",
+      "name": "Winged body and engines",
+      "filename": "winged-body.png",
+      "nativePng": "winged-body.png",
+      "svg": "winged-body.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 342
+      },
+      "dimensions": {
+        "width": 960,
+        "height": 589
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "external-tank",
+      "name": "External tank",
+      "filename": "external-tank.png",
+      "nativePng": "external-tank.png",
+      "svg": "external-tank.svg",
+      "assemblyPosition": {
+        "x": 327,
+        "y": 914
+      },
+      "dimensions": {
+        "width": 353,
+        "height": 543
+      },
+      "zIndex": 2
+    }
+  ]
+}
