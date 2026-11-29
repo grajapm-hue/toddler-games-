@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "robot-giraffe",
+  "label": "Robot Giraffe",
+  "age": 2,
+  "category": "robots",
+  "canvas": {
+    "width": 898,
+    "height": 1518
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 3,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7115,
+  "parts": [
+    {
+      "order": 1,
+      "id": "head-and-neck",
+      "name": "Head and neck",
+      "filename": "head-and-neck.png",
+      "nativePng": "head-and-neck.png",
+      "svg": "head-and-neck.svg",
+      "assemblyPosition": {
+        "x": 496,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 380,
+        "height": 721
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "front-body",
+      "name": "Front body and legs",
+      "filename": "front-body.png",
+      "nativePng": "front-body.png",
+      "svg": "front-body.svg",
+      "assemblyPosition": {
+        "x": 407,
+        "y": 672
+      },
+      "dimensions": {
+        "width": 438,
+        "height": 824
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "rear-body",
+      "name": "Rear body, legs and tail",
+      "filename": "rear-body.png",
+      "nativePng": "rear-body.png",
+      "svg": "rear-body.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 675
+      },
+      "dimensions": {
+        "width": 473,
+        "height": 770
+      },
+      "zIndex": 2
+    }
+  ]
+}
