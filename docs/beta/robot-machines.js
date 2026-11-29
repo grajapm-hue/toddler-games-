@@ -36,10 +36,6 @@
   function selectionContains(mode,points,x,y){
     const a=points[0],b=points.at(-1);
     if(mode==='rect')return x>=Math.min(a.x,b.x)&&x<=Math.max(a.x,b.x)&&y>=Math.min(a.y,b.y)&&y<=Math.max(a.y,b.y);
-    if(mode==='oval'){
-      const rx=Math.abs(a.x-b.x)/2,ry=Math.abs(a.y-b.y)/2;
-      return rx>0&&ry>0&&((x-(a.x+b.x)/2)/rx)**2+((y-(a.y+b.y)/2)/ry)**2<=1;
-    }
     let inside=false;
     for(let i=0,j=points.length-1;i<points.length;j=i++){
       const a=points[i],b=points[j];
@@ -125,13 +121,14 @@
         <section class="robot-assemble" aria-label="Assemble">
           <div class="robot-toolbar" role="group" aria-label="Assembly tools">
             <h2 class="robot-assembly-heading">Assemble</h2><output id="robot-progress" class="robot-sr" aria-live="polite"></output>
-            <div class="robot-tool-group"><button id="robot-look" type="button" class="soft-button" aria-pressed="false">Look</button><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selected part counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selected part clockwise 45 degrees">↷</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected part" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button></div>
+            <div class="robot-tool-group"><button id="robot-look" type="button" class="soft-button" aria-pressed="false">Look</button><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selection counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selection clockwise 45 degrees">↷</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected parts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button></div>
             <div class="robot-tool-group"><button id="robot-zoom-out" class="soft-button" type="button" aria-label="Zoom out">−</button><button id="robot-zoom-level" class="soft-button" type="button" aria-label="Reset canvas to reference 100 percent">100%</button><button id="robot-zoom-in" class="soft-button" type="button" aria-label="Zoom in">+</button><button id="robot-view-fit" class="soft-button" type="button" aria-label="Fit the current assembly within the canvas" title="Fit assembly to screen">Fit</button><button id="robot-grid" class="soft-button" type="button" aria-pressed="false">Grid</button><button id="robot-done" type="button" class="soft-button" disabled>Done</button><button id="robot-snapshot" type="button" class="soft-button" disabled aria-label="Save picture" title="Save picture">Save</button></div>
-            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape · Rectangle selects all enclosed parts for color, move and resize"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="oval">Oval / Tube</option><option value="free" aria-label="Free Selection" title="Free Selection · dotted-square boundary">▧</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selected part horizontally" aria-pressed="false" title="Flip selected part left or right">⇄ Mirror</button></div>
-            <div id="robot-precision-tools" class="robot-precision-tools" role="group" aria-label="Precision transforms" hidden>
+            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><div class="robot-selection-tools"><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="free">Free cutout</option></select></label></div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selected part horizontally" aria-pressed="false" title="Flip selected part left or right">⇄ Mirror</button></div>
+            <div id="robot-precision-tools" class="robot-precision-tools" role="group" aria-label="Precision transforms">
               <div id="robot-turn-controls" class="robot-precision-group">
                 <button id="robot-turn-minus" type="button" class="soft-button" aria-label="Rotate selection counterclockwise by one degree">−</button>
-                <output id="robot-turn-angle" aria-live="polite">Turn 0°</output>
+                <output id="robot-turn-angle" for="robot-turn-slider">Turn 0°</output>
+                <input id="robot-turn-slider" type="range" min="0" max="360" step="1" value="0" aria-label="Turn selection from 0 to 360 degrees" disabled>
                 <button id="robot-turn-plus" type="button" class="soft-button" aria-label="Rotate selection clockwise by one degree">+</button>
               </div>
               <div id="robot-transform-history" class="robot-precision-group" role="group" aria-label="Transform history">
@@ -151,7 +148,7 @@
     let keyboard=false,cursor=null,canvasFrame=0,view=null,pendingLayout=false,grid=false;
     const touches=new Map(),masks=new Map();
     let demoSavedView=null,picture=null,groupMode=false,editRevision=0,saveSerial=0,selectionStroke=null,rectangleIds=[];
-    let clipboard=null,copyRequest=0,copyPending=false;
+    let clipboard=null,slideTurn=null;
     const bringFront=$('bring-front');
     function activateOnTap(control,activate){
       let press=null,lastTouch=-Infinity;
@@ -288,12 +285,14 @@
         at,presence:{before:present,after:state.placed[at.id]===at},
         fields:transformKeys.flatMap((key,i)=>at[key]===values[i]?[]:[{key,before:values[i],after:at[key]}])
       })).filter(({presence,fields})=>presence.before!==presence.after||fields.length);
-      if(!changes.length)return;
-      transformUndo.push({changes,before:before.pose,after:selectionPose()});
+      const after=selectionPose();
+      if(!changes.length&&(before.pose.key!==after.key||before.pose.angle===after.angle))return;
+      transformUndo.push({changes,before:before.pose,after});
       if(transformUndo.length>360)transformUndo.shift();
       transformRedo.length=0;
     }
     function matchesTransform(entry,side){
+      if(!entry.changes.length)return entry[side].key===selectionPose().key;
       return entry.changes.every(({at,presence,fields})=>{
         const placed=state.placed[at.id];
         return presence[side]?placed===at&&fields.every(field=>at[field.key]===field[side]):!placed;
@@ -313,10 +312,6 @@
         if((selected&&!state.placed[selected])||rectangleIds.some(id=>!state.placed[id]))deselect();
         const pose=entry[restore];
         if(pose.key===selectionPose().key)rectangleAngle=pose.angle;
-        const restoredCutout=entry.changes.find(({at,presence})=>at.outline&&!presence[current]&&presence[restore]);
-        if(restoredCutout&&!selected&&!rectangleIds.length){
-          selected=restoredCutout.at.id;$('selection-mode').value='free';cursor=partCenter(restoredCutout.at);
-        }
         to.push(entry);
         updateRectangleBounds();dirty();renderBoard();
         hint(restore==='before'?'Undid the last Assembly edit.':'Redid the last Assembly edit.');
@@ -328,17 +323,20 @@
       const controlsAvailable=canMoveCanvas()&&!look;
       const editing=controlsAvailable&&!pointer;
       const draft=selectionStroke?.mode==='free'?selectionStroke:null;
-      const canUndo=controlsAvailable&&(draft?draft.points.length>0:transformUndo.some(entry=>matchesTransform(entry,'after')));
+      const canUndo=controlsAvailable&&(draft?!draft.closed&&draft.points.length>0:transformUndo.some(entry=>matchesTransform(entry,'after')));
       const canRedo=controlsAvailable&&(draft?!draft.closed&&draft.redo.length>0:transformRedo.some(entry=>matchesTransform(entry,'before')));
-      const target=targets[0],multi=rectangleIds.length>0;
-      $('precision-tools').hidden=(!target&&!canUndo&&!canRedo)||state.locked||look||demoActive;
-      $('turn-controls').hidden=!target;
-      $('transform-history').hidden=!target&&!canUndo&&!canRedo;
-      $('turn-minus').disabled=$('turn-plus').disabled=!editing||!target;
-      $('transform-undo').disabled=!editing||!canUndo;
-      $('transform-redo').disabled=!editing||!canRedo;
-      const angle=multi?rectangleAngle:normalizeAngle(Math.round(shapeOf(target).angle));
-      $('turn-angle').textContent='Turn '+(angle===0&&target?.turnAtFullCircle&&!multi?360:angle)+'°';
+      const target=targets[0],slider=$('turn-slider');
+      const disabled=!editing||!target;
+      $('turn-minus').disabled=$('turn-plus').disabled=slider.disabled=disabled;
+      const undo=$('transform-undo'),redo=$('transform-redo');
+      undo.textContent=draft?'Undo dot':'Undo';redo.textContent=draft?'Redo dot':'Redo';
+      undo.setAttribute('aria-label',draft?'Undo last outline dot':'Undo last Assembly edit');
+      redo.setAttribute('aria-label',draft?'Redo last outline dot':'Redo last Assembly edit');
+      undo.disabled=!editing||!canUndo;redo.disabled=!editing||!canRedo;
+      const angle=target?selectionAngle(target):0;
+      $('turn-angle').textContent='Turn '+angle+'°';
+      if(Number(slider.value)!==angle)slider.value=angle;
+      slider.setAttribute('aria-valuetext',angle+' degrees');
     }
     function rectangleSelect(){
       if(!selectionStroke||selectionStroke.mode!=='rect'||selectionStroke.points.length<2)return;
@@ -378,18 +376,23 @@
       dirty();renderBoard();
     }
     const buildHint=()=>partCount()?'Build your way. Tap Done when you’re ready.':'Pick any part from Stores and place it where you like.';
+    function selectionHint(){
+      if(selectedShape()==='rect')return 'Drag a rectangle around the center of each part you want to select whole.';
+      if(selectedShape()==='free')return 'Tap dots around the artwork, then tap the green dot to cut out the shape.';
+      return buildHint();
+    }
     function syncButtons(){
       const at=selectedPart(),targets=selectionTargets();
       bringFront.disabled=!canMoveCanvas()||!!pointer||look||groupMode||!layersToRaise(targets).length;
       const count=partCount();
       $('progress').textContent=state.locked?'Locked':`${count} ${count===1?'part':'parts'}`;
       $('done').disabled=state.locked?false:!canFinish();$('done').textContent=state.locked?'Edit':'Done';$('done').setAttribute('aria-pressed',String(state.locked));$('done').setAttribute('title',state.locked?'Frozen: tap to edit again':'Editing: tap to freeze');$('done').classList.toggle('robot-frozen',state.locked);$('done').classList.toggle('robot-editing',!state.locked);
-      $('remove').disabled=!selectedPart()||!!pointer;
+      $('remove').disabled=!targets.length||!!pointer;
       $('copy').disabled=!targets.length||!!pointer;
-      $('paste').disabled=!clipboard||copyPending||!canMoveCanvas()||groupMode||look||!!pointer;
+      $('paste').disabled=!clipboard||!canMoveCanvas()||groupMode||look||!!pointer;
       $('color').disabled=!selectionTargets().length||!!pointer;
        $('apply-color').disabled=!selectionTargets().length||!!pointer||state.locked;
-      $('part-original').disabled=!selectedPart()||!!pointer;
+      $('part-original').disabled=!!pointer||!targets.some(part=>part.originalAsset);
       $('part-mirror').disabled=!targets.length||!!pointer;
       $('part-mirror').setAttribute('aria-pressed',String(targets.length>0&&targets.every(at=>shapeOf(at).flipX)));
       syncPrecisionTools(targets);
@@ -400,7 +403,7 @@
       $('look').disabled=!ready()||state.locked||demoActive;
       const multi=rectangleParts().length>0,editable=!!at&&!pointer&&!multi,s=shapeOf(at),axis=$('part-axis').value,scales=axis==='both'?[s.widthScale,s.heightScale]:[axis==='width'?s.widthScale:s.heightScale];
       $('zoom-level').textContent=multi?`${Math.round(shapeOf(rectangleParts()[0]).widthScale*100)}%`:at?(axis==='both'&&s.widthScale!==s.heightScale?`${Math.round(s.widthScale*100)}×${Math.round(s.heightScale*100)}%`:`${Math.round(scales[0]*100)}%`):`${Math.round((view?.zoom||1)*100)}%`;
-      $('zoom-level').setAttribute('aria-label',at?'Reset selected dimension to 100 percent':'Reset canvas to reference 100 percent');
+      $('zoom-level').setAttribute('aria-label',targets.length?'Reset selected dimension to 100 percent':'Reset canvas to reference 100 percent');
       const target=multi?`${rectangleIds.length} selected parts`:at?`${at.part.name} ${axis==='both'?'size':axis}`:null;$('zoom-in').setAttribute('aria-label',target?`Increase ${target}`:'Zoom in');$('zoom-out').setAttribute('aria-label',target?`Decrease ${target}`:'Zoom out');
       $('selected-label').textContent=multi?`${rectangleIds.length} ${rectangleIds.length===1?'part':'parts'} · size`:at?`${at.part.name} · size`:'Canvas · zoom';
       const viewControlsDisabled=!canMoveCanvas()||!!pointer;
@@ -408,7 +411,8 @@
       $('zoom-out').disabled=viewControlsDisabled||(multi?rectangleParts().every(p=>shapeOf(p).widthScale<=.25+.000001):at?scales.every(n=>n<=.25+.000001):view.zoom<=.5);
       $('zoom-level').disabled=viewControlsDisabled;
       $('view-fit').disabled=!ready()||!view||demoActive||!!pointer;
-      for(const id of ['part-axis','part-original','rotate-left','rotate-right'])$(id).disabled=!editable;
+      $('part-axis').disabled=!editable;
+      $('rotate-left').disabled=$('rotate-right').disabled=!!pointer||!targets.length;
       for(const menu of menus)menu.sync();
       $('grid').setAttribute('aria-pressed',String(grid));$('grid').disabled=state.locked||demoActive;
     }
@@ -445,40 +449,15 @@
       const pts=selectionStroke.points,first=pts[0],last=pts[pts.length-1],mode=selectionStroke.mode;
       let markup='';
       if(mode==='rect')markup=`<rect x="${Math.min(first.x,last.x)}" y="${Math.min(first.y,last.y)}" width="${Math.abs(last.x-first.x)}" height="${Math.abs(last.y-first.y)}"`;
-      else if(mode==='oval')markup=`<ellipse cx="${(first.x+last.x)/2}" cy="${(first.y+last.y)/2}" rx="${Math.abs(last.x-first.x)/2}" ry="${Math.abs(last.y-first.y)/2}"`;
       else markup=`<path d="M${pts.map(p=>`${p.x},${p.y}`).join(' L')}${selectionStroke.closed?' Z':''}"`;
-      svg.insertAdjacentHTML('beforeend',markup+` data-selection-stroke="" fill="${selectionStroke.closed?'#ffe887':'none'}" fill-opacity=".24" stroke="#e43d3d" stroke-width="${3/viewport.scale(view)}" stroke-dasharray="${8/viewport.scale(view)} ${5/viewport.scale(view)}" pointer-events="none"/>`);
+      svg.insertAdjacentHTML('beforeend',markup+` data-selection-stroke="" fill="none" fill-opacity=".24" stroke="#e43d3d" stroke-width="${3/viewport.scale(view)}" stroke-dasharray="${8/viewport.scale(view)} ${5/viewport.scale(view)}" pointer-events="none"/>`);
       if(mode==='free')renderFreeDots(pts,'data-selection-stroke');
     }
     function renderFreeDots(points,attribute){
       const scale=viewport.scale(view);
       svg.insertAdjacentHTML('beforeend',points.map((p,i)=>`<circle ${attribute}="" cx="${p.x}" cy="${p.y}" r="${(i===0?8:5)/scale}" fill="${i===0?'#19b968':'#e43d3d'}" stroke="white" stroke-width="${2/scale}" pointer-events="none" aria-hidden="true"/>`).join(''));
     }
-    async function copySelection(at,stroke){
-      const {part}=at,shape=shapeOf(at),center=partCenter(at);
-      const source=new Image();source.src=part.asset;await source.decode();
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(part.width));canvas.height=Math.max(1,Math.round(part.height));
-      const ctx=canvas.getContext('2d',{willReadFrequently:true});
-      const scaleX=shape.baseScale*shape.widthScale*(shape.flipX?-1:1),scaleY=shape.baseScale*shape.heightScale;
-      // Map the outline from the board into this part's image coordinates.
-      ctx.translate(part.width/2,part.height/2);
-      ctx.scale(1/scaleX,1/scaleY);
-      ctx.rotate(-shape.angle*Math.PI/180);
-      ctx.translate(-center.x,-center.y);
-      const pts=stroke.points,a=pts[0],b=pts.at(-1);ctx.beginPath();
-      if(stroke.mode==='oval')ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(a.x-b.x)/2,Math.abs(a.y-b.y)/2,0,0,Math.PI*2);
-      else{ctx.moveTo(a.x,a.y);pts.slice(1).forEach(pt=>ctx.lineTo(pt.x,pt.y));ctx.closePath();}
-      ctx.resetTransform();ctx.clip();ctx.drawImage(source,0,0,part.width,part.height);
-      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-      for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
-        const asset=canvas.toDataURL('image/png');
-        return {...at,originalAsset:undefined,outline:undefined,part:{...part,id:`cut-${at.id}-${Date.now()}`,name:`${part.name} selection`,asset}};
-      }
-      return null;
-    }
-    function partsUnderStroke(stroke,ordered){
-      const points=stroke.mode==='oval'?[stroke.points[0],stroke.points.at(-1)]:stroke.points;
+    function partsUnderStroke({points},ordered){
       const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
       const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
       return ordered.filter(at=>{
@@ -563,7 +542,7 @@
         before.parts.push(...captureTransform([cutout],false).parts);
         clearShapeSelection();
         choose(part,id);finishTransform(before);
-        hint('Free selection ready. Drag inside the outline, or use Copy or the editing tools.');
+        hint('Cutout ready. Drag inside to move it, or tap outside to clear the outline.');
       }catch{
         if(selectionStroke===stroke&&active){stroke.closed=false;renderStroke();syncButtons();hint('The outline could not be selected. Add dots or try again.');}
       }
@@ -634,7 +613,7 @@
     function choose(part,id=null){
       if(!canMoveCanvas()||look||groupMode||!part)return;
       if(selected!==id)$('part-axis').value='both';
-      if(rectangleIds.length||(selectionStroke&&selectionStroke.placedId!==id))clearShapeSelection();
+      if(selectionStroke)clearShapeSelection();
       selected=id;
       storePick=id===null?part:null;
       keyboard=false;
@@ -644,7 +623,7 @@
       const at=state.placed[id];
       cursor=at?{x:at.x+part.width/2,y:at.y+part.height/2}:{x:view.centerX,y:view.centerY};
       renderStroke();renderSelection();syncButtons();
-      hint(at?`${part.name} selected.`:`Place ${part.name} anywhere in Assemble.`);
+      hint(at?`${part.name} selected. Tap outside to clear.`:`Place ${part.name} anywhere in Assemble.`);
     }
     function deselect(announce=false){
       selected=null;storePick=null;keyboard=false;
@@ -655,7 +634,7 @@
       for(const button of $('parts').querySelectorAll('[data-robot-part]'))button.setAttribute('aria-pressed','false');
       for(const node of svg.querySelectorAll('.robot-selected'))node.classList.remove('robot-selected');
       renderSelection();syncButtons();
-      if(announce&&!state.locked)hint(buildHint());
+      if(announce&&!state.locked)hint(selectionHint());
     }
     function point(x,y){const matrix=svg.getScreenCTM();return matrix?new DOMPoint(x,y).matrixTransform(matrix.inverse()):null;}
     function placeSelected(p){
@@ -700,23 +679,6 @@
       }
       return nearest;
     }
-    function completePartSelection(pointerType){
-      const {mode,points,placedId}=selectionStroke;
-      let at=state.placed[placedId];
-      if(!at&&mode==='oval'){
-        const a=points[0],b=points.at(-1);
-        at=pickPart({x:(a.x+b.x)/2,y:(a.y+b.y)/2},pointerType);
-      }
-      if(!at)at=placedByLayer(state).reverse().find(part=>{
-        const center=partCenter(part);
-        return selectionContains(mode,points,center.x,center.y);
-      });
-      if(!at){deselect();hint('Draw over an existing part to select an area.');return;}
-      selectionStroke.placedId=at.id;
-      selectionStroke.closed=true;
-      choose(at.part,at.id);
-      hint('Selection ready. Tap Copy to copy the enclosed shape.');
-    }
     function startPinch(){
       const points=[...touches.values()];if(points.length<2)return;
       ghost?.remove();ghost=null;delete svg.dataset.dragging;
@@ -737,35 +699,29 @@
       if(inSelectionMode&&!freePart){
         if(pointer)return;
         const p=point(event.clientX,event.clientY),mode=selectedShape();if(!p)return;
-        if(selectionStroke?.closed){
-          const inside=selectionContains(mode,selectionStroke.points,p.x,p.y);
-          if(inside){
-            if(mode==='rect'){
-              pointer={kind:'rectangle-drag',transformStart:captureTransform(rectangleParts()),id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};
-              svg.setPointerCapture(event.pointerId);
-            }
-            event.preventDefault();return;
-          }
-          if(mode==='free'){deselect(true);event.preventDefault();return;}
-        }
-        if(mode==='free'&&selectionStroke?.points.length){
-          const start=selectionStroke.points[0],near=Math.hypot(p.x-start.x,p.y-start.y)<14/viewport.scale(view);
-          if(near&&selectionStroke.points.length>=3)closeFreeSelection();
-          else{selectionStroke.points.push(p);selectionStroke.redo.length=0;renderStroke();syncButtons();}
-          event.preventDefault();return;
-        }
-        const at=mode==='oval'?pickPart(p,event.pointerType):null;
-        deselect();
-        selectionStroke={mode,points:[p],placedId:at?.id,closed:false};
-        if(mode==='free'){
-          selectionStroke.redo=[];syncButtons();
-          hint('Start at green, add red dots around the artwork, then tap green to close.');
-        }
-        else{
-          pointer={kind:'selection',id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};
+        if(mode==='rect'){
+          const dragSelection=selectionStroke?.closed&&selectionContains('rect',selectionStroke.points,p.x,p.y);
+          if(!dragSelection)deselect(true);
+          pointer={
+            kind:dragSelection?'rectangle-drag':'selection',
+            transformStart:dragSelection?captureTransform(rectangleParts()):null,
+            id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,
+            lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType,start:p
+          };
           svg.setPointerCapture(event.pointerId);
+        }else if(selectionStroke?.closed){
+          deselect(true);
+        }else{
+          if(!selectionStroke){deselect();selectionStroke={mode:'free',points:[],redo:[],closed:false};}
+          const {points,redo}=selectionStroke,start=points[0];
+          if(points.length>=3&&Math.hypot(p.x-start.x,p.y-start.y)<14/viewport.scale(view)){
+            closeFreeSelection();
+          }else{
+            points.push(p);redo.length=0;renderStroke();syncButtons();
+            hint('Add dots around the artwork. Tap the green dot to close and cut.');
+          }
         }
-        renderStroke();event.preventDefault();return;
+        event.preventDefault();return;
       }
       if(groupMode&&!event.target.closest('[data-robot-part]')){const pt=point(event.clientX,event.clientY);if(!pt)return;pointer={kind:'group',id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};svg.setPointerCapture(event.pointerId);event.preventDefault();return;}
       const source=event.target.closest('[data-robot-part]'),owner=source||svg;
@@ -798,7 +754,11 @@
       if(!pointer||pointer.id!==event.pointerId)return;
       if(Math.hypot(event.clientX-pointer.startX,event.clientY-pointer.startY)>(pointer.type==='touch'?4:2))pointer.moved=true;
       if(pointer.kind==='selection'){
-        const p=point(event.clientX,event.clientY);if(p){if(pointer.moved||selectionStroke.points.length===1)selectionStroke.points.push(p);renderStroke();}
+        const p=point(event.clientX,event.clientY);
+        if(pointer.moved&&p){
+          selectionStroke={mode:'rect',points:[pointer.start,p],closed:false};
+          renderStroke();
+        }
         event.preventDefault();return;
       }
       if(!pointer.moved)return;
@@ -823,17 +783,16 @@
       }
       if(!pointer||pointer.id!==event.pointerId)return;
       if(pointer.kind==='selection'){
-        const {moved,type}=pointer;
-        const p=point(event.clientX,event.clientY);if(p)selectionStroke.points.push(p);
+        const {moved,start}=pointer;
+        const end=point(event.clientX,event.clientY);
         stopGesture();
-        if(!moved){deselect(true);return;}
-        if(selectionStroke.mode==='rect'){
-          rectangleSelect();
-          const count=rectangleIds.length;
-          if(!count)clearShapeSelection();
-          renderBoard();
-          hint(count?count+' whole '+(count===1?'part':'parts')+' selected. Drag to move, or use resize, turn and mirror.':'Draw a rectangle around the center of the parts to select.');
-        }else completePartSelection(type);
+        if(!moved||!end){deselect(true);return;}
+        selectionStroke={mode:'rect',points:[start,end],closed:false};
+        rectangleSelect();
+        const count=rectangleIds.length;
+        if(!count)clearShapeSelection();
+        renderBoard();
+        hint(count?count+' whole '+(count===1?'part':'parts')+' selected. Tap outside to clear, or drag inside to move.':selectionHint());
         return;
       }
       const drag=pointer,inside=clientInside(event.clientX,event.clientY),r=svg.getBoundingClientRect();
@@ -844,8 +803,8 @@
       }
       syncButtons();
     }
-    room.addEventListener('pointerdown',event=>{
-      if(event.button!==0||pointer||!(selectionStroke||selectedPart())||event.composedPath().includes(svg))return;
+    document.addEventListener('pointerdown',event=>{
+      if(!active||event.button!==0||pointer||!(selectionStroke||selectedPart())||event.composedPath().includes(svg))return;
       if(!event.target.closest('button,summary,select,input,label'))deselect(true);
     });
     $('parts').addEventListener('pointerdown',down);svg.addEventListener('pointerdown',down);
@@ -940,26 +899,54 @@
     function finishTransform(before){
       recordTransform(before);updateRectangleBounds();dirty();renderBoard();
     }
+    function selectionAngle(target){
+      if(rectangleIds.length>1)return rectangleAngle;
+      const angle=normalizeAngle(Math.round(shapeOf(target).angle));
+      return angle===0&&target?.turnAtFullCircle?360:angle;
+    }
+    function setSelectionAngle(targets,next){
+      const step=normalizeAngle(next-selectionAngle(targets[0]));
+      if(step){
+        const center=selectionCenter(targets),radians=step*Math.PI/180;
+        const c=Math.cos(radians),s=Math.sin(radians);
+        for(const at of targets){
+          if(targets.length>1){
+            const p=partCenter(at),dx=p.x-center.x,dy=p.y-center.y;
+            positionPart(at,center.x+c*dx-s*dy,center.y+s*dx+c*dy);
+          }
+          at.angle=normalizeAngle(shapeOf(at).angle+step);
+          at.turnAtFullCircle=undefined;
+        }
+      }
+      if(targets.length>1)rectangleAngle=next;
+      else targets[0].turnAtFullCircle=next===360?true:undefined;
+    }
     function turnSelection(step){
       const targets=selectionTargets();
       if(!targets.length||!canMoveCanvas()||pointer)return;
-      const before=captureTransform(targets),center=selectionCenter(targets);
-      const radians=step*Math.PI/180,c=Math.cos(radians),s=Math.sin(radians);
-      for(const at of targets){
-        const p=partCenter(at);
-        if(targets.length>1){
-          const dx=p.x-center.x,dy=p.y-center.y;
-          positionPart(at,center.x+c*dx-s*dy,center.y+s*dx+c*dy);
-        }
-        at.angle=normalizeAngle(shapeOf(at).angle+step);
-        at.turnAtFullCircle=step>0&&at.angle===0?true:undefined;
-      }
-      if(rectangleIds.length){
-        const next=normalizeAngle(rectangleAngle+step);
-        rectangleAngle=step>0&&next===0?360:next;
-      }
+      const before=captureTransform(targets),current=selectionAngle(targets[0]);
+      const next=current+step;
+      setSelectionAngle(targets,next===360?360:current===360&&step===1?0:normalizeAngle(next));
       finishTransform(before);
     }
+    const turnSlider=$('turn-slider');
+    function finishSliderTurn(){
+      if(!slideTurn)return;
+      const before=slideTurn;
+      slideTurn=null;
+      finishTransform(before);
+    }
+    turnSlider.addEventListener('input',()=>{
+      const targets=selectionTargets();
+      if(turnSlider.disabled||!targets.length)return;
+      slideTurn??=captureTransform(targets);
+      setSelectionAngle(targets,Number(turnSlider.value));
+      updateRectangleBounds();dirty();renderBoard();
+    });
+    for(const event of ['change','blur','pointercancel'])turnSlider.addEventListener(event,finishSliderTurn);
+    document.addEventListener('pointerdown',event=>{
+      if(slideTurn&&event.target!==turnSlider)finishSliderTurn();
+    },true);
     // Tap and keyboard activation use the normal click path. A held pointer
     // repeats that same one-degree edit and consumes the release click.
     for(const [id,step] of [['turn-minus',-1],['turn-plus',1]]){
@@ -998,16 +985,12 @@
         else stepTransformHistory(transformUndo,transformRedo,'after','before');
         return;
       }
-      if(pointer||!canMoveCanvas()||look)return;
-      if(draft.closed){
-        if(redo)return;
-        selectionStroke={...draft,closed:false};
-      }else{
-        const from=redo?draft.redo:draft.points,to=redo?draft.points:draft.redo;
-        if(!from.length)return;
-        to.push(from.pop());
-      }
+      if(pointer||!canMoveCanvas()||look||draft.closed)return;
+      const from=redo?draft.redo:draft.points,to=redo?draft.points:draft.redo;
+      if(!from.length)return;
+      to.push(from.pop());
       renderStroke();syncButtons();
+      hint(redo?'Outline dot restored.':'Last outline dot removed.');
     }
     activateOnTap($('transform-undo'),()=>stepAssemblyHistory(false));
     activateOnTap($('transform-redo'),()=>stepAssemblyHistory(true));
@@ -1023,17 +1006,22 @@
       for(const at of group)at.flipX=!shapeOf(at).flipX;
       finishTransform(before);hint('Selected parts mirrored in place.');
     });
-    $('rotate-left').addEventListener('click',()=>editPart({angle:shapeOf(state.placed[selected]).angle-45}));$('rotate-right').addEventListener('click',()=>editPart({angle:shapeOf(state.placed[selected]).angle+45}));$('part-original').addEventListener('click',()=>{
+    $('rotate-left').addEventListener('click',()=>turnSelection(-45));
+    $('rotate-right').addEventListener('click',()=>turnSelection(45));
+    $('part-original').addEventListener('click',()=>{
+      const targets=selectionTargets().filter(at=>at.originalAsset);
+      if(pointer||!targets.length)return;
       recolorRequest++;
-      const at=selectedPart();if(!at)return;
-      if(at.originalAsset){
-        const before=captureTransform([at]);
-        at.part={...at.part,asset:at.originalAsset};delete at.originalAsset;
-        finishTransform(before);hint('Original colors restored.');
+      const before=captureTransform(targets);
+      for(const at of targets){
+        at.part={...at.part,asset:at.originalAsset};
+        delete at.originalAsset;
+        warmMask(at.part);
       }
+      finishTransform(before);hint('Original colors restored.');
     });
     let recolorRequest=0;
-    async function recolorPart(at,color,request,region=null){
+    async function recolorPart(at,color,request){
       const original=at.originalAsset||at.part.asset,source=new Image();source.src=original;
       try{await source.decode();}catch{return false;}
       const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(at.part.width));canvas.height=Math.max(1,Math.round(at.part.height));
@@ -1044,10 +1032,8 @@
       for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(d[i+3]<170||mx-mn<35||mx<60)continue;hist[Math.floor(hue(r,g,b)/15)%24]++;}
       const family=hist.indexOf(Math.max(...hist));if(!hist[family])return false;
       const target=[1,3,5].map(n=>parseInt(color.slice(n,n+2),16));
-      const pts=region?.points.map(pt=>localPoint(at.part,at,pt));
-      const inside=(x,y)=>!pts||selectionContains(region.mode,pts,x,y);
       let changed=0;
-      for(let i=0;i<d.length;i+=4){const x=(i/4)%canvas.width,y=Math.floor(i/4/canvas.width);if(d[i+3]<170||!inside(x,y))continue;
+      for(let i=0;i<d.length;i+=4){if(d[i+3]<170)continue;
         const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),sat=mx-mn;
         if(sat<35||mx<60)continue;
         const bucket=Math.floor(hue(r,g,b)/15)%24,dist=Math.min((bucket-family+24)%24,(family-bucket+24)%24);
@@ -1062,8 +1048,7 @@
     }
     const recolorSelection=async color=>{
       const targets=selectionTargets(),request=++recolorRequest;if(!targets.length)return;
-      const region=rectangleParts().length?null:selectionStroke?.closed?{mode:selectionStroke.mode,points:[...selectionStroke.points]}:null;
-      const results=await Promise.all(targets.map(at=>recolorPart(at,color,request,region)));
+      const results=await Promise.all(targets.map(at=>recolorPart(at,color,request)));
       if(request!==recolorRequest||state.locked)return;
       const changes=results.filter(change=>change&&state.placed[change.at.id]===change.at);
       if(!changes.length){hint('No eligible colored surface found. Try a different part or selection.');return;}
@@ -1076,9 +1061,7 @@
     $('apply-color').addEventListener('click',()=>{if(!state.locked)recolorSelection($('color').value);});
     $('selection-mode').addEventListener('change',()=>{
       stopGesture();deselect();
-      const mode=selectedShape();
-      if(mode==='rect')hint('Draw a rectangle around the center of one or more parts to select them whole.');
-      else hint(mode==='part'?'Tap a complete part to select it.':'Draw a selection starting on a placed part, then tap Copy.');
+      hint(selectedShape()==='part'?'Tap a part to select it. Tap outside to clear.':selectionHint());
     });
     function bringSelectionToFront(){
       if(!canMoveCanvas()||pointer||look||groupMode)return;
@@ -1094,28 +1077,17 @@
       for(const at of parts)at.layer=++state.frontLayer;
     }
     activateOnTap(bringFront,bringSelectionToFront);
-    activateOnTap($('copy'),async()=>{
+    activateOnTap($('copy'),()=>{
       const targets=selectionTargets();
       if(!canMoveCanvas()||pointer||look||!targets.length)return;
-      const request=++copyRequest,ordered=placedByLayer(state),selectedParts=new Set(targets);
-      const stroke=selectionStroke?.closed&&selectionStroke.mode!=='rect'?selectionStroke:null;
-      const angle=stroke?0:rectangleAngle;
-      const candidates=(stroke?partsUnderStroke(stroke,ordered):ordered.filter(at=>selectedParts.has(at))).map(at=>({...at}));
-      copyPending=true;syncButtons();
-      try{
-        const parts=stroke?(await Promise.all(candidates.map(at=>copySelection(at,stroke)))).filter(Boolean):candidates;
-        if(request!==copyRequest||!active)return;
-        if(!parts.length){hint('Draw around visible artwork to copy it.');return;}
-        clipboard={parts,bounds:partsBounds(parts),angle};
-        hint(parts.length===1?'Copied one piece. Tap Paste to add an independent copy.':`Copied ${parts.length} parts together. Tap Paste to add the group.`);
-      }catch{
-        if(request===copyRequest&&active)hint('The selection could not be copied. Please try again.');
-      }finally{
-        if(request===copyRequest){copyPending=false;if(active)syncButtons();}
-      }
+      const selectedParts=new Set(targets);
+      const parts=placedByLayer(state).filter(at=>selectedParts.has(at)).map(at=>({...at}));
+      clipboard={parts,bounds:partsBounds(parts),angle:rectangleAngle};
+      syncButtons();
+      hint(parts.length===1?'Copied one piece. Tap Paste to add an independent copy.':`Copied ${parts.length} parts together. Tap Paste to add the group.`);
     });
     activateOnTap($('paste'),()=>{
-      if(!clipboard||copyPending||!canMoveCanvas()||pointer||groupMode||look)return;
+      if(!clipboard||!canMoveCanvas()||pointer||groupMode||look)return;
       const {parts,bounds,angle}=clipboard,visible=viewport.rect(view);
       const targets=selectionTargets(),reference=targets.length?partsBounds(targets):visible;
       const anchorX=reference.x+reference.width/2,anchorY=reference.y+reference.height/2;
@@ -1153,7 +1125,7 @@
       cancel();onReset();recolorRequest++;
       if(keepHistory)state.placed={};
       else{transformUndo.length=transformRedo.length=0;state=create(state.age);}
-      clipboard=null;copyRequest++;copyPending=false;clearShapeSelection();dirty();groupMode=false;view=null;selected=null;storePick=null;page=0;keyboard=false;cursor=null;
+      clipboard=null;clearShapeSelection();dirty();groupMode=false;view=null;selected=null;storePick=null;page=0;keyboard=false;cursor=null;
       $('part-axis').value='both';
       setLook(false);
       updateReference();
@@ -1234,9 +1206,12 @@
       recordTransform(before);syncButtons();hint(buildHint());
     });
     $('remove').addEventListener('click',()=>{
-      const at=selectedPart();if(!at||pointer)return;
-      const before=captureTransform([at]);
-      remove(state,at.id);recordTransform(before);dirty();deselect();render();hint(buildHint());
+      const targets=selectionTargets();
+      if(pointer||!targets.length)return;
+      const before=captureTransform(targets);
+      for(const at of targets)remove(state,at.id);
+      recordTransform(before);dirty();deselect();render();
+      hint(targets.length===1?'Removed one part. Tap Undo to restore it.':'Removed selected parts. Tap Undo to restore them.');
     });
     $('done').addEventListener('click',()=>{
       if(state.locked){state.locked=false;picture=null;groupMode=false;clearShapeSelection();stopGesture();$('selection-mode').value='part';render();hint('Edit mode. Tap any part to move, rotate, resize or recolor it.');return;}

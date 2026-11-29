@@ -292,7 +292,6 @@
     <button type="button" id="addPhotoBtn" class="btn btn-photo">+ Photo</button>
     <button type="button" id="dotCutBtn" class="btn btn-cut">Dot Cut</button>
     <button type="button" id="finishCutBtn" class="btn btn-finish" style="display:none;">Finish Cut</button>
-    <button type="button" id="resetDotsBtn" class="btn" style="display:none;">Undo Dot</button>
 
     <button type="button" id="scannerBtn" class="btn btn-scan" aria-pressed="false" title="Glow and a light beam between two fingers">Biometric Beam</button>
     <button type="button" id="eraserBtn" class="btn">Eraser</button>
@@ -398,6 +397,8 @@
       }
 
       function syncHistoryButtons() {
+        undoBtn.textContent = isLassoMode ? 'Undo dot' : 'Undo';
+        redoBtn.textContent = isLassoMode ? 'Redo dot' : 'Redo';
         undoBtn.disabled = isLassoMode ? lassoPoints.length === 0 : historyIndex <= 0;
         redoBtn.disabled = isLassoMode ? lassoRedo.length === 0 : historyIndex >= historyStack.length - 1;
       }
@@ -992,7 +993,6 @@
       const imageInput = document.getElementById('imageInput');
       const dotCutBtn = document.getElementById('dotCutBtn');
       const finishCutBtn = document.getElementById('finishCutBtn');
-      const resetDotsBtn = document.getElementById('resetDotsBtn');
 
       addPhotoBtn.addEventListener('click', () => {
         if (isDoneLocked) {
@@ -1044,8 +1044,8 @@
         lassoRedo.length = 0;
         syncHistoryButtons();
         dotCutBtn.classList.add('active');
+        dotCutBtn.textContent = 'Cancel cut';
         lassoCanvas.style.display = 'block';
-        resetDotsBtn.style.display = 'inline-flex';
         finishCutBtn.style.display = 'none';
         renderDots();
       }
@@ -1056,8 +1056,8 @@
         lassoRedo.length = 0;
         syncHistoryButtons();
         dotCutBtn.classList.remove('active');
+        dotCutBtn.textContent = 'Dot Cut';
         lassoCanvas.style.display = 'none';
-        resetDotsBtn.style.display = 'none';
         finishCutBtn.style.display = 'none';
         renderDots();
       }
@@ -1080,6 +1080,13 @@
         setGuide('Step 1: Tap on the object to place the GREEN start dot');
       });
 
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isLassoMode) {
+          stopDotCut();
+          setGuide('Dot Cut closed');
+        }
+      });
+
       function stepDot(forward) {
         const from = forward ? lassoRedo : lassoPoints;
         const to = forward ? lassoPoints : lassoRedo;
@@ -1090,7 +1097,6 @@
         syncHistoryButtons();
         setGuide(forward ? 'Restored one cut point.' : 'Removed one cut point.');
       }
-      resetDotsBtn.addEventListener('click', () => stepDot(false));
 
       finishCutBtn.addEventListener('click', () => {
         if (lassoPoints.length >= 3) performCutout(lassoPoints);

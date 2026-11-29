@@ -218,7 +218,13 @@ async function snapshot(){
       const itemNode=event.target.closest('[data-glossy-item]'),placedNode=event.target.closest('[data-glossy-placed]'),onBoard=svg.contains(event.target);
       if(!itemNode&&!onBoard)return;const p=point(event);if(!p)return;
       event.preventDefault();const index=placedNode&&!picked?Number(placedNode.dataset.glossyPlaced):-1,item=itemNode?stock().find(i=>i.id===itemNode.dataset.glossyItem):picked||board.blocks[index];
-      if(!item)return;const offset=index>=0?{x:p.x-item.x,y:p.y-item.y}:{x:SIZE/2,y:SIZE/2};pointer={id:event.pointerId,item,index,offset,start:p,point:p,moved:false,kind:itemNode?'shelf':index>=0?'placed':'board',sourceNode:itemNode||null};
+      if(!item){
+        if(onBoard&&selected>=0){
+          selected=-1;closeSize();renderBoard();hint('Selection cleared. Tap a block to edit it.');
+        }
+        return;
+      }
+      const offset=index>=0?{x:p.x-item.x,y:p.y-item.y}:{x:SIZE/2,y:SIZE/2};pointer={id:event.pointerId,item,index,offset,start:p,point:p,moved:false,kind:itemNode?'shelf':index>=0?'placed':'board',sourceNode:itemNode||null};
       if(itemNode){picked=item;pickedKey=itemNode.dataset.glossyKey;selected=-1;for(const button of shelf.querySelectorAll('[data-glossy-item]'))button.setAttribute('aria-pressed',String(button.dataset.glossyKey===pickedKey));itemNode.setAttribute('visibility','hidden');showDragGhost(item,itemNode,event.clientX,event.clientY);}else if(index>=0)selected=index;
       try{room.setPointerCapture?.(event.pointerId);}catch{/* Window listeners still finish the gesture when capture is unavailable. */}
     }

@@ -236,7 +236,7 @@
   margin:0; height:auto!important; min-height:30px!important; max-height:none!important; padding:4px 5px!important; line-height:1.2;
 }
 
-/* Selection precision controls appear while editing parts. */
+/* Persistent rotation and edit history controls. */
 #robot-machines-room .robot-precision-tools{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}
 #robot-machines-room .robot-precision-group{display:flex;align-items:center;gap:3px;white-space:nowrap}
 #robot-machines-room .robot-precision-group .soft-button{min-width:30px;min-height:30px;padding:2px 6px;font-size:12px}
@@ -311,3 +311,8 @@
   #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-heading{grid-column:1/-1}
   #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-variant-label{grid-column:1/-1;grid-row:2}
 }
+
+#app #robot-machines-room .robot-toolbar #robot-turn-controls{min-width:0;max-width:100%}
+#robot-machines-room #robot-turn-slider{box-sizing:border-box;min-width:0;width:clamp(88px,20vw,180px);margin:0 2px;height:28px;accent-color:#287453;touch-action:pan-y}
+#app #robot-machines-room .robot-toolbar #robot-turn-angle{width:62px;min-width:62px}
+#app #robot-machines-room .robot-toolbar #robot-transform-history .soft-button{width:68px;min-width:68px}
