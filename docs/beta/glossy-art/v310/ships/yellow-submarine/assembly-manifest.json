@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "yellow-submarine",
+  "label": "Yellow Submarine",
+  "age": 2,
+  "category": "ships",
+  "canvas": {
+    "width": 1026,
+    "height": 594
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 3,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7524,
+  "parts": [
+    {
+      "order": 1,
+      "id": "propeller-tail",
+      "name": "Tail and propeller",
+      "filename": "propeller-tail.png",
+      "nativePng": "propeller-tail.png",
+      "svg": "propeller-tail.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 199
+      },
+      "dimensions": {
+        "width": 275,
+        "height": 373
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "main-hull",
+      "name": "Main hull and tower",
+      "filename": "main-hull.png",
+      "nativePng": "main-hull.png",
+      "svg": "main-hull.svg",
+      "assemblyPosition": {
+        "x": 284,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 559,
+        "height": 539
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "front-dome",
+      "name": "Front window dome",
+      "filename": "front-dome.png",
+      "nativePng": "front-dome.png",
+      "svg": "front-dome.svg",
+      "assemblyPosition": {
+        "x": 837,
+        "y": 276
+      },
+      "dimensions": {
+        "width": 167,
+        "height": 263
+      },
+      "zIndex": 2
+    }
+  ]
+}
