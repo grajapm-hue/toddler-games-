@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "targetGame": "SaNa Toddler / Kids Assemble Exploring",
+  "id": "scout-rocket",
+  "label": "Scout Rocket",
+  "age": 3,
+  "category": "rockets",
+  "canvas": {
+    "width": 613,
+    "height": 1524
+  },
+  "coordinateSystem": {
+    "origin": "top-left",
+    "units": "native part pixels",
+    "xDirection": "right",
+    "yDirection": "down"
+  },
+  "totalParts": 4,
+  "assembledReference": "assembled.png",
+  "assembledSvg": "assembled.svg",
+  "referenceScale": 0.7087,
+  "parts": [
+    {
+      "order": 1,
+      "id": "crew-capsule",
+      "name": "Crew capsule",
+      "filename": "crew-capsule.png",
+      "nativePng": "crew-capsule.png",
+      "svg": "crew-capsule.svg",
+      "assemblyPosition": {
+        "x": 125,
+        "y": 22
+      },
+      "dimensions": {
+        "width": 358,
+        "height": 674
+      },
+      "zIndex": 0
+    },
+    {
+      "order": 2,
+      "id": "main-body",
+      "name": "Main body and engine",
+      "filename": "main-body.png",
+      "nativePng": "main-body.png",
+      "svg": "main-body.svg",
+      "assemblyPosition": {
+        "x": 140,
+        "y": 675
+      },
+      "dimensions": {
+        "width": 331,
+        "height": 827
+      },
+      "zIndex": 1
+    },
+    {
+      "order": 3,
+      "id": "left-booster",
+      "name": "Left booster and fin",
+      "filename": "left-booster.png",
+      "nativePng": "left-booster.png",
+      "svg": "left-booster.svg",
+      "assemblyPosition": {
+        "x": 22,
+        "y": 692
+      },
+      "dimensions": {
+        "width": 178,
+        "height": 775
+      },
+      "zIndex": 2
+    },
+    {
+      "order": 4,
+      "id": "right-booster",
+      "name": "Right booster and fin",
+      "filename": "right-booster.png",
+      "nativePng": "right-booster.png",
+      "svg": "right-booster.svg",
+      "assemblyPosition": {
+        "x": 418,
+        "y": 696
+      },
+      "dimensions": {
+        "width": 173,
+        "height": 770
+      },
+      "zIndex": 3
+    }
+  ]
+}
