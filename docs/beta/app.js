@@ -510,6 +510,7 @@
           frame.removeAttribute('src');
           whiteBoard.append(frame);
         }
+        frame.addEventListener('load',()=>connectStudioFeedback(frame));
         frame.src='whiteboard-creative-studio.html?v323';
         studiosByAge.set(state.age,frame);
       }
@@ -2035,13 +2036,13 @@
       return true;
     }catch{return false;}
   }
-  function showTouchWave(event){
+  function showTouchWave(point){
     if(!state.haptics||document.hidden)return;
     lastFeedbackWave=performance.now();
     const wave=document.createElement('span');
     wave.className='sana-touch-wave';
-    wave.style.left=event.clientX+'px';
-    wave.style.top=event.clientY+'px';
+    wave.style.left=point.x+'px';
+    wave.style.top=point.y+'px';
     touchFeedbackLayer.append(wave);
     wave.addEventListener('animationend',()=>wave.remove(),{once:true});
     while(touchFeedbackLayer.childElementCount>4)touchFeedbackLayer.firstElementChild?.remove();
@@ -2063,36 +2064,66 @@
     }
   });
   updateHapticButtons();
-  app.addEventListener('pointerdown',event=>{
+  function touchFeedbackPoint(event,frame){
+    if(!frame)return {x:event.clientX,y:event.clientY};
+    const box=frame.getBoundingClientRect();
+    return {x:box.left+event.clientX,y:box.top+event.clientY};
+  }
+  function startTouchFeedback(event,frame){
     if(!event.isPrimary||event.button!==0)return;
-    const target=event.target instanceof Element?event.target:null;
-    if(!target?.closest('.play-mat,button,a[href],summary,input,select,[role="button"],[role="radio"],[role="slider"]'))return;
     const touch=event.pointerType==='touch'||event.pointerType==='pen';
+    feedbackPointer={id:event.pointerId,frame,touch,retry:touch&&hasVibration&&!haptic(38,90)};
     if(state.haptics){
-      feedbackPointer={id:event.pointerId,touch,retry:touch&&hasVibration&&!haptic(38,90)};
-      lastFeedbackPoint={x:event.clientX,y:event.clientY};
-      showTouchWave(event);
+      lastFeedbackPoint=touchFeedbackPoint(event,frame);
+      showTouchWave(lastFeedbackPoint);
     }
-    if(touch&&state.sound)tone(520);
-  },true);
-  app.addEventListener('pointermove',event=>{
-    if(event.pointerId!==feedbackPointer?.id||!lastFeedbackPoint||!state.haptics)return;
+    if(touch)tone(520);
+  }
+  function moveTouchFeedback(event,frame){
+    if(event.pointerId!==feedbackPointer?.id||frame!==feedbackPointer.frame||!lastFeedbackPoint||!state.haptics)return;
     if(performance.now()-lastFeedbackWave<105)return;
-    const point={x:event.clientX,y:event.clientY};
+    const point=touchFeedbackPoint(event,frame);
     if(Math.hypot(point.x-lastFeedbackPoint.x,point.y-lastFeedbackPoint.y)<18)return;
     lastFeedbackPoint=point;
-    showTouchWave(event);
+    showTouchWave(point);
     if(feedbackPointer.touch&&haptic(25,105))feedbackPointer.retry=false;
-  },true);
-  const finishTouchFeedback=event=>{
-    if(event.pointerId!==feedbackPointer?.id)return;
-    // Some browsers grant touch activation at pointerup instead of pointerdown.
-    if(event.type==='pointerup'&&feedbackPointer.retry)haptic(38,90);
+  }
+  function finishTouchFeedback(event,frame){
+    if(event.pointerId!==feedbackPointer?.id||frame!==feedbackPointer.frame)return;
+    if(event.type==='pointerup'){
+      // Touch activation may be granted only on release.
+      if(feedbackPointer.retry)haptic(38,90);
+      if(feedbackPointer.touch){
+        if(state.sound&&audio?.state==='suspended')audio.resume().catch(()=>{});
+      }else if(state.sound){
+        // Let the game play its own result sound before offering the tap tone.
+        setTimeout(()=>tone(520),0);
+      }
+    }
     feedbackPointer=null;
     lastFeedbackPoint=null;
-  };
-  window.addEventListener('pointerup',finishTouchFeedback,true);
-  window.addEventListener('pointercancel',finishTouchFeedback,true);
+  }
+  function listenForTouchFeedback(target,frame=null){
+    target.addEventListener('pointerdown',event=>{
+      if(frame){
+        if(frame!==studioFrame||frame.inert)return;
+      }else{
+        const element=event.target instanceof Element?event.target:null;
+        if(!element||!(app.contains(element)||guideMenu?.contains(element)))return;
+        if(!element.closest('.play-mat,button,a[href],summary,input,select,[role="button"],[role="radio"],[role="slider"]'))return;
+      }
+      startTouchFeedback(event,frame);
+    },true);
+    target.addEventListener('pointermove',event=>moveTouchFeedback(event,frame),true);
+    for(const type of ['pointerup','pointercancel']){
+      target.addEventListener(type,event=>finishTouchFeedback(event,frame),true);
+    }
+  }
+  function connectStudioFeedback(frame){
+    // Pointer events stay inside the same-origin Studio document.
+    if(frame.contentDocument)listenForTouchFeedback(frame.contentDocument,frame);
+  }
+  listenForTouchFeedback(document);
   scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});scene.addEventListener('contextmenu',e=>e.preventDefault());
   scene.addEventListener('keydown',event=>{
     if(!gameReady()||demoActive){event.preventDefault();return;}
