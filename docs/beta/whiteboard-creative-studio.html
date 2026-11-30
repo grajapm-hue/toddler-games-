@@ -229,7 +229,7 @@
       z-index: 2;
     }
 
-    #beam-anchor {
+    .beam-anchor {
       position: absolute;
       z-index: 4;
       width: 15px;
@@ -241,16 +241,17 @@
       pointer-events: none;
     }
 
-    #beam-place {
+    #beam-actions {
       position: absolute;
       bottom: 8px;
       right: 8px;
       z-index: 5;
-      min-height: 36px;
-      box-shadow: 0 2px 5px #0f172a66;
+      display: flex;
+      gap: 6px;
     }
 
-    #beam-preview[hidden], #beam-anchor[hidden], #beam-place[hidden] { display: none; }
+    #beam-actions button { min-height: 36px; box-shadow: 0 2px 5px #0f172a66; }
+    #beam-preview[hidden], #beam-actions[hidden], #beam-add[hidden] { display: none; }
 
     #object-stage {
       position: absolute;
@@ -323,7 +324,7 @@
     #studio-demo-stop{position:absolute;inset:0;z-index:2;width:100%;height:100%;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
     #studio-demo-stop:focus-visible{outline:3px solid #276a57;outline-offset:-4px}
     .studio-demo-export{position:absolute;inset:9% 10%;margin:auto;max-width:80%;max-height:75%;z-index:14;border:4px solid #fff4b7;box-shadow:0 5px 20px #10292385;border-radius:11px;pointer-events:none}
-    #studio-demo-stop span{position:absolute;bottom:8px;right:8px;padding:6px 9px;border:1px solid #9e7b36;border-radius:10px;background:#ffe795;color:#3b2b03;font:800 11px system-ui}
+    #studio-demo-stop span{position:absolute;bottom:8px;left:8px;padding:6px 9px;border:1px solid #9e7b36;border-radius:10px;background:#ffe795;color:#3b2b03;font:800 11px system-ui}
   </style>
 </head>
 <body>
@@ -377,7 +378,8 @@
     <div class="beam-tools" role="group" aria-label="Beam tools">
       <button type="button" id="scannerBtn" class="btn btn-scan" aria-pressed="false" title="Draw a glowing stroke">Biometric Beam</button>
       <button type="button" id="beam-bridge" class="btn btn-scan" title="Connect two fingers with light" hidden>Two-Finger Beam</button>
-      <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Start a ring with rays from the middle of the board">Beam Dot</button>
+      <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Place a dot to hold one end of the beam">Beam Dot</button>
+      <button type="button" id="beam-line" class="btn btn-scan" aria-pressed="false" title="Draw two paths to spread light between them">Beam Line</button>
     </div>
     <button type="button" id="eraserBtn" class="btn">Eraser</button>
     <button type="button" id="clearCutBtn" class="btn btn-clear-cut">Clear Cut</button>
@@ -405,8 +407,11 @@
     </div>
     <canvas id="lassoCanvas"></canvas>
     <canvas id="beam-preview" aria-hidden="true" hidden></canvas>
-    <span id="beam-anchor" aria-hidden="true" hidden></span>
-    <button type="button" id="beam-place" class="btn btn-scan" hidden>Place Ring</button>
+    <div id="beam-anchors" aria-hidden="true"></div>
+    <div id="beam-actions" role="group" aria-label="Beam Dot actions" hidden>
+      <button type="button" id="beam-add" class="btn btn-scan" aria-pressed="false">Add Dot</button>
+      <button type="button" id="beam-place" class="btn btn-scan" disabled>Place Beam</button>
+    </div>
   </div>
 
 
@@ -426,12 +431,22 @@
       const scannerBtn = document.getElementById('scannerBtn');
       const beamBridgeBtn = document.getElementById('beam-bridge');
       const beamDotBtn = document.getElementById('beam-dot');
+      const beamLineBtn = document.getElementById('beam-line');
       const beamPlaceBtn = document.getElementById('beam-place');
+      const beamAddBtn = document.getElementById('beam-add');
+      const beamActions = document.getElementById('beam-actions');
       const beamPreview = document.getElementById('beam-preview');
-      const beamAnchor = document.getElementById('beam-anchor');
+      const beamAnchors = document.getElementById('beam-anchors');
       const beamCtx = beamPreview.getContext('2d');
-      let beamDot = null;
+      const beamDots = [];
+      let beamMode = null;
+      let beamReference = null;
+      let beamPartner = null;
+      let beamFrame = null;
+      let addingBeamDot = false;
       let beamDrag = null;
+      let beamTip = null;
+      let beamHasInk = false;
 
       const activePointers = new Map();
       let strokeDirty = false;
@@ -645,6 +660,12 @@
         }
 
         const previousWidth = logicalWidth, previousHeight = logicalHeight;
+        const tempBeam = beamMode === 'dots' && beamHasInk ? document.createElement('canvas') : null;
+        if (tempBeam) {
+          tempBeam.width = beamPreview.width;
+          tempBeam.height = beamPreview.height;
+          tempBeam.getContext('2d').drawImage(beamPreview, 0, 0);
+        }
         logicalWidth = Math.max(stage.clientWidth || window.innerWidth, 100);
         logicalHeight = Math.max(stage.clientHeight || (window.innerHeight - 150), 100);
         const dpr = window.devicePixelRatio || 1;
@@ -652,11 +673,26 @@
         beamPreview.width = Math.round(logicalWidth * dpr);
         beamPreview.height = Math.round(logicalHeight * dpr);
         beamCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        if (beamDot) {
-          beamDot.x *= logicalWidth / previousWidth;
-          beamDot.y *= logicalHeight / previousHeight;
-          const scale = Math.min(logicalWidth, logicalHeight) / Math.min(previousWidth, previousHeight);
-          setBeamRadius(beamDot.radius * scale);
+        if (beamMode) {
+          const scale = Math.min(logicalWidth / previousWidth, logicalHeight / previousHeight);
+          const width = previousWidth * scale, height = previousHeight * scale;
+          const left = (logicalWidth - width) / 2, top = (logicalHeight - height) / 2;
+          if (tempBeam) beamCtx.drawImage(tempBeam, left, top, width, height);
+          for (const point of beamDots) {
+            Object.assign(point, boundBeamPoint({ x: left + point.x * scale, y: top + point.y * scale }, 9));
+          }
+          if (beamTip) beamTip = { x: left + beamTip.x * scale, y: top + beamTip.y * scale };
+          beamDrag = null;
+          for (const path of [beamReference, beamPartner]) {
+            if (!path) continue;
+            for (const point of path) {
+              point.x = left + point.x * scale;
+              point.y = top + point.y * scale;
+              point.distance *= scale;
+            }
+          }
+          if (beamMode === 'line') renderLineBeam();
+          else updateBeamMarkers();
         }
 
         canvas.width = Math.round(logicalWidth * dpr);
@@ -699,7 +735,7 @@
 
       // DONE TOGGLE: LOCKS EDITING & FITS SCREEN CLEANLY
       function setDoneMode(active) {
-        if (active && beamDot) placeBeamRing();
+        if (active) placeBeamDraft();
         isDoneLocked = active;
         doneBtn.classList.toggle('is-done', isDoneLocked);
         guideBar.classList.toggle('locked-banner', isDoneLocked);
@@ -810,17 +846,33 @@
       canvas.addEventListener('pointerdown', (e) => {
         if (isDoneLocked || isLassoMode) return;
         const pt = getCoords(e, canvas);
-        if (e.button === 0 && (e.ctrlKey || e.metaKey) && e.pointerType === 'mouse' && isScannerMode && !isEraser && !activePointers.size) {
+        if (beamMode !== 'line' && !beamDrag && e.button === 0 && (e.ctrlKey || e.metaKey) &&
+            e.pointerType === 'mouse' && isScannerMode && !isEraser && !activePointers.size) {
           openBeamDot(pt);
           return;
         }
-        if (beamDot) {
-          if (e.button === 0 && !beamDrag) {
-            const offsetX = pt.x - beamDot.x, offsetY = pt.y - beamDot.y;
-            beamDrag = { id: e.pointerId, moving: Math.hypot(offsetX, offsetY) <= 20, offsetX, offsetY };
+        if (beamMode) {
+          if (e.button !== 0 || beamDrag) return;
+          if (beamMode === 'line') {
+            beamDrag = { id: e.pointerId, path: [{ ...boundBeamPoint(pt), distance: 0 }] };
+            scheduleLineBeam();
             try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
-            if (!beamDrag.moving) setBeamRadius(Math.hypot(offsetX, offsetY));
+            return;
           }
+          if (addingBeamDot) {
+            addBeamDot(pt);
+            setAddingBeamDot(false);
+            return;
+          }
+          const dot = beamDots.find(dot => Math.hypot(pt.x - dot.x, pt.y - dot.y) <= 19);
+          beamDrag = { id: e.pointerId, dot, start: pt };
+          if (dot) {
+            beamDrag.offsetX = pt.x - dot.x;
+            beamDrag.offsetY = pt.y - dot.y;
+          } else {
+            traceBeam(pt, pt);
+          }
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
           return;
         }
         try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -832,13 +884,16 @@
 
       canvas.addEventListener('pointermove', (e) => {
         if (beamDrag?.id === e.pointerId) {
-          const pt = getCoords(e, canvas);
-          if (beamDrag.moving) {
-            beamDot.x = Math.max(10, Math.min(logicalWidth - 10, pt.x - beamDrag.offsetX));
-            beamDot.y = Math.max(10, Math.min(logicalHeight - 10, pt.y - beamDrag.offsetY));
-            renderBeamPreview();
+          const pt = boundBeamPoint(getCoords(e, canvas));
+          if (beamDrag.path) {
+            addBeamPathPoint(beamDrag.path, pt);
+            scheduleLineBeam();
+          } else if (beamDrag.dot) {
+            Object.assign(beamDrag.dot, boundBeamPoint({ x: pt.x - beamDrag.offsetX, y: pt.y - beamDrag.offsetY }, 9));
+            updateBeamMarkers();
           } else {
-            setBeamRadius(Math.hypot(pt.x - beamDot.x, pt.y - beamDot.y));
+            traceBeam(beamDrag.start, pt);
+            beamDrag.start = pt;
           }
           return;
         }
@@ -851,7 +906,7 @@
       });
 
       function endPointer(e) {
-        if (beamDrag?.id === e.pointerId) beamDrag = null;
+        endBeamDrag(e);
         activePointers.delete(e.pointerId);
         try {
           if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
@@ -864,39 +919,31 @@
 
       canvas.addEventListener('pointerup', endPointer);
       canvas.addEventListener('pointercancel', endPointer);
-      canvas.addEventListener('lostpointercapture', e => {
-        if (beamDrag?.id === e.pointerId) beamDrag = null;
-      });
-      canvas.addEventListener('wheel', e => {
-        if (!beamDot || !e.deltaY) return;
-        e.preventDefault();
-        const unit = e.deltaMode === 0 ? Math.min(42, Math.abs(e.deltaY) * .24) : 14;
-        setBeamRadius(beamDot.radius - Math.sign(e.deltaY) * Math.max(2, unit));
-      }, { passive: false });
+      canvas.addEventListener('lostpointercapture', endBeamDrag);
 
-      function drawRainbowSplashSegment(x1, y1, x2, y2) {
+      function drawRainbowSplashSegment(x1, y1, x2, y2, target) {
         const dist = Math.hypot(x2 - x1, y2 - y1);
         const steps = Math.max(Math.ceil(dist / 3), 1);
 
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = brushSize * 1.45;
-        ctx.globalAlpha = 0.24;
-        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+        target.save();
+        target.lineCap = 'round';
+        target.lineJoin = 'round';
+        target.lineWidth = brushSize * 1.45;
+        target.globalAlpha = 0.24;
+        const grad = target.createLinearGradient(x1, y1, x2, y2);
         grad.addColorStop(0, `hsl(${rainbowHue % 360}, 95%, 52%)`);
         grad.addColorStop(0.5, `hsl(${(rainbowHue + 90) % 360}, 95%, 52%)`);
         grad.addColorStop(1, `hsl(${(rainbowHue + 180) % 360}, 95%, 52%)`);
-        ctx.strokeStyle = grad;
+        target.strokeStyle = grad;
         if (isScannerMode) {
-          ctx.shadowColor = `hsl(${rainbowHue % 360}, 95%, 55%)`;
-          ctx.shadowBlur = 12;
+          target.shadowColor = `hsl(${rainbowHue % 360}, 95%, 55%)`;
+          target.shadowBlur = 12;
         }
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-        ctx.restore();
+        target.beginPath();
+        target.moveTo(x1, y1);
+        target.lineTo(x2, y2);
+        target.stroke();
+        target.restore();
 
         for (let i = 0; i < steps; i++) {
           const t0 = i / steps;
@@ -908,164 +955,292 @@
 
           rainbowHue = (rainbowHue + 5) % 360;
           const segColor = `hsl(${rainbowHue}, 95%, 50%)`;
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(sx1, sy1);
-          ctx.lineTo(sx2, sy2);
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.lineWidth = brushSize;
-          ctx.strokeStyle = segColor;
+          target.save();
+          target.beginPath();
+          target.moveTo(sx1, sy1);
+          target.lineTo(sx2, sy2);
+          target.lineCap = 'round';
+          target.lineJoin = 'round';
+          target.lineWidth = brushSize;
+          target.strokeStyle = segColor;
           if (isScannerMode) {
-            ctx.shadowColor = segColor;
-            ctx.shadowBlur = 12;
+            target.shadowColor = segColor;
+            target.shadowBlur = 12;
           }
-          ctx.stroke();
-          ctx.restore();
+          target.stroke();
+          target.restore();
         }
       }
 
-      function drawStroke(x1, y1, x2, y2) {
+      function drawStroke(x1, y1, x2, y2, target = ctx) {
         if (isEraser) {
-          ctx.save();
-          ctx.globalCompositeOperation = 'destination-out';
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.lineWidth = brushSize * 1.4;
-          ctx.stroke();
-          ctx.restore();
+          target.save();
+          target.globalCompositeOperation = 'destination-out';
+          target.beginPath();
+          target.moveTo(x1, y1);
+          target.lineTo(x2, y2);
+          target.lineCap = 'round';
+          target.lineJoin = 'round';
+          target.lineWidth = brushSize * 1.4;
+          target.stroke();
+          target.restore();
           return;
         }
 
         if (isRainbowMode) {
-          drawRainbowSplashSegment(x1, y1, x2, y2);
+          drawRainbowSplashSegment(x1, y1, x2, y2, target);
           return;
         }
 
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = brushSize;
-        ctx.strokeStyle = currentColor;
+        target.save();
+        target.beginPath();
+        target.moveTo(x1, y1);
+        target.lineTo(x2, y2);
+        target.lineCap = 'round';
+        target.lineJoin = 'round';
+        target.lineWidth = brushSize;
+        target.strokeStyle = currentColor;
 
         if (isScannerMode) {
-          ctx.shadowColor = currentColor === '#111111' ? '#06b6d4' : currentColor;
-          ctx.shadowBlur = 14;
+          target.shadowColor = currentColor === '#111111' ? '#06b6d4' : currentColor;
+          target.shadowBlur = 14;
         }
-        ctx.stroke();
-        ctx.restore();
+        target.stroke();
+        target.restore();
       }
 
       function drawScannerBridge() {
         if (!isScannerMode || isEraser || activePointers.size < 2) return;
-        const pts = Array.from(activePointers.values());
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x, pts[0].y);
-        ctx.lineTo(pts[1].x, pts[1].y);
-        ctx.strokeStyle = isRainbowMode
-          ? `hsla(${rainbowHue % 360}, 95%, 52%, 0.4)`
-          : (currentColor === '#ffffff' ? 'rgba(255,255,255,0.4)' : `${currentColor}55`);
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
+        const [start, end] = activePointers.values();
+        paintScannerBridge(ctx, start, end);
       }
 
-      function drawBeamRing(target) {
-        const { x, y, radius } = beamDot;
-        const spectrum = ['#ff515c', '#ffae00', '#84cc16', '#06b6d4', '#648bff', '#c084fc'];
-        const rayCount = spectrum.length * 3;
-        const fullTurn = 2 * Math.PI;
+      function paintScannerBridge(target, start, end, hue = rainbowHue) {
         target.save();
-        target.lineCap = 'round';
-        target.lineWidth = Math.max(1, Math.min(brushSize * .32, radius / 14));
-        for (let ray = 0; ray < rayCount; ray++) {
-          const angle = ray * fullTurn / rayCount;
-          const endX = x + Math.cos(angle) * radius;
-          const endY = y + Math.sin(angle) * radius;
-          const color = isRainbowMode ? spectrum[Math.floor(ray / 3)] : currentColor;
-          const light = target.createLinearGradient(x, y, endX, endY);
-          light.addColorStop(0, color + '12');
-          light.addColorStop(.25, color + 'a8');
-          light.addColorStop(1, color);
-          target.strokeStyle = light;
-          target.beginPath();
-          target.moveTo(x, y);
-          target.lineTo(endX, endY);
-          target.stroke();
-        }
-
-        let rimColor = currentColor;
-        if (isRainbowMode) {
-          const gradient = target.createConicGradient
-            ? target.createConicGradient(0, x, y)
-            : target.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
-          spectrum.forEach((color, index) => gradient.addColorStop(index / spectrum.length, color));
-          gradient.addColorStop(1, spectrum[0]);
-          rimColor = gradient;
-        }
-        const centerColor = isRainbowMode ? spectrum.at(-1) : currentColor;
-        target.shadowColor = currentColor === '#111111' && !isRainbowMode ? '#06b6d4' : centerColor;
-        target.shadowBlur = 14;
-        target.lineWidth = Math.max(3, brushSize * .55);
-        target.strokeStyle = rimColor;
         target.beginPath();
-        target.arc(x, y, radius, 0, fullTurn);
+        target.moveTo(start.x, start.y);
+        target.lineTo(end.x, end.y);
+        target.strokeStyle = isRainbowMode
+          ? `hsla(${hue % 360}, 95%, 52%, 0.4)`
+          : (currentColor === '#ffffff' ? 'rgba(255,255,255,0.4)' : `${currentColor}55`);
+        target.lineWidth = 2;
         target.stroke();
-
-        target.fillStyle = centerColor;
-        target.beginPath();
-        target.arc(x, y, Math.max(2, Math.min(6, radius * .12)), 0, fullTurn);
-        target.fill();
         target.restore();
       }
 
-      function renderBeamPreview() {
-        beamCtx.clearRect(0, 0, logicalWidth, logicalHeight);
-        drawBeamRing(beamCtx);
-        beamAnchor.style.left = beamDot.x + 'px';
-        beamAnchor.style.top = beamDot.y + 'px';
-        beamAnchor.style.backgroundColor = isRainbowMode ? '#a855f7' : currentColor;
+      function boundBeamPoint(point, padding = 0) {
+        return {
+          x: Math.max(padding, Math.min(logicalWidth - padding, point.x)),
+          y: Math.max(padding, Math.min(logicalHeight - padding, point.y))
+        };
       }
 
-      function setBeamRadius(radius) {
-        const max = Math.max(12, Math.min(logicalWidth, logicalHeight) / 2 - 12);
-        beamDot.radius = Math.max(12, Math.min(max, radius));
-        renderBeamPreview();
+      function traceBeam(from, to) {
+        const dx = to.x - from.x, dy = to.y - from.y;
+        drawStroke(from.x, from.y, to.x, to.y, beamCtx);
+        // Fill gaps between pointer events using the motion the player actually made.
+        const steps = Math.max(1, Math.min(48, Math.ceil(Math.hypot(dx, dy) / 5)));
+        for (let step = 1; step <= steps; step++) {
+          const tip = { x: from.x + dx * step / steps, y: from.y + dy * step / steps };
+          for (const dot of beamDots) paintScannerBridge(beamCtx, dot, tip);
+        }
+        beamTip = to;
+        beamHasInk = true;
+        beamPlaceBtn.disabled = false;
+      }
+
+      function updateBeamMarkers() {
+        const color = isRainbowMode ? '#a855f7' : currentColor;
+        for (const { x, y, marker } of beamDots) {
+          marker.style.left = x + 'px';
+          marker.style.top = y + 'px';
+          marker.style.backgroundColor = color;
+        }
+      }
+
+      function addBeamDot(point) {
+        const marker = document.createElement('span');
+        marker.className = 'beam-anchor';
+        beamAnchors.append(marker);
+        beamDots.push({ ...boundBeamPoint(point, 9), marker });
+        beamAddBtn.disabled = false;
+        updateBeamMarkers();
+      }
+
+      function setAddingBeamDot(adding) {
+        addingBeamDot = adding;
+        beamAddBtn.classList.toggle('active', adding);
+        beamAddBtn.setAttribute('aria-pressed', String(adding));
+        if (beamMode === 'dots') {
+          setGuide(adding
+            ? (beamDots.length ? 'Tap the board where you want another dot.' : 'Tap the board where you want the first dot.')
+            : 'Drag on the board to spread light. Drag a dot to move it.');
+        }
+      }
+
+      function openBeamMode(mode) {
+        closeBeamDot();
+        beamMode = mode;
+        beamPreview.hidden = beamActions.hidden = false;
+        beamAddBtn.hidden = mode === 'line';
+        beamAddBtn.disabled = true;
+        beamDotBtn.classList.toggle('active', mode === 'dots');
+        beamDotBtn.setAttribute('aria-pressed', String(mode === 'dots'));
+        beamLineBtn.classList.toggle('active', mode === 'line');
+        beamLineBtn.setAttribute('aria-pressed', String(mode === 'line'));
+        if (mode === 'line') setGuide('Drag to draw the first path.');
+        else setAddingBeamDot(true);
       }
 
       function openBeamDot(point) {
-        if (!beamDot) beamDot = { x: point.x, y: point.y, radius: Math.min(logicalWidth, logicalHeight) * .17 };
-        else Object.assign(beamDot, point);
-        beamPreview.hidden = beamAnchor.hidden = beamPlaceBtn.hidden = false;
-        beamDotBtn.classList.add('active');
-        beamDotBtn.setAttribute('aria-pressed', 'true');
-        setBeamRadius(beamDot.radius);
-        setGuide('Move the dot. Drag the edge or scroll to spread the rays. Tap Place Ring.');
+        if (beamMode !== 'dots') openBeamMode('dots');
+        if (!beamDots.length) addBeamDot(point);
+        else {
+          Object.assign(beamDots[0], boundBeamPoint(point, 9));
+          updateBeamMarkers();
+        }
+        beamTip = null;
+        setAddingBeamDot(false);
       }
 
       function closeBeamDot() {
-        if (!beamDot) return;
-        const focused = document.activeElement === beamPlaceBtn;
-        beamDot = beamDrag = null;
-        beamPreview.hidden = beamAnchor.hidden = beamPlaceBtn.hidden = true;
-        beamDotBtn.classList.remove('active');
-        beamDotBtn.setAttribute('aria-pressed', 'false');
-        if (focused) beamDotBtn.focus({ preventScroll: true });
+        if (!beamMode) return;
+        const focused = beamActions.contains(document.activeElement);
+        const tool = beamMode === 'line' ? beamLineBtn : beamDotBtn;
+        beamMode = beamReference = beamPartner = null;
+        beamDots.length = 0;
+        beamDrag = beamTip = null;
+        beamHasInk = false;
+        cancelAnimationFrame(beamFrame);
+        beamFrame = null;
+        beamCtx.clearRect(0, 0, logicalWidth, logicalHeight);
+        beamAnchors.replaceChildren();
+        beamPreview.hidden = beamActions.hidden = true;
+        beamPlaceBtn.disabled = true;
+        tool.classList.remove('active');
+        tool.setAttribute('aria-pressed', 'false');
+        setAddingBeamDot(false);
+        if (focused) tool.focus({ preventScroll: true });
       }
 
-      function placeBeamRing() {
-        if (!beamDot) return;
-        drawBeamRing(ctx);
+      function addBeamPathPoint(path, point) {
+        const last = path[path.length - 1];
+        const step = Math.hypot(point.x - last.x, point.y - last.y);
+        if (step >= 1) path.push({ ...point, distance: last.distance + step });
+      }
+
+      function pointOnBeamPath(path, distance) {
+        let low = 0, high = path.length - 1;
+        while (high - low > 1) {
+          const middle = Math.floor((low + high) / 2);
+          if (path[middle].distance < distance) low = middle;
+          else high = middle;
+        }
+        const first = path[low], last = path[high];
+        const fraction = first === last ? 0 : (distance - first.distance) / (last.distance - first.distance);
+        return { x: first.x + (last.x - first.x) * fraction, y: first.y + (last.y - first.y) * fraction };
+      }
+
+      function paintBeamPath(path) {
+        if (!path || path.length < 2) return;
+        beamCtx.save();
+        beamCtx.lineCap = 'round';
+        beamCtx.lineJoin = 'round';
+        beamCtx.lineWidth = brushSize;
+        if (isRainbowMode) {
+          for (let i = 1; i < path.length; i++) {
+            const from = path[i - 1], to = path[i];
+            const length = to.distance - from.distance;
+            const steps = Math.max(1, Math.ceil(length / 5));
+            let previous = from;
+            for (let step = 1; step <= steps; step++) {
+              const progress = step / steps;
+              const next = { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
+              const hue = (from.distance + length * progress) * 1.7 % 360;
+              beamCtx.strokeStyle = `hsl(${hue}, 95%, 52%)`;
+              beamCtx.beginPath();
+              beamCtx.moveTo(previous.x, previous.y);
+              beamCtx.lineTo(next.x, next.y);
+              beamCtx.stroke();
+              previous = next;
+            }
+          }
+        } else {
+          beamCtx.strokeStyle = currentColor;
+          beamCtx.shadowColor = currentColor === '#111111' ? '#06b6d4' : currentColor;
+          beamCtx.shadowBlur = 14;
+          beamCtx.beginPath();
+          beamCtx.moveTo(path[0].x, path[0].y);
+          for (const point of path) beamCtx.lineTo(point.x, point.y);
+          beamCtx.stroke();
+        }
+        beamCtx.restore();
+      }
+
+      function renderLineBeam() {
+        beamCtx.clearRect(0, 0, logicalWidth, logicalHeight);
+        const start = beamReference || beamDrag?.path;
+        const end = beamReference ? (beamDrag?.path || beamPartner) : null;
+        if (start?.length > 1 && end?.length > 1) {
+          const first = start[0], last = start[start.length - 1], tip = end[end.length - 1];
+          // Pair the closest endpoints so opposite drawing directions still make a ribbon.
+          const direct = Math.hypot(first.x - end[0].x, first.y - end[0].y) + Math.hypot(last.x - tip.x, last.y - tip.y);
+          const reverse = Math.hypot(last.x - end[0].x, last.y - end[0].y) + Math.hypot(first.x - tip.x, first.y - tip.y);
+          const steps = Math.min(240, Math.max(1, Math.ceil(Math.max(last.distance, tip.distance) / 5)));
+          for (let i = 0; i <= steps; i++) {
+            const progress = i / steps;
+            const from = pointOnBeamPath(start, (reverse < direct ? 1 - progress : progress) * last.distance);
+            const to = pointOnBeamPath(end, progress * tip.distance);
+            paintScannerBridge(beamCtx, from, to, progress * tip.distance * 1.7);
+          }
+        }
+        paintBeamPath(start);
+        paintBeamPath(end);
+      }
+
+      function scheduleLineBeam() {
+        if (beamFrame !== null) return;
+        beamFrame = requestAnimationFrame(() => {
+          beamFrame = null;
+          if (beamMode === 'line') renderLineBeam();
+        });
+      }
+
+      function endBeamDrag(event) {
+        if (beamDrag?.id !== event.pointerId) return;
+        const { path } = beamDrag;
+        beamDrag = null;
+        if (!path) return;
+        if (event.type === 'pointerup') {
+          addBeamPathPoint(path, boundBeamPoint(getCoords(event, canvas)));
+          if (path[path.length - 1].distance >= 3) {
+            if (beamReference) {
+              beamPartner = path;
+              beamHasInk = true;
+              beamPlaceBtn.disabled = false;
+              setGuide('Tap Place Beam to keep it, or redraw the second path.');
+            } else {
+              beamReference = path;
+              setGuide('Draw the second path to spread light between the two.');
+            }
+          }
+        }
+        renderLineBeam();
+      }
+
+      function placeBeamDraft() {
+        const hasInk = beamHasInk;
+        const drawingLines = beamMode === 'line';
+        if (hasInk && drawingLines) {
+          beamDrag = null;
+          renderLineBeam();
+        }
+        if (hasInk) ctx.drawImage(beamPreview, 0, 0, logicalWidth, logicalHeight);
         closeBeamDot();
-        captureSnapshot();
-        setGuide('Light ring placed. Choose Beam Dot to make another.');
+        if (hasInk) {
+          captureSnapshot();
+          setGuide(drawingLines ? 'Beam placed. Choose Beam Line to draw another.' : 'Beam placed. Choose Beam Dot to make another.');
+        }
       }
 
       function buildExtrusionSlicesFromCanvas(sourceEl, w, h, drawFn) {
@@ -1320,9 +1495,12 @@
       });
 
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape' && beamDot) {
-          closeBeamDot();
-          setGuide('Beam Dot closed.');
+        if (event.key === 'Escape' && beamMode) {
+          if (addingBeamDot && beamDots.length) setAddingBeamDot(false);
+          else {
+            closeBeamDot();
+            setGuide('Beam tool closed.');
+          }
         }
         if (event.key === 'Escape' && isLassoMode) {
           stopDotCut();
@@ -1514,7 +1692,8 @@
           btn.classList.add('active');
           currentColor = btn.dataset.color;
           currentColorName = btn.dataset.name || 'Color';
-          if (beamDot) renderBeamPreview();
+          if (beamMode === 'line') renderLineBeam();
+          else if (beamDots.length) updateBeamMarkers();
           else setGuide(isScannerMode ? `Biometric Beam: ${currentColorName}` : `Brush: ${currentColorName}`);
         });
       });
@@ -1526,7 +1705,8 @@
         isRainbowMode = true;
         clearBrushHighlights();
         rainbowBtn.classList.add('active');
-        if (beamDot) renderBeamPreview();
+        if (beamMode === 'line') renderLineBeam();
+        else if (beamDots.length) updateBeamMarkers();
         else setGuide(isScannerMode ? 'Biometric Beam: Rainbow Gradient Splash' : 'Rainbow Gradient Splash ON');
       });
 
@@ -1542,7 +1722,7 @@
         setScannerMode(!isScannerMode);
         setGuide(
           isScannerMode
-            ? 'Drag to draw a glow. ' + (beamBridgeBtn.hidden ? 'Tap Beam Dot to make a ring.' : 'Tap Two-Finger Beam for a light bridge.')
+            ? 'Drag to draw a glow. ' + (beamBridgeBtn.hidden ? 'Tap Beam Dot to spread light from a dot.' : 'Tap Two-Finger Beam for a light bridge.')
             : `Biometric Beam OFF (${isRainbowMode ? 'Rainbow' : currentColorName})`
         );
       });
@@ -1560,29 +1740,33 @@
         setGuide('Put two fingers on the board together. Hold one still and slide the other.');
       });
 
-      beamDotBtn.addEventListener('click', () => {
+      function toggleBeamMode(mode) {
         if (activePointers.size) return;
         if (isDoneLocked) {
-          setGuide('Tap Done to unlock editing before placing a beam dot.');
+          setGuide('Tap Done to unlock drawing before choosing a beam tool.');
           return;
         }
-        if (beamDot) {
+        if (beamMode === mode) {
           closeBeamDot();
-          setGuide('Beam Dot closed.');
+          setGuide('Beam tool closed.');
           return;
         }
         stopDotCut();
         if (isEraser) eraserBtn.click();
         setScannerMode(true);
-        openBeamDot({ x: logicalWidth / 2, y: logicalHeight / 2 });
-      });
-      beamPlaceBtn.addEventListener('click', placeBeamRing);
+        openBeamMode(mode);
+      }
+      beamDotBtn.addEventListener('click', () => toggleBeamMode('dots'));
+      beamLineBtn.addEventListener('click', () => toggleBeamMode('line'));
+      beamAddBtn.addEventListener('click', () => setAddingBeamDot(!addingBeamDot));
+      beamPlaceBtn.addEventListener('click', placeBeamDraft);
       beamDotBtn.addEventListener('keydown', e => {
-        if (!beamDot) return;
-        const direction = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+        if (!beamDots.length || addingBeamDot) return;
+        const direction = { ArrowUp: [0, -10], ArrowRight: [10, 0], ArrowDown: [0, 10], ArrowLeft: [-10, 0] }[e.key];
         if (!direction) return;
         e.preventDefault();
-        setBeamRadius(beamDot.radius + direction * 8);
+        const tip = beamTip || beamDots[0];
+        traceBeam(tip, boundBeamPoint({ x: tip.x + direction[0], y: tip.y + direction[1] }));
       });
 
       eraserBtn.addEventListener('click', () => {
@@ -1606,13 +1790,14 @@
       brushSizeInput.addEventListener('input', (e) => {
         brushSize = parseInt(e.target.value, 10) || 10;
         sizeVal.textContent = brushSize;
-        if (beamDot) renderBeamPreview();
+        if (beamMode === 'line') renderLineBeam();
+        else if (beamDots.length) updateBeamMarkers();
         else setGuide(`Brush size: ${brushSize}px`);
       });
 
       // Save exact fitted screen view (including Done 3D spin/tilt/depth)
       saveBtn.addEventListener('click', () => {
-        if (beamDot) placeBeamRing();
+        placeBeamDraft();
         try {
           const dpr = window.devicePixelRatio || 1;
           const out = document.createElement('canvas');
@@ -1892,46 +2077,63 @@
             })) return;
             activePointers.clear();
             moveSecond({x:-80,y:-80});
-            if (!await use(beamDotBtn,'beam-dot','Tap Beam Dot to see rays reach from the dot to the ring.')) return;
+            if (!await use(clearAllBtn,'beam-clear','Clear the practice marks to see the moving beam.')) return;
+            if (!await use(beamDotBtn,'beam-dot','Tap Beam Dot, then choose the first dot yourself.')) return;
             const beamEvent = (type, point, pointerType, ctrlKey = false) => {
               const { x, y } = screen(point);
               canvas.dispatchEvent(new PointerEvent(type, {
                 pointerId: 7, pointerType, isPrimary: true, ctrlKey, clientX: x, clientY: y, bubbles: true
               }));
             };
-            async function dragRing(from, to, key, caption) {
-              motion.point(screen(from));
-              beamEvent('pointerdown', from, 'touch');
+            async function tapBeam(point, key, caption, pointerType = 'touch', ctrlKey = false) {
+              motion.point(screen(point));
               phase(key, caption);
-              const finished = await motion.animate(850, t => {
-                const point = { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
-                beamEvent('pointermove', point, 'touch');
+              if (!await motion.pause(650)) return false;
+              motion.press(screen(point));
+              beamEvent('pointerdown', point, pointerType, ctrlKey);
+              beamEvent('pointerup', point, pointerType, ctrlKey);
+              return motion.pause(400);
+            }
+            async function traceSample(pointAt, key, caption, pointerType = 'touch') {
+              const start = pointAt(0);
+              motion.point(screen(start));
+              beamEvent('pointerdown', start, pointerType);
+              phase(key, caption);
+              const finished = await motion.animate(1300, progress => {
+                const point = pointAt(progress);
+                beamEvent('pointermove', point, pointerType);
                 motion.point(screen(point));
               });
-              beamEvent(finished ? 'pointerup' : 'pointercancel', to, 'touch');
+              beamEvent(finished ? 'pointerup' : 'pointercancel', pointAt(1), pointerType);
               return finished && await motion.pause(450);
             }
-            const ringTarget = at(.44,.58);
-            if (!await dragRing(at(.5,.5), ringTarget, 'ring-move', 'Drag the center dot to move the ring.')) return;
-            const { x, y, radius } = beamDot;
-            const grown = Math.min(Math.min(logicalWidth, logicalHeight) * .35, radius + 58);
-            if (!await dragRing({ x, y: y - Math.max(radius, 22) }, { x, y: y - grown }, 'ring-size', 'Drag out to spread the rays. The ring grows with them.')) return;
-            if (!await use(beamPlaceBtn,'ring-place','Tap Place Ring to keep it on your drawing.')) return;
+            const dot = at(.37,.43);
+            if (!await tapBeam(dot, 'beam-first-dot', 'Tap anywhere on the board to place your starting dot.')) return;
+            const circleRadius = Math.min(logicalWidth, logicalHeight) * .19;
+            const circle = t => ({
+              x: dot.x + Math.cos(t * 2 * Math.PI) * circleRadius,
+              y: dot.y + Math.sin(t * 2 * Math.PI) * circleRadius
+            });
+            if (!await traceSample(circle, 'beam-circle', 'Trace your own circle. The light follows the path you draw.')) return;
+            if (!await use(beamAddBtn,'beam-add-dot','Tap Add Dot, then choose another spot.')) return;
+            if (!await tapBeam(at(.25,.72), 'beam-new-anchor', 'Tap here to place another dot.')) return;
+            const sweep = t => at(.44 + .37 * t, .73 - Math.sin(t * Math.PI) * .1);
+            if (!await traceSample(sweep, 'beam-multiple', 'Drag to spread light from both dots together.')) return;
+            if (!await use(beamPlaceBtn,'beam-place','Tap Place Beam to keep the light trails.')) return;
 
-            const mouseDot = at(.75,.48);
-            motion.point(screen(mouseDot));
-            phase('ring-ctrl','On a laptop, hold Ctrl and click to put the dot under your pointer.');
-            if (!await motion.pause(1050)) return;
-            motion.press(screen(mouseDot));
-            beamEvent('pointerdown', mouseDot, 'mouse', true);
-            beamEvent('pointerup', mouseDot, 'mouse', true);
-            phase('ring-wheel','Hold Ctrl and scroll up to spread the rays or down to bring them in.');
-            for (const deltaY of [-40,-40,-40,35]) {
-              const { x, y } = screen(mouseDot);
-              canvas.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY, ctrlKey: true, bubbles: true, cancelable: true }));
-              if (!await motion.pause(350)) return;
-            }
-            if (!await use(beamPlaceBtn,'ring-ctrl-place','Click Place Ring to keep the laptop ring.')) return;
+            if (!await use(clearAllBtn,'beam-line-clear','Clear the practice marks to try drawing two paths.')) return;
+            if (!await use(beamLineBtn,'beam-line','Tap Beam Line to draw both paths yourself.')) return;
+            const firstPath = t => at(.18 + .64 * t, .28 + Math.sin(t * Math.PI * 2) * .07);
+            const secondPath = t => at(.18 + .64 * t, .65 + Math.sin(t * Math.PI * 2) * .1);
+            if (!await traceSample(firstPath, 'beam-reference-path', 'Draw the first path. It gives the light a starting edge.')) return;
+            if (!await traceSample(secondPath, 'beam-paired-path', 'Draw the second path. Light spreads between the two.')) return;
+            if (!await use(beamPlaceBtn,'beam-line-place','Tap Place Beam to keep the ribbon you drew.')) return;
+
+            if (!await use(clearAllBtn,'beam-laptop-clear','Clear the practice marks to see the laptop gesture.')) return;
+            if (!await tapBeam(at(.26,.57), 'beam-ctrl', 'On a laptop, hold Ctrl and click where you want the dot.', 'mouse', true)) return;
+            const mousePath = t => at(.49 + .31 * t, .29 + .36 * t * t);
+            if (!await traceSample(mousePath, 'beam-mouse', 'Hold the mouse button and drag to trace your own shape.', 'mouse')) return;
+            if (!await use(beamPlaceBtn,'beam-ctrl-place','Click Place Beam to keep the laptop beam.')) return;
             if (!await use(scannerBtn,'beam-off','Tap Biometric Beam again to turn off the light.')) return;
             if (!await use(bgWhiteBtn,'white','White returns to the plain background.')) return;
           } else {
@@ -1967,6 +2169,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v328"></script>
+  <script src="parent-guide.js?v330"></script>
 </body>
 </html>

@@ -114,7 +114,8 @@
         ['Make a cutout', ['#dotCutBtn',required('#finishCutBtn')], 'Place the green start point, then at least two more points around the area. Return to the green point or tap Finish Cut.'],
         ['Turn the artwork', '#rotY,#rotX,#doneBtn', 'Try Spin Y and Tilt X. Tap Done to use finger or pointer gestures to see another angle.'],
         ['Make a light bridge on a touchscreen', required('#beam-bridge'), 'Tap Two-Finger Beam. Put two fingers on the board together, hold one still, and move the other.'],
-        ['Make a light ring on any device', ['#beam-dot',required('#beam-place')], 'Tap Beam Dot to put a dot in the middle. Rays spread from the dot to the ring. Drag the ring edge or scroll to resize it, then tap Place Ring. Choose a solid color or Rainbow.'],
+        ['Spread light from a dot', ['#beam-dot',required('#beam-add,#beam-place')], 'Tap Beam Dot, then tap anywhere to put the first dot there. Drag a line, curve or circle by hand to spread light along your path. Add Dot gives you more starting points.'],
+        ['Spread light between two paths', ['#beam-line',required('#beam-place')], 'Tap Beam Line and drag to draw the first path. Draw a second path to connect them with light. Tap Place Beam to keep the ribbon.'],
         ['Watch a practice demo', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Choose Full tour or a topic, then tap Demo. Tap anywhere to return to your artwork.']
       ],
       tools: [
@@ -132,12 +133,14 @@
         ['Two-finger twist and depth', '#doneBtn,#centerBtn', 'In Done, twist two fingers to spin. Spread or pinch them to adjust depth. Tap 0° to center the angles and depth.'],
         ['Biometric Beam', '#scannerBtn', 'Drag with a finger or mouse to draw a glow. Choose a solid color or Rainbow.'],
         ['Two-Finger Beam', required('#beam-bridge'), 'On a touchscreen with multi-touch, tap this button and start anywhere on the board. Put two fingers down together. Hold one in place and slide the other to spread the light bridge. The bridge follows your fingers directly.'],
-        ['Beam Dot and Place Ring', ['#beam-dot',required('#beam-place')], 'Beam Dot starts a ring with rays reaching out from the center. Drag the dot to move it. Drag the edge, scroll, or use the arrow keys while Beam Dot has focus to spread or shrink the rays. Place Ring keeps the ring and rays on your drawing. Tap Beam Dot again or press Esc to cancel the preview.'],
-        ['Laptop beam shortcut', '#beam-dot', 'Turn on Biometric Beam. Hold Ctrl (Command on Mac) and click the board to set the center under your pointer. Hold the same key and scroll up to spread the rays or down to shrink them. Click Place Ring to keep it.'],
+        ['Beam Dot and Place Beam', ['#beam-dot',required('#beam-place')], 'Tap the board to set the first dot wherever you like. Drag elsewhere to spread light from the dot along the path you trace. Drag the dot itself to move it. Tap Place Beam to keep the trail.'],
+        ['Beam Line', '#beam-line', 'Draw the starting path, then draw a second path beside it or across it. The light connects matching points along both paths. Redraw the second path to try a different shape before placing the beam.'],
+        ['Add Dot', required('#beam-add'), 'Tap Add Dot, then tap the board to place a second dot. Repeat for more dots. The same drag pulls light from every dot.'],
+        ['Laptop beam shortcut', '#beam-dot', 'Turn on Biometric Beam. Hold Ctrl (Command on Mac) and click the board to position the first dot. Drag with the mouse, or trace with the arrow keys while Beam Dot has focus. Click Place Beam to keep the trail.'],
         ['Clear Cut', '#clearCutBtn', 'Clear the 2.5D object and center the angles. The artwork still on the board stays.'],
         ['Clear All', '#clearAllBtn', 'Clear the board and cutout and reset the angles. Undo returns to the previous history entry.'],
         ['Save PNG', '#saveBtn', 'Export the current board and its fitted cutout view, including the displayed angles.'],
-        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows dots, cutout, sliders and Done. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, the Beam Dot rays and the laptop shortcut.'],
+        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows dots, cutout, sliders and Done. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, Beam Line, and the laptop shortcut.'],
         ['New in Creative Studio', ['#studio-new',preview('#again',{parent:true})], 'New clears the board and the current cutout. Use Undo to bring back the previous work.'],
         ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
       ]
