@@ -1,0 +1,22 @@
+
+#sana-tour{position:fixed;inset:0;z-index:2000;background:#eef7eb}
+#sana-tour-frame{display:block;width:100%;height:100%;border:0}
+#sana-tour-stop{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
+#sana-tour-stop:focus-visible{outline:3px solid #276a57;outline-offset:-4px}
+#sana-tour-stop span{position:absolute;left:50%;transform:translateX(-50%);top:max(7px,env(safe-area-inset-top));padding:6px 9px;border:1px solid #8d6c30;border-radius:12px;background:#fff1a9;color:#3d2a06;box-shadow:0 2px 8px #183e2f46;font:800 12px system-ui}
+.sana-tour-caption{position:fixed;z-index:122;bottom:max(53px,calc(env(safe-area-inset-bottom) + 43px));left:50%;transform:translateX(-50%);width:max-content;max-width:min(700px,88vw);box-sizing:border-box;padding:8px 15px;border:2px solid #6c947b;border-radius:14px;background:#fff9df;color:#194838;box-shadow:0 3px 14px #0d2b2440;font:750 clamp(13px,2.2vmin,20px)/1.28 system-ui;text-align:center;pointer-events:none}
+[data-tour-focus]:not(svg,g,path,rect){outline:2px solid #23765d!important;outline-offset:-2px}
+html[data-tour-sample] #app{overscroll-behavior:none}
+html[data-tour-sample]:has(#parent-guide:not([hidden])) .sana-tour-caption{bottom:8px;z-index:142}
+html[data-tour-sample]:has(#parent-guide:not([hidden])) [data-demo-motion="tour"]{z-index:151!important}
+@media(max-width:500px){#sana-tour-stop span{top:auto;bottom:max(6px,env(safe-area-inset-bottom));padding:4px 7px;font-size:10px}.sana-tour-caption{bottom:53px;padding:6px 10px}}
+@media(max-height:460px) and (min-width:501px){#sana-tour-stop span{top:5px}.sana-tour-caption{bottom:46px;font-size:13px;padding:5px 8px}}
+
+
+.sana-tour-options{position:fixed;z-index:125;max-width:min(320px,92vw);max-height:55vh;overflow:auto;padding:4px;border:1px solid #719c8b;border-radius:8px;background:#fffdf4;color:#1b4938;font:750 13px/1.25 system-ui;box-shadow:0 3px 14px #0d2b2440;pointer-events:none}
+.sana-tour-options div{padding:4px 8px}
+.sana-tour-options .chosen{border-radius:5px;background:#f9dc81}
+.sana-tour-export{position:fixed;z-index:116;top:50%;left:50%;transform:translate(-50%,-50%);max-width:72vw;max-height:62vh;border:4px solid #fff4b7;box-shadow:0 5px 20px #10292385;border-radius:11px;pointer-events:none}
+#show-me-full{display:none}
+#app.immersive:not([data-white-board]):not([data-cookie-room]) #show-me-full{display:flex;position:absolute;left:max(7px,env(safe-area-inset-left));bottom:12px;z-index:35;min-height:34px;padding:4px 5px;gap:3px;font-size:12px}
+#show-me-full svg{width:18px;height:18px}

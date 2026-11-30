@@ -32,11 +32,12 @@
       database=new Promise((resolve,reject)=>{try{const request=indexedDB.open(storageName,1);request.onupgradeneeded=()=>request.result.createObjectStore(storeName);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(Error('Storage unavailable'));}catch(e){reject(e);}});return database;
     }
     async function readKey(key){const database=await db();return new Promise((resolve,reject)=>{const request=database.transaction(storeName).objectStore(storeName).get(key);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
-    async function write(action){const database=await db();return new Promise((resolve,reject)=>{const transaction=database.transaction(storeName,'readwrite');action(transaction.objectStore(storeName));transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error);transaction.onabort=()=>reject(transaction.error);});}
+    async function write(action){if(window.SaNaTour?.isSample)return;const database=await db();return new Promise((resolve,reject)=>{const transaction=database.transaction(storeName,'readwrite');action(transaction.objectStore(storeName));transaction.oncomplete=resolve;transaction.onerror=()=>reject(transaction.error);transaction.onabort=()=>reject(transaction.error);});}
     const validPicture=image=>typeof image?.src==='string'&&image.src.startsWith('data:image/')&&image.ratio>=1&&image.ratio<=2;
     const newId=()=>globalThis.crypto?.randomUUID?.()||`photo-${Date.now()}-${++pictureSerial}`;
     function legacyId(src){let hash=2166136261;for(let i=0;i<src.length;i++)hash=Math.imul(hash^src.charCodeAt(i),16777619);return 'legacy-'+(hash>>>0).toString(36);}
     async function loadLibrary(){
+      if(window.SaNaTour?.isSample)return;
       try{
         const [saved,legacy,chosen]=await Promise.all([readKey('gallery'),readKey('chosen'),readKey('selected')]);
         pictures=(Array.isArray(saved?.pictures)?saved.pictures:[]).filter(validPicture).map((image,i)=>({src:image.src,ratio:image.ratio,custom:true,id:/^[a-zA-Z0-9_-]{1,80}$/.test(image.id)?image.id:'saved-'+i}));
@@ -213,7 +214,14 @@
       copy.remove();target.dataset.filled='true';target.dataset.highlight='false';hand.hidden=true;panel.dataset.puzzleDemo='success';strip.querySelector('#puzzle-placed span').textContent=`${placedCount()+1} / ${age*age}`;status(`${age} × ${age} · ${placedCount()+1} / ${age*age} placed`);if(placedCount()+1===age*age){overlay.querySelector('img').hidden=false;strip.querySelector('#puzzle-preview').classList.add('is-done');[...track.querySelectorAll('[data-puzzle-choice]')].find(n=>n.dataset.puzzleChoice===activeImage)?.classList.add('is-demo-complete');}say('Demo: The piece fits!');if(!await pause(1000,token))return;stopDemo();
     }
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stopDemo();});
-    return {start,leave,demo,stopDemo,syncStrip,ready:()=>!busy,active:()=>active};
+    async function tourPhoto(){
+      if(!window.SaNaTour?.isSample)return;
+      const response=await fetch('sana-puppy-v199-192.png');
+      if(!response.ok)return;
+      const photo=await response.blob();
+      await choose([new File([photo],'SaNa practice.png',{type:photo.type})]);
+    }
+    return {start,leave,demo,stopDemo,syncStrip,ready:()=>!busy,active:()=>active,tourPhoto};
   }
   root.SaNaPicturePuzzle={core,mount};
 })(typeof window==='undefined'?globalThis:window);

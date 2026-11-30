@@ -301,6 +301,7 @@
   }
   const save=()=>{
     const key=state.age??'common',current={level:state.level,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,bubbleSet:state.bubbleSet};ageSettings[key]=current;
+    if(window.SaNaTour?.isSample)return;
     try{
       const latest=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'null'),other=latest?.ageSettings;
       const merged={...ageSettings,...(other&&typeof other==='object'&&!Array.isArray(other)?other:{}),[key]:current};Object.assign(ageSettings,merged);
@@ -508,7 +509,7 @@
           frame.removeAttribute('src');
           whiteBoard.append(frame);
         }
-        frame.src='whiteboard-creative-studio.html?v321';
+        frame.src='whiteboard-creative-studio.html?v322';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -862,7 +863,22 @@
     hint('Demo: now try it on your board.');
     if(await motion.pause(1100))stopBoardDemo();
   }
-  boardDemoButton.addEventListener('click',playBoardDemo);
+  boardDemoButton.addEventListener('click',event=>{
+    if(window.SaNaTour?.isSample)void playBoardDemo();
+    else window.SaNaTour?.launch(event.currentTarget);
+  });
+  function stopEmbeddedStudioDemo(event){
+    if(!event.isTrusted||!app.hasAttribute('data-creative-studio'))return;
+    const demo=studioFrame.contentWindow?.SaNaStudioDemo;
+    if(!demo?.active?.())return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    demo.stop();
+  }
+  document.addEventListener('click',stopEmbeddedStudioDemo,true);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape')stopEmbeddedStudioDemo(event);
+  },true);
   app.addEventListener('click',event=>{
     if(boardDemo&&event.target.closest('button,select,input,summary')!==boardDemoButton)stopBoardDemo();
   },true);
@@ -1040,7 +1056,7 @@
     action.redo();
     boardStroke={id:event.pointerId,path,d,rainbow};
     recordBoardAction(action);
-    boardSurface.setPointerCapture(event.pointerId);
+    if(event.isTrusted)boardSurface.setPointerCapture(event.pointerId);
   });
   function extendBoardStroke(event){
     if(boardStroke?.id!==event.pointerId)return;
@@ -2040,7 +2056,7 @@
   }
   $('vibration-toggle').addEventListener('click',()=>{
     state.haptics=!state.haptics;
-    try{localStorage.setItem(feedbackKey,String(state.haptics));}catch{}
+    try{if(!window.SaNaTour?.isSample)localStorage.setItem(feedbackKey,String(state.haptics));}catch{}
     updateHapticButtons();
     if(state.haptics)haptic(30,90);
     else{
@@ -2332,7 +2348,10 @@
     finally{if(valid()){stopDemo();if(!(activity==='abacus'&&(age===2||age===3)))hint('Your turn! Play the game.');}}
   }
 
-  $('home').addEventListener('click',home);$('again').addEventListener('click',resetRound);$('show-me').addEventListener('click',showMe);
+  $('home').addEventListener('click',home);$('again').addEventListener('click',resetRound);$('show-me').addEventListener('click',event=>{
+    if(window.SaNaTour?.isSample)void showMe();
+    else window.SaNaTour?.launch(event.currentTarget);
+  });
   document.querySelectorAll('[data-activity]').forEach(button=>button.addEventListener('click',()=>{tone(500);startActivity(button.dataset.activity);}));
   document.querySelectorAll('[data-level]').forEach(button=>button.addEventListener('click',()=>setLevel(Number(button.dataset.level))));
   // Share one settings area so normal phone play has height for several readable rows.
@@ -2415,6 +2434,11 @@
   // Expand inside the page to keep browser-owned fullscreen notices out of play.
   $('fullscreen').addEventListener('click',()=>{void immersiveMode(!app.classList.contains('immersive'));});
   $('exit-play').addEventListener('click',()=>{void immersiveMode(false);});
+  const immersiveDemo=$('show-me').cloneNode(true);
+  immersiveDemo.id='show-me-full';
+  immersiveDemo.hidden=false;
+  immersiveDemo.addEventListener('click',event=>window.SaNaTour?.launch(event.currentTarget));
+  app.querySelector('.play-mat').append(immersiveDemo);
   // v1.14: position exit at the actual progress strip's bottom edge,
   // including after age/game changes, viewport rotation and layout reflow.
   const exitPlayMat=app.querySelector('.play-mat');
@@ -2450,5 +2474,20 @@
   levelControls();soundButton();home();fitFrame();
   // Release a previous document's lock when the platform exposes it.
   try{screen.orientation?.unlock?.();}catch{/* Native rotation remains device controlled. */}
+  window.SaNaTour?.connect({
+    open:startActivity,
+    ready:gameReady,
+    done:()=>state.done,
+    age:()=>state.age,
+    countLimit:countMax,
+    countDestination,
+    countTarget:()=>countStage+1,
+    countReady:()=>!countHolding&&!objectFeedback&&gameReady(),
+    abacusGeometry,abacusY,
+    robotLanding:robots.tourLanding,
+    puzzlePhoto:picturePuzzle.tourPhoto,
+    bubbleReady:node=>state.bubbles.some(b=>b.element===node&&!b.popping),
+    pop:node=>{const bubble=state.bubbles.find(b=>b.element===node);if(bubble)popBubble(bubble);}
+  });
 })();
 

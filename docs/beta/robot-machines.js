@@ -799,7 +799,7 @@
             id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,
             lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType,start:p
           };
-          svg.setPointerCapture(event.pointerId);
+          if(event.isTrusted)svg.setPointerCapture(event.pointerId);
         }else if(group){
           deselect(true);
         }else{
@@ -814,7 +814,7 @@
         }
         event.preventDefault();return;
       }
-      if(groupMode&&!event.target.closest('[data-robot-part]')){pointer={kind:'group',id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};svg.setPointerCapture(event.pointerId);event.preventDefault();return;}
+      if(groupMode&&!event.target.closest('[data-robot-part]')){pointer={kind:'group',id:event.pointerId,owner:svg,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType};if(event.isTrusted)svg.setPointerCapture(event.pointerId);event.preventDefault();return;}
       const source=event.target.closest('[data-robot-part]'),owner=source||svg;
       if(source&&(look||source.disabled||pointer))return;
       if(event.pointerType==='touch')touches.set(event.pointerId,{x:event.clientX,y:event.clientY,owner});
@@ -831,7 +831,7 @@
       }
       else{deselect(true);pointer={kind:'pan',offsetX:0,offsetY:0};}
       Object.assign(pointer,{id:event.pointerId,owner,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false,type:event.pointerType});
-      owner.setPointerCapture(event.pointerId);syncButtons();event.preventDefault();
+      if(event.isTrusted)owner.setPointerCapture(event.pointerId);syncButtons();event.preventDefault();
     }
     function move(event){
       if(!canMoveCanvas())return;
@@ -1371,6 +1371,7 @@
       if(!canSave())return;
       if(!picture?.blob||picture.revision!==editRevision)await preparePicture();
       if(!picture?.blob||picture.revision!==editRevision)return;
+      if(window.SaNaTour?.isSample){window.SaNaTour.previewExport(picture.blob);return;}
       // Use the Save tap itself to start the download on touch browsers.
       const url=URL.createObjectURL(picture.blob);
       const link=document.createElement('a');
@@ -1433,7 +1434,16 @@
     window.addEventListener('resize',()=>{if(active){if(demoActive)cancel();fitCanvas();}});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
     window.addEventListener('keydown',event=>{if(active&&event.key==='Escape'){cancel();deselect();setLook(false);}});
-    return {start,leave,cancel,demo,reset};
+    function tourLanding(id){
+      if(!window.SaNaTour?.isSample||!view||!pose())return null;
+      const part=pose().parts.find(part=>part.id===id);
+      if(!part)return null;
+      const to=referencePart(part);
+      const matrix=svg.getScreenCTM();
+      if(!matrix)return null;
+      return new DOMPoint(to.x+part.width/2,to.y+part.height/2).matrixTransform(matrix);
+    }
+    return {start,leave,cancel,demo,reset,tourLanding};
   }
   return {catalogue,core,mount};
 });

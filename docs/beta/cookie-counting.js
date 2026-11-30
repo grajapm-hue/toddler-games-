@@ -289,7 +289,10 @@
       if(await motion.pause(1700))stopDemo();
     }
 
-    demoButton.addEventListener('click',demo);
+    demoButton.addEventListener('click',event=>{
+      if(window.SaNaTour?.isSample)void demo();
+      else window.SaNaTour?.launch(event.currentTarget);
+    });
     window.addEventListener('resize',stopDemo);
     window.addEventListener('pagehide',stopDemo);
 

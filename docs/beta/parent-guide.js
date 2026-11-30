@@ -17,8 +17,8 @@
 
   const shared = [
     ['Age 2, 3, 4 and 5', required('[data-age-option]'), 'Choose the age in the header. Changing age starts a fresh round with that age’s pictures and challenges.'],
-    ['Demo', required('#show-me'), 'Watch SaNa show an action. Tap again to stop the demonstration and return to your game.'],
-    ['New', required('#again'), 'Start a fresh round in the current game or mode. In assembly, confirm before clearing the current design.'],
+    ['Demo', required('#show-me'), 'Watch a full practice round and see the hand use the game’s controls. Tap anywhere to stop and return to your own game.'],
+    ['New', required('#again'), 'Start a fresh round in the current game or mode.'],
     ['Back, Games and Front', required('#game-back,#game-home,#game-front'), 'Back and Front move through the games and modes. Games returns to the game chooser.'],
     ['Play settings', required('#play-settings > summary'), 'Open the gear to find sound, background music and touch feedback.'],
     ['Game sound', required('#sound'), 'Turn game sounds and the Demo voice on or off.'],
@@ -89,7 +89,7 @@
       play: [
         ['Choose a board', boardMenu, 'Blank Board lets you write anywhere. Uppercase, Lowercase, Numbers and Signs open guided practice. Each age has its own set.'],
         ['Draw or trace', [sample('[data-board-guide][aria-pressed="true"]',1),art('#white-board-template')], 'Pick a character to see its gray outline. Follow the numbered strokes and arrows. The guide keeps ink within the character. On Blank Board, drag anywhere to draw.'],
-        ['Watch the current board', '#white-board-demo', 'Tap Demo to see the current board drawn or traced. Select Eraser first to see how to erase. Tap Demo again to stop.']
+        ['Watch the current board', '#white-board-demo', 'Tap Demo to watch drawing, erasing and tracing on a practice board. Tap anywhere to stop.']
       ],
       tools: [
         ['Uppercase and Lowercase', [boardCategory('upper'),boardCategory('lower'),'#white-board-example-image','#white-board-example[data-kind="letter"] figcaption'], 'Choose a letter tab. For example, uppercase A and lowercase a have their own tracing pages. The example picture gives a word for the letter.'],
@@ -101,7 +101,7 @@
         ['Clear board', '#white-board-clear', 'Clear the current page’s ink. The guide and its example stay. Use Undo to bring the ink back.'],
         ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off for supported devices.'],
         ['Board fullscreen', '#white-board-fullscreen,#exit-play', 'Expand the board. Tap the exit square to bring back the rest of the playroom.'],
-        ['White Board Demo', '#white-board-demo', 'The example follows the current drawing or tracing page and shows erasing if the Eraser is on. Your marks and history stay ready to continue.'],
+        ['White Board Demo', '#white-board-demo', 'The tour shows free drawing, erasing, board controls and the letter, number and sign practice pages. Your marks and history stay ready to continue.'],
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
       ]
     },
@@ -112,7 +112,7 @@
         ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color, drag to draw, or tap + Photo to pick an image on your device.'],
         ['Make a cutout', ['#dotCutBtn',required('#finishCutBtn')], 'Place the green start point, then at least two more points around the area. Return to the green point or tap Finish Cut.'],
         ['Turn the artwork', '#rotY,#rotX,#doneBtn', 'Try Spin Y and Tilt X. Tap Done to use finger or pointer gestures to see another angle.'],
-        ['Watch a practice demo', [options('#studio-demo-topic'),'#studio-demo-start'], 'Choose Draw & erase, Photo, cut & turn, or Light Beam, then tap Demo. Choose Stop Demo whenever you want to return.']
+        ['Watch a practice demo', [options('#studio-demo-topic'),'#studio-demo-start'], 'Choose Full tour or a topic, then tap Demo. Tap anywhere to return to your artwork.']
       ],
       tools: [
         ['Solid colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose one of the color dots for a solid stroke. Rainbow changes the color along the stroke. Choose a color again to return to solid ink.'],
@@ -165,10 +165,10 @@
       title: 'Counting Adventures · Cookie Counting', intro: 'Match the holes in a cookie to the same number.',
       play: [
         ['Count, then match', [sample('[data-cookie-value]',2),sample('[data-cookie-spot]',2)], 'Drag a cookie onto the numbered pocket, or tap the cookie and then the pocket.'],
-        ['Watch one match', '[data-cookie-demo]', 'Tap Demo beside the score. Count the holes, then watch the cookie slide into the matching number.']
+        ['Watch one match', '[data-cookie-demo]', 'Tap Demo beside the score to watch the counting rooms. Cookies slide into their matching numbers and the practice score counts up.']
       ],
       tools: [
-        ['Cookie Counting Demo', '[data-cookie-demo]', 'Watch one of the remaining cookies move into its numbered pocket. The example leaves your score and matches as they were. Tap Demo again to stop.'],
+        ['Cookie Counting Demo', '[data-cookie-demo]', 'The practice round shows cookie shapes, matching holes to numbers, and the next batches. Tap anywhere to return to your own score and matches.'],
         ['Cookie shapes', '[data-cookie-shape]', 'Pick the shape of the cookies. The holes still give the number to match.'],
         ['Score and Next batch', ['#cookie-score',required('[data-cookie-next]')], 'Check your match count. Next batch appears when the current batch is complete.'],
         ['Abacus and Cookie Counting', options('#count-room-picker'), 'Switch between the cookie-matching game and the abacus.']
@@ -212,7 +212,7 @@
       play: [
         ['Choose a model', '#robot-category,#robot-store,#robot-variant', 'Choose a category and model from Stores. Use Parts or Connectors when that picker appears.'],
         ['Place parts', sample('[data-robot-part]'), 'Drag pieces from the shelf to Assemble, or tap a shelf piece and then its destination. Look shows how the model fits together.'],
-        ['Watch parts slide from Stores', '#show-me', 'Tap Demo and watch the finger take parts from Stores, slide them to Assemble and release them into place. Your build returns when the sample ends.'],
+        ['Watch parts slide from Stores', '#show-me', 'Tap Demo to watch the finger slide parts from Stores into Assemble. The tour continues through the editing tools. Tap anywhere to return to your design.'],
         ['Select a piece or an area', options('#robot-selection-mode'), 'Tap part selects a piece. For Rectangle, drag a box. For Free, tap points and close the outline at the first dot. Drag inside either shape to move what it covers.']
       ],
       tools: [
@@ -221,7 +221,7 @@
         ['Look and Build', '#robot-look', 'See the assembled reference and return to your own build.'],
         ['Tap part, Rectangle and Free', options('#robot-selection-mode'), 'Tap one whole part, drag a rectangle, or close a free outline at its first dot. Both area shapes select what they cover, including a portion of a part.'],
         ['Move and pan', options('#robot-selection-mode'), 'Drag inside a closed outline to move its contents. Tap outside to clear it. In Tap part, drag a piece to move it or empty space to pan.'],
-        ['Copy, Paste, Remove and Clear', '#robot-copy,#robot-paste,#robot-remove,#robot-clear', 'Copy a part or outlined area, then Paste a duplicate. Remove deletes the selection. Clear empties the build after confirmation.'],
+        ['Copy, Paste, Remove and Clear', '#robot-copy,#robot-paste,#robot-remove,#robot-clear', 'Copy a part or outlined area, then Paste a duplicate. Remove deletes the selection. Clear empties the build. Undo can bring the cleared pieces back.'],
         ['Color, Apply and Original', '#robot-color,#robot-apply-color,#robot-part-original', 'Choose and apply a color to the selection. Original restores its original appearance.'],
         ['Bring to Front and Mirror', '#robot-bring-front,#robot-part-mirror', 'Move the selected part in front of other pieces, or flip the selection left to right.'],
         ['45° turns and precise Turn', '#robot-rotate-left,#robot-rotate-right,#robot-turn-minus,#robot-turn-slider,#robot-turn-plus', 'Use ↶ or ↷ for 45° turns, tap − or + beside Turn for 1° steps, or drag Turn from 0° to 360°.'],
