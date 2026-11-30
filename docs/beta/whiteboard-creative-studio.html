@@ -377,7 +377,7 @@
     <div class="beam-tools" role="group" aria-label="Beam tools">
       <button type="button" id="scannerBtn" class="btn btn-scan" aria-pressed="false" title="Draw a glowing stroke">Biometric Beam</button>
       <button type="button" id="beam-bridge" class="btn btn-scan" title="Connect two fingers with light" hidden>Two-Finger Beam</button>
-      <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Start a light ring in the middle of the board">Beam Dot</button>
+      <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Start a ring with rays from the middle of the board">Beam Dot</button>
     </div>
     <button type="button" id="eraserBtn" class="btn">Eraser</button>
     <button type="button" id="clearCutBtn" class="btn btn-clear-cut">Clear Cut</button>
@@ -979,24 +979,50 @@
 
       function drawBeamRing(target) {
         const { x, y, radius } = beamDot;
+        const spectrum = ['#ff515c', '#ffae00', '#84cc16', '#06b6d4', '#648bff', '#c084fc'];
+        const rayCount = spectrum.length * 3;
+        const fullTurn = 2 * Math.PI;
         target.save();
-        target.lineWidth = Math.max(3, brushSize * .55);
-        let color = currentColor;
+        target.lineCap = 'round';
+        target.lineWidth = Math.max(1, Math.min(brushSize * .32, radius / 14));
+        for (let ray = 0; ray < rayCount; ray++) {
+          const angle = ray * fullTurn / rayCount;
+          const endX = x + Math.cos(angle) * radius;
+          const endY = y + Math.sin(angle) * radius;
+          const color = isRainbowMode ? spectrum[Math.floor(ray / 3)] : currentColor;
+          const light = target.createLinearGradient(x, y, endX, endY);
+          light.addColorStop(0, color + '12');
+          light.addColorStop(.25, color + 'a8');
+          light.addColorStop(1, color);
+          target.strokeStyle = light;
+          target.beginPath();
+          target.moveTo(x, y);
+          target.lineTo(endX, endY);
+          target.stroke();
+        }
+
+        let rimColor = currentColor;
         if (isRainbowMode) {
           const gradient = target.createConicGradient
             ? target.createConicGradient(0, x, y)
             : target.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
-          ['#ff515c', '#ffae00', '#84cc16', '#06b6d4', '#648bff', '#c084fc', '#ff515c']
-            .forEach((stop, index) => gradient.addColorStop(index / 6, stop));
-          color = gradient;
+          spectrum.forEach((color, index) => gradient.addColorStop(index / spectrum.length, color));
+          gradient.addColorStop(1, spectrum[0]);
+          rimColor = gradient;
         }
-        target.strokeStyle = color;
-        const solidGlow = currentColor === '#111111' ? '#06b6d4' : currentColor;
-        target.shadowColor = isRainbowMode ? '#c084fc' : solidGlow;
+        const centerColor = isRainbowMode ? spectrum.at(-1) : currentColor;
+        target.shadowColor = currentColor === '#111111' && !isRainbowMode ? '#06b6d4' : centerColor;
         target.shadowBlur = 14;
+        target.lineWidth = Math.max(3, brushSize * .55);
+        target.strokeStyle = rimColor;
         target.beginPath();
-        target.arc(x, y, radius, 0, 2 * Math.PI);
+        target.arc(x, y, radius, 0, fullTurn);
         target.stroke();
+
+        target.fillStyle = centerColor;
+        target.beginPath();
+        target.arc(x, y, Math.max(2, Math.min(6, radius * .12)), 0, fullTurn);
+        target.fill();
         target.restore();
       }
 
@@ -1021,7 +1047,7 @@
         beamDotBtn.classList.add('active');
         beamDotBtn.setAttribute('aria-pressed', 'true');
         setBeamRadius(beamDot.radius);
-        setGuide('Move the dot. Drag the ring edge or scroll to size. Tap Place Ring.');
+        setGuide('Move the dot. Drag the edge or scroll to spread the rays. Tap Place Ring.');
       }
 
       function closeBeamDot() {
@@ -1866,7 +1892,7 @@
             })) return;
             activePointers.clear();
             moveSecond({x:-80,y:-80});
-            if (!await use(beamDotBtn,'beam-dot','Tap Beam Dot to start a ring in the middle.')) return;
+            if (!await use(beamDotBtn,'beam-dot','Tap Beam Dot to see rays reach from the dot to the ring.')) return;
             const beamEvent = (type, point, pointerType, ctrlKey = false) => {
               const { x, y } = screen(point);
               canvas.dispatchEvent(new PointerEvent(type, {
@@ -1889,7 +1915,7 @@
             if (!await dragRing(at(.5,.5), ringTarget, 'ring-move', 'Drag the center dot to move the ring.')) return;
             const { x, y, radius } = beamDot;
             const grown = Math.min(Math.min(logicalWidth, logicalHeight) * .35, radius + 58);
-            if (!await dragRing({ x, y: y - Math.max(radius, 22) }, { x, y: y - grown }, 'ring-size', 'Drag away from the dot to grow the ring.')) return;
+            if (!await dragRing({ x, y: y - Math.max(radius, 22) }, { x, y: y - grown }, 'ring-size', 'Drag out to spread the rays. The ring grows with them.')) return;
             if (!await use(beamPlaceBtn,'ring-place','Tap Place Ring to keep it on your drawing.')) return;
 
             const mouseDot = at(.75,.48);
@@ -1899,7 +1925,7 @@
             motion.press(screen(mouseDot));
             beamEvent('pointerdown', mouseDot, 'mouse', true);
             beamEvent('pointerup', mouseDot, 'mouse', true);
-            phase('ring-wheel','Keep holding Ctrl and scroll up to grow the ring, or scroll down to shrink it.');
+            phase('ring-wheel','Hold Ctrl and scroll up to spread the rays or down to bring them in.');
             for (const deltaY of [-40,-40,-40,35]) {
               const { x, y } = screen(mouseDot);
               canvas.dispatchEvent(new WheelEvent('wheel', { clientX: x, clientY: y, deltaY, ctrlKey: true, bubbles: true, cancelable: true }));
@@ -1941,6 +1967,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v327"></script>
+  <script src="parent-guide.js?v328"></script>
 </body>
 </html>
