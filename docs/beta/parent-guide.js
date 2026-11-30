@@ -113,6 +113,8 @@
         ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color, drag to draw, or tap + Photo to pick an image on your device.'],
         ['Make a cutout', ['#dotCutBtn',required('#finishCutBtn')], 'Place the green start point, then at least two more points around the area. Return to the green point or tap Finish Cut.'],
         ['Turn the artwork', '#rotY,#rotX,#doneBtn', 'Try Spin Y and Tilt X. Tap Done to use finger or pointer gestures to see another angle.'],
+        ['Make a light bridge on a touchscreen', required('#beam-bridge'), 'Tap Two-Finger Beam. Put two fingers on the board together, hold one still, and move the other.'],
+        ['Make a light ring on any device', ['#beam-dot',required('#beam-place')], 'Tap Beam Dot to put a dot in the middle. Drag the ring edge or scroll to size it, then tap Place Ring. Choose a solid color or Rainbow.'],
         ['Watch a practice demo', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Choose Full tour or a topic, then tap Demo. Tap anywhere to return to your artwork.']
       ],
       tools: [
@@ -128,11 +130,14 @@
         ['Tilt X slider', '#rotX,#xVal', 'Move Tilt X to tip the object up or down. The degrees update as you move it.'],
         ['Done and one-finger turn', '#doneBtn', 'Tap Done to lock editing. Drag left or right to spin and up or down to tilt. Tap Done again when you want to edit the board.'],
         ['Two-finger twist and depth', '#doneBtn,#centerBtn', 'In Done, twist two fingers to spin. Spread or pinch them to adjust depth. Tap 0° to center the angles and depth.'],
-        ['Biometric Beam', '#scannerBtn', 'Turn on the light effect. Draw with one touch for a glow or hold and move two fingers for a light bridge. Pick a solid color or Rainbow for the beam.'],
+        ['Biometric Beam', '#scannerBtn', 'Drag with a finger or mouse to draw a glow. Choose a solid color or Rainbow.'],
+        ['Two-Finger Beam', required('#beam-bridge'), 'On a touchscreen with multi-touch, tap this button and start anywhere on the board. Put two fingers down together. Hold one in place and slide the other to spread the light bridge. The bridge follows your fingers directly.'],
+        ['Beam Dot and Place Ring', ['#beam-dot',required('#beam-place')], 'Beam Dot starts a ring in the middle. Drag its dot to move it. Drag outside the dot, scroll, or use the arrow keys while Beam Dot has focus to size it. Place Ring adds it to your drawing. Tap Beam Dot again or press Esc to cancel the preview.'],
+        ['Laptop beam shortcut', '#beam-dot', 'Turn on Biometric Beam. Hold Ctrl (Command on Mac) and click the board to set the center under your pointer. Hold the same key and scroll up to grow the ring or down to shrink it. Click Place Ring to keep it.'],
         ['Clear Cut', '#clearCutBtn', 'Clear the 2.5D object and center the angles. The artwork still on the board stays.'],
         ['Clear All', '#clearAllBtn', 'Clear the board and cutout and reset the angles. Undo returns to the previous history entry.'],
         ['Save PNG', '#saveBtn', 'Export the current board and its fitted cutout view, including the displayed angles.'],
-        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows dots, cutout, sliders and Done. Light Beam shows the glow and two-touch bridge.'],
+        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows dots, cutout, sliders and Done. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, the Beam Dot ring and the laptop shortcut.'],
         ['New in Creative Studio', ['#studio-new',preview('#again',{parent:true})], 'New clears the board and the current cutout. Use Undo to bring back the previous work.'],
         ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
       ]
