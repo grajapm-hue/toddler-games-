@@ -12,7 +12,7 @@
   let game;
   const $ = selector => typeof selector === 'string' ? document.querySelector(selector) : selector;
   const all = selector => [...document.querySelectorAll(selector)];
-  const visible = node => node?.getClientRects().length && getComputedStyle(node).visibility !== 'hidden';
+  const visible = node => node?.getClientRects?.().length && getComputedStyle(node).visibility !== 'hidden';
 
   function launch(trigger) {
     if (isSample || session) return;
@@ -21,14 +21,32 @@
     if (!activityNames[activity]) return;
 
     const url = new URL('play.html', location.href);
-    const age = app.dataset.age || '2';
+    const age = app.dataset.age;
     const room = app.hasAttribute('data-creative-studio') ? 'studio' :
       app.hasAttribute('data-white-board') ? 'board' :
       app.hasAttribute('data-cookie-room') ? 'cookies' :
       $('#paint-mode').getAttribute('aria-pressed') === 'true' ? 'paint' : '';
-    url.searchParams.set('age', age);
+    if (age) url.searchParams.set('age', age);
     url.searchParams.set('demo', activity);
     if (room) url.searchParams.set('room', room);
+    if (app.classList.contains('immersive')) url.searchParams.set('fullscreen','1');
+    function remember(key,value) {
+      if (value!==undefined&&value!==null) url.searchParams.set(key,value);
+    }
+    if (activity==='bubbles') {
+      for(const setting of ['mode','speed','size']) {
+        remember(setting,$('[data-bubble-'+setting+'][aria-pressed="true"]')?.getAttribute('data-bubble-'+setting));
+      }
+      remember('full',$('#bubble-full-set')?.getAttribute('aria-pressed'));
+    }
+    if (room==='board') {
+      remember('guide',$('#white-board-guide').value);
+      remember('character',$('[data-board-guide][aria-pressed="true"]')?.dataset.boardGuide);
+    }
+    if (room==='cookies') remember('shape',$('[data-cookie-shape][aria-pressed="true"]')?.dataset.cookieShape);
+    if (activity==='brush'&&!['board','studio'].includes(room)) {
+      remember('picture',$('[data-brush-choice]:not(.white-board-choice)[aria-pressed="true"]')?.dataset.brushChoice);
+    }
     if (activity === 'machines') {
       for (const field of ['category','store','variant']) {
         const value = $('#robot-' + field)?.value;
@@ -41,12 +59,14 @@
     layer.id = 'sana-tour';
     layer.setAttribute('role','dialog');
     layer.setAttribute('aria-modal','true');
+    layer.setAttribute('aria-busy','true');
     layer.setAttribute('aria-label',activityNames[activity] + ' full demo');
     const sample = document.createElement('iframe');
     sample.id = 'sana-tour-frame';
     sample.title = activityNames[activity] + ' practice round';
     sample.tabIndex = -1;
     sample.src = url.href;
+    sample.setAttribute('aria-hidden','true');
     const stop = document.createElement('button');
     stop.id = 'sana-tour-stop';
     stop.type = 'button';
@@ -57,6 +77,12 @@
     stop.addEventListener('click', close);
     layer.append(sample,stop);
     session = {layer,sample,trigger,inert:app.inert};
+    session.startTimer = setTimeout(() => {
+      if (session?.sample===sample && !layer.hasAttribute('data-tour-ready')) close();
+    },16000);
+    sample.addEventListener('error',()=>{
+      if (session?.sample===sample) close();
+    });
     app.inert = true;
     trigger.setAttribute('aria-pressed','true');
     document.body.append(layer);
@@ -65,7 +91,8 @@
 
   function close() {
     if (!session) return;
-    const {layer,trigger,inert} = session;
+    const {layer,trigger,inert,startTimer} = session;
+    clearTimeout(startTimer);
     session = null;
     layer.remove();
     $('#app').inert = inert;
@@ -96,6 +123,14 @@
   window.SaNaTour = {
     isSample, launch, previewExport,
     connect(api) { if (isSample) game = api; },
+    ready(sample) {
+      if (session?.sample!==sample) return false;
+      clearTimeout(session.startTimer);
+      session.layer.setAttribute('data-tour-ready','');
+      session.layer.setAttribute('aria-busy','false');
+      sample.removeAttribute('aria-hidden');
+      return true;
+    },
     finished(sample) { if (session?.sample === sample) close(); }
   };
   if (!isSample) return;
@@ -133,27 +168,33 @@
         }
       }
     }
-    async function move(point,ms=370) {
-      const from = hand || point;
+    async function move(destination,ms=370) {
+      const target = typeof destination==='function' ? destination : () => destination;
+      const from = hand || target();
+      let next=from;
       const arrived = await motion.animate(ms,t => {
-        const eased = t*t*(3-2*t);
-        motion.point({x:from.x+(point.x-from.x)*eased,y:from.y+(point.y-from.y)*eased});
+        const point=target();
+        const eased=t*t*(3-2*t);
+        next={x:from.x+(point.x-from.x)*eased,y:from.y+(point.y-from.y)*eased};
+        motion.point(next);
       });
-      if (arrived) hand = point;
+      if (arrived) hand = next;
       return arrived;
     }
     async function show(target,text,hold=520) {
       const node = $(target);
       if (!visible(node)) return null;
       mark(node);
+      if (!await move(()=>center(node)) || !node.isConnected) return null;
       caption(text);
-      if (!await move(center(node)) || !await pause(hold)) return null;
-      return node;
+      if (!await pause(hold)) return null;
+      return node.isConnected ? node : null;
     }
     async function tap(target,text,{after=450,hold=500,action,explain=false}={}) {
       const node = await show(target,text,hold);
       if (!node) return false;
       if (!explain && !node.disabled && node.getAttribute('aria-disabled') !== 'true') {
+        motion.press(center(node));
         if (action) await action(node);
         else node.click();
       }
@@ -193,6 +234,7 @@
       menu.style.top=Math.max(6,Math.min(bounds.bottom+4,innerHeight-menu.offsetHeight-6))+'px';
       const chosen=menu.querySelector('.chosen');
       if (!await move(center(chosen))||!await pause(430)){menu.remove();return false;}
+      motion.press(center(chosen));
       select.value=value;
       select.dispatchEvent(new Event('change',{bubbles:true}));
       menu.remove();
@@ -227,10 +269,21 @@
       const source = $(target);
       if (!visible(source)) return false;
       caption(text);
-      if (!await move(point)||!await pause(280)) return false;
+      if (!await move(point)||!await pause(280)||!source.isConnected) return false;
+      motion.press(point);
       send(source,'down',point);
       send(source,'up',point);
       return pause(400);
+    }
+    async function tapMoving(target,body,text) {
+      const at=()=>center(body);
+      if (!await move(at,510)||!target.isConnected||target.dataset.onstage!=='true') return false;
+      caption(text);
+      const contact=at();
+      motion.press(contact);
+      send(target,'down',contact);
+      send(target,'up',contact);
+      return true;
     }
     async function waitFor(test,ms=7000) {
       const deadline = Date.now()+ms;
@@ -254,7 +307,7 @@
       motion.point({x:-80,y:-80});
       hand=null;
     }
-    return {tap,choose,show,drag,touch,waitFor,pause,caption,point,svgPoint,center,release,signal:motion.signal};
+    return {tap,choose,show,drag,touch,tapMoving,waitFor,pause,caption,point,svgPoint,center,release,signal:motion.signal};
   }
 
   async function run(activity,params) {
@@ -268,11 +321,12 @@
     window.addEventListener('pagehide',motion.stop,{once:true});
     const player = makePlayer(motion,title);
     try {
-      game.open(activity,params.get('room')==='paint');
-      if (await player.waitFor(game.ready,10000)) {
-        await tours[activity](player,params);
-        if (!player.signal.aborted) await shared(player);
-      }
+      game.open(activity,params);
+      if (!await player.waitFor(game.ready,12500)) return;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      if (!window.parent.SaNaTour?.ready(frame)) return;
+      await tours[activity](player,params);
+      if (!player.signal.aborted) await shared(player);
       player.release();
       player.caption('Your turn! Try it in your game.');
       await player.pause(1800);
@@ -297,8 +351,10 @@
     await p.tap('#guide-tab-tools','Controls explains the game you are watching.');
     await p.tap('#guide-tab-shared','Game buttons lists the controls shared by games.');
     await p.tap('#guide-close','Close the guide to keep playing.');
-    await p.tap('#fullscreen','Use the square for more room to play.');
-    await p.tap('#exit-play','Tap the square again to bring the controls back.');
+    if (!$('#app').classList.contains('immersive')) {
+      await p.tap('#fullscreen','Use the square for more room to play.');
+    }
+    if ($('#app').classList.contains('immersive')) await p.tap('#exit-play','Tap the square again to bring the controls back.');
     await p.tap('#again','New starts a fresh practice round.');
     const age=game.age();
     const other=age===2?3:2;
@@ -339,7 +395,32 @@
     }
   };
 
+  async function demonstrateBubblePops(p,limit) {
+    for(let i=0,misses=0;i<limit&&misses<4&&!p.signal.aborted;){
+      const bubble=await p.waitFor(()=>all('[data-bubble][data-onstage="true"]')
+        .filter(game.bubbleReady).sort((a,b)=>p.center(b).y-p.center(a).y)[0],5000);
+      if(!bubble) return;
+      const body=bubble.querySelector('[data-balloon-body]');
+      const token=bubble.dataset.token;
+      if(!await p.tapMoving(bubble,body,token?'Tap '+token+' and watch it splash.':'Tap the bubble and watch it splash.')){
+        misses++;
+        continue;
+      }
+      const splash=await p.waitFor(()=>$('#splash-layer [data-splash="'+bubble.dataset.bubble+'"]'),1300);
+      if(!splash){misses++;continue;}
+      i++;misses=0;
+      const mark=token?$('#item-progress-strip [data-bubble-chip="'+CSS.escape(token)+'"]'):null;
+      await p.pause(630);
+      if (visible(mark)&&mark.classList.contains('is-done')) {
+        await p.show(mark,'The '+token+' thumbnail now matches the bubble’s color.',570);
+      } else {
+        await p.show('#bubble-score',token?'The collection counts the popped bubble.':'Each splash adds one to the pop count.',450);
+      }
+    }
+  }
+
   tours.bubbles = async p => {
+    await demonstrateBubblePops(p,2);
     for (const value of ['slow','medium','fast']) {
       await p.tap('[data-bubble-speed="'+value+'"]','Speed · '+({slow:'Slow bubbles rise gently.',medium:'Medium gives a steady pace.',fast:'High makes bubbles rise faster.'})[value]);
     }
@@ -353,14 +434,7 @@
         await p.tap('#bubble-full-set','Full collection adds the rest of the numbers, letters or shapes.');
         await p.tap('#bubble-full-set','Tap again for the smaller starter set.');
       }
-      for (let i=0;i<4;i++) {
-        const bubble=await p.waitFor(()=>all('[data-bubble][aria-hidden="false"],[data-bubble]:not([aria-hidden])')
-          .find(node=>node.getAttribute('aria-disabled')!=='true' && game.bubbleReady(node)),5000);
-        if (!bubble) break;
-        await p.tap(bubble,mode==='plain'?'Tap to pop a bubble.':'Pop it and watch the collection update.',{
-          action:node=>game.pop(node),after:700,hold:170
-        });
-      }
+      await demonstrateBubblePops(p,4);
     }
   };
 
@@ -419,10 +493,7 @@
   }
 
   async function playCookies(p) {
-    for(const shape of all('[data-cookie-shape]')) {
-      if(p.signal.aborted)return;
-      await p.tap(shape,'Choose '+shape.dataset.cookieShape+' to change how the cookies look.',{hold:220,after:190});
-    }
+    const startingShape=$('[data-cookie-shape][aria-pressed="true"]');
     for (let i=0;i<12;i++) {
       const cookie=await p.waitFor(()=>$('[data-cookie-value]:not(:disabled)'),4200);
       if (!cookie) break;
@@ -433,6 +504,13 @@
         await p.tap(target,'Tap '+n+' to place the cookie.',{after:300,hold:250});
       } else {
         await p.drag(cookie,[p.center(target)],'Count the holes, then slide the cookie onto '+n+'.',{after:390});
+      }
+      if(i===0){
+        for(const shape of all('[data-cookie-shape]').filter(node=>node!==startingShape)){
+          if(p.signal.aborted)return;
+          await p.tap(shape,'Choose '+shape.dataset.cookieShape+' to change how the cookies look.',{hold:220,after:190});
+        }
+        if(startingShape)await p.tap(startingShape,'Return to the cookie shape you started with.',{hold:220,after:190});
       }
       if (i===3 || i===7) await p.tap('[data-cookie-next]','Next batch opens the next four numbers.',{after:360,hold:320});
       if (p.signal.aborted) return;
@@ -517,7 +595,7 @@
         await p.tap('#white-board-directions','Turn the directions back on.');
       }
       p.release();
-      await p.tap('#white-board-demo','Watch the hand trace or tap the marks in order.',{after:120});
+      await p.tap('#show-me','Watch the hand trace or tap the marks in order.',{after:120});
       p.release();
       await p.waitFor(()=>!$('[data-board-demo]'),15000);
     }
@@ -535,7 +613,7 @@
     p.release();
     p.caption('Creative Studio · Draw, erase, add a photo, cut and turn it, then watch the Light Beam.');
     own.value='all';
-    frame.contentDocument.querySelector('#studio-demo-start').click();
+    frame.contentWindow.SaNaStudioDemo.toggle();
     await p.waitFor(()=>!frame.contentDocument.querySelector('#studio-demo-frame'),100000);
     await p.tap('#white-board-studio-toggle','Use Creative Studio again to return to White Board.');
   }
@@ -543,6 +621,11 @@
   tours.brush = async (p,params) => {
     const first=params.get('room');
     if (first==='studio') await studio(p);
+    if (first==='board'&&params.get('guide')) {
+      await p.tap('#show-me','Watch the hand trace the character you selected.',{after:140});
+      p.release();
+      await p.waitFor(()=>!$('[data-board-demo]'),15000);
+    }
     if (first==='studio'||first==='board') await whiteBoard(p);
     if ($('#app').hasAttribute('data-white-board')) await p.tap('.white-board-choice','Return to the picture art activities.');
     await brushArtwork(p,first==='paint');

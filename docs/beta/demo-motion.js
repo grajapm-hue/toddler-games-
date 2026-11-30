@@ -27,6 +27,17 @@
     function point(position) {
       place(hand,position);
     }
+    function press(position) {
+      point(position);
+      const ring=document.createElement('i');
+      ring.dataset.demoTap='';
+      ring.style.cssText='position:absolute;width:26px;height:26px;border:3px solid #ffe084;border-radius:50%;box-shadow:0 0 0 1px #276a57';
+      ring.style.left=(position.x-13)+'px';
+      ring.style.top=(position.y-13)+'px';
+      layer.prepend(ring);
+      const pulse=ring.animate([{opacity:1,transform:'scale(.55)'},{opacity:0,transform:'scale(1.35)'}],{duration:400});
+      pulse.finished.then(()=>ring.remove(),()=>ring.remove());
+    }
     function addPointer(position) {
       const pointer = hand.cloneNode(true);
       layer.append(pointer);
@@ -84,7 +95,7 @@
         remove:() => sprite.remove()
       };
     }
-    return {signal,stop,point,addPointer,pause,animate,carry};
+    return {signal,stop,point,press,addPointer,pause,animate,carry};
   }
 
   function center(node) {

@@ -490,9 +490,10 @@
   });
   const boardsByAge=new Map();
   let boardStroke=null,activeBoard=null,traceMaskId=0;
+  const sessionActions=$('game-session-actions'),normalActionBar=sessionActions.parentElement;
   let selectedGuide='',previousBrushPaintMode=false,rainbowBrush=false;
   const rainbowButton=$('white-board-rainbow');
-  const studioButton=$('white-board-studio-toggle'),boardDemoButton=$('white-board-demo');
+  const studioButton=$('white-board-studio-toggle'),boardDemoButton=$('show-me');
   let boardDemo=null;
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
@@ -509,7 +510,7 @@
           frame.removeAttribute('src');
           whiteBoard.append(frame);
         }
-        frame.src='whiteboard-creative-studio.html?v322';
+        frame.src='whiteboard-creative-studio.html?v323';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -519,7 +520,6 @@
       }
     }
     app.toggleAttribute('data-creative-studio',open);
-    boardDemoButton.hidden=open||!onWhiteBoard();
     studioButton.setAttribute('aria-pressed',String(open));
     studioFrame.inert=!open;
     studioFrame.setAttribute('aria-hidden',String(!open));
@@ -831,6 +831,7 @@
         motion.point(point(x,y));
         hint(erasing?'Demo: tap over the ink to erase the dot.':'Demo: tap inside the dot.');
         if(!await motion.pause(450))return;
+        motion.press(point(x,y));
         strokeTarget.append(ink);
       }else{
         const length=step.getTotalLength();
@@ -863,10 +864,6 @@
     hint('Demo: now try it on your board.');
     if(await motion.pause(1100))stopBoardDemo();
   }
-  boardDemoButton.addEventListener('click',event=>{
-    if(window.SaNaTour?.isSample)void playBoardDemo();
-    else window.SaNaTour?.launch(event.currentTarget);
-  });
   function stopEmbeddedStudioDemo(event){
     if(!event.isTrusted||!app.hasAttribute('data-creative-studio'))return;
     const demo=studioFrame.contentWindow?.SaNaStudioDemo;
@@ -929,7 +926,6 @@
       returnBoardControls();
     }
     studioButton.hidden=!active;
-    boardDemoButton.hidden=!active||app.hasAttribute('data-creative-studio');
     app.toggleAttribute('data-white-board',active);
     whiteBoard.hidden=!active;
     guideSelect.hidden=!active||Boolean(guideTrigger);
@@ -1198,8 +1194,8 @@
     if(state.activity==='brush'){if(brushAge!==state.age){brushAge=state.age;brushIndex=0;brushFinished.clear();}$('activity-name').textContent=`Little art studio · ${artPicture().name[0].toUpperCase()+artPicture().name.slice(1)} · ${brushIndex+1}/${brushCount()}`;}
     updateWhiteBoard();
     updateCountRooms();
-    $('again').hidden=onWhiteBoard();
-    $('show-me').hidden=onWhiteBoard();
+    $('again').hidden=false;
+    $('show-me').hidden=false;
     updateBrushThumbnails();
     $('clean-mode').setAttribute('aria-pressed',String(!state.paintMode));$('paint-mode').setAttribute('aria-pressed',String(state.paintMode));
     scene.style.background='transparent';
@@ -1518,11 +1514,13 @@
 
     // Every item gets a column in the fitted row, including the Demo copy.
     strip.style.setProperty('--thumb-count',String(items.length));
-    strip.innerHTML=items.map(({label,icon='',current=false,done=false,later=false,brushChoice})=>{
+    strip.innerHTML=items.map(({label,icon='',current=false,done=false,later=false,brushChoice,bubbleToken,popColor})=>{
       const safe=String(label).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
       if(brushChoice==='white-board')return `<button type="button" class="item-chip brush-choice white-board-choice ${current?'is-current':''}" data-brush-choice="white-board" aria-pressed="${current}">White Board ${current?'ON':'OFF'}</button>`;
       if(state.activity==='brush')return `<button type="button" class="item-chip brush-choice ${current?'is-current':''} ${done?'is-done':''}" data-brush-choice="${brushChoice}" aria-label="Select ${safe} drawing${done?', completed':''}" aria-pressed="${current}" title="Tap to draw ${safe}">${icon||safe}</button>`;
-      return `<span class="item-chip ${current?'is-current':''} ${done?'is-done':''} ${later?'is-later':''}" role="listitem" aria-label="${safe} ${done?'completed':current?'current':later?'later level':'available'}" title="${safe}">${icon||safe}</span>`;
+      const bubbleMark=bubbleToken?` data-bubble-chip="${safe}"`:'';
+      const bubbleColor=popColor?` style="--bubble-pop-color:${popColor}"`:'';
+      return `<span${bubbleMark}${bubbleColor} class="item-chip ${current?'is-current':''} ${done?'is-done':''} ${later?'is-later':''}" role="listitem" aria-label="${safe} ${done?'completed':current?'current':later?'later level':'available'}" title="${safe}">${icon||safe}</span>`;
     }).join('');
     glossThumbnails(strip);
     strip.scrollLeft=0;
@@ -1569,7 +1567,7 @@
       if(state.bubbleMode==='plain'){
         showItemStrip(Array.from({length:plainGoal()},(_,i)=>({label:`Pop ${i+1}`,icon:String(i+1),done:i<state.bubblePops,current:i===state.bubblePops&&!state.done})));
       }else{
-        const tokens=bubbleItems();showItemStrip(tokens.map(token=>({label:String(token),done:state.bubbleHits.has(token),current:!state.bubbleHits.has(token)&&token===tokens.find(t=>!state.bubbleHits.has(t)),icon:state.bubbleMode==='shapes'?`<svg viewBox="-68 -68 136 136" aria-hidden="true">${primitive(token,shapeById(token)?.color||'#ffcf64','#274b44')}</svg>`:''})));
+        const tokens=bubbleItems();showItemStrip(tokens.map(token=>({label:String(token),bubbleToken:token,popColor:state.bubbleHits.get(token),done:state.bubbleHits.has(token),current:!state.bubbleHits.has(token)&&token===tokens.find(t=>!state.bubbleHits.has(t)),icon:state.bubbleMode==='shapes'?`<svg viewBox="-68 -68 136 136" aria-hidden="true">${primitive(token,shapeById(token)?.color||'#ffcf64','#274b44')}</svg>`:''})));
       }
     }else if(state.activity==='brush'){
       const items=brushPictures.slice(0,brushCount()).map(([name,region],i)=>({label:name,icon:`<svg viewBox="250 55 500 345" aria-hidden="true"><g fill="${brushThumbColor(name)}" stroke="#45675d" stroke-width="10">${region}</g></svg>`,current:!onWhiteBoard()&&i===brushIndex,done:brushFinished.has(i),brushChoice:i}));
@@ -1783,7 +1781,7 @@
   }
   function finishBubblePop(bubble){
     const focused=document.activeElement===bubble.element;
-    const splash=document.createElementNS('http://www.w3.org/2000/svg','g');splash.dataset.splash='';splash.setAttribute('transform',`translate(${bubble.x} ${bubble.y})`);splash.setAttribute('fill',bubble.color);
+    const splash=document.createElementNS('http://www.w3.org/2000/svg','g');splash.dataset.splash=String(bubble.id);splash.setAttribute('transform',`translate(${bubble.x} ${bubble.y})`);splash.setAttribute('fill',bubble.color);
     splash.innerHTML=Array.from({length:8},()=>'<circle r="9"/>').join('');$('splash-layer').appendChild(splash);
     state.bubbleEffects.push({element:splash,drops:[...splash.children],age:0,radius:bubble.r*.85});
     bubble.element.remove();bubble.element=null;bubble.wait=.05;state.bubblePops++;state.bubbleRecent=[...state.bubbleRecent.slice(-7),bubble.color];
@@ -2348,8 +2346,24 @@
     finally{if(valid()){stopDemo();if(!(activity==='abacus'&&(age===2||age===3)))hint('Your turn! Play the game.');}}
   }
 
-  $('home').addEventListener('click',home);$('again').addEventListener('click',resetRound);$('show-me').addEventListener('click',event=>{
-    if(window.SaNaTour?.isSample)void showMe();
+  $('home').addEventListener('click',home);
+  $('again').addEventListener('click',()=>{
+    if(app.hasAttribute('data-creative-studio'))studioFrame.contentWindow?.SaNaStudioDemo?.newBoard?.();
+    else if(onWhiteBoard())boardClear.click();
+    else resetRound();
+  });
+  $('show-me').addEventListener('click',event=>{
+    if(app.hasAttribute('data-creative-studio')){
+      const button=event.currentTarget;
+      const studio=studioFrame.contentWindow?.SaNaStudioDemo;
+      if(studio){
+        button.setAttribute('aria-pressed','true');
+        studio.toggle(()=>{
+          button.setAttribute('aria-pressed','false');
+          if(app.hasAttribute('data-creative-studio'))button.focus({preventScroll:true});
+        });
+      }
+    }else if(window.SaNaTour?.isSample)void showMe();
     else window.SaNaTour?.launch(event.currentTarget);
   });
   document.querySelectorAll('[data-activity]').forEach(button=>button.addEventListener('click',()=>{tone(500);startActivity(button.dataset.activity);}));
@@ -2406,6 +2420,7 @@
     if(demoActive){stopDemo();hint('Your turn! Play the game.');}
     if(active&&!app.classList.contains('immersive'))normalSceneSize();
     cancelGesture();cookies.cancelDrag();finishBoardStroke();app.classList.toggle('immersive',active);
+    (active?app.querySelector('.play-mat'):normalActionBar).append(sessionActions);
     updateWhiteBoard();
     placeArtTools(app,active);
     if(active)app.querySelector('.play-mat').append($('vibration-toggle'));
@@ -2434,11 +2449,6 @@
   // Expand inside the page to keep browser-owned fullscreen notices out of play.
   $('fullscreen').addEventListener('click',()=>{void immersiveMode(!app.classList.contains('immersive'));});
   $('exit-play').addEventListener('click',()=>{void immersiveMode(false);});
-  const immersiveDemo=$('show-me').cloneNode(true);
-  immersiveDemo.id='show-me-full';
-  immersiveDemo.hidden=false;
-  immersiveDemo.addEventListener('click',event=>window.SaNaTour?.launch(event.currentTarget));
-  app.querySelector('.play-mat').append(immersiveDemo);
   // v1.14: position exit at the actual progress strip's bottom edge,
   // including after age/game changes, viewport rotation and layout reflow.
   const exitPlayMat=app.querySelector('.play-mat');
@@ -2474,9 +2484,49 @@
   levelControls();soundButton();home();fitFrame();
   // Release a previous document's lock when the platform exposes it.
   try{screen.orientation?.unlock?.();}catch{/* Native rotation remains device controlled. */}
+  function openTourRoom(activity,params){
+    const room=params.get('room');
+    if(activity==='bubbles'){
+      const mode=params.get('mode'),speed=params.get('speed'),size=params.get('size');
+      if(Object.hasOwn(bubbleModes,mode))state.bubbleMode=mode;
+      if(Object.hasOwn(bubbleSpeeds,speed))state.bubbleSpeed=speed;
+      if(Object.hasOwn(bubbleDiameters,size))state.bubbleSize=size;
+      if(params.has('full'))state.bubbleSet=params.get('full')==='true'?'full':'starter';
+    }
+    if(room==='cookies'&&state.age===5)countRoomPicker.value='cookies';
+    if(activity==='brush'&&params.has('picture')){
+      const picture=Number(params.get('picture'));
+      if(Number.isInteger(picture)&&picture>=0&&picture<brushCount()){
+        brushAge=state.age;brushIndex=picture;
+      }
+    }
+    startActivity(activity,room==='paint'||room==='board'||room==='studio',room==='board'||room==='studio');
+    if(room==='cookies'){
+      const shape=[...document.querySelectorAll('[data-cookie-shape]')].find(node=>node.dataset.cookieShape===params.get('shape'));
+      shape?.click();
+    }
+    if(room==='board'&&[...guideSelect.options].some(option=>option.value===params.get('guide'))){
+      guideSelect.value=params.get('guide');
+      updateGuidePicker();
+      const choices=guideChoices(guideSelect.value);
+      const character=params.get('character');
+      chooseBoardGuide(choices.includes(character)?character:choices[0]||'');
+    }
+    if(room==='studio')toggleCreativeStudio(true);
+    if(activity==='machines'||activity==='glossy'){
+      for(const name of activity==='machines'?['category','store','variant']:['category']){
+        const select=$(activity==='machines'?'robot-'+name:'glossy-'+name);
+        const value=params.get(name);
+        if(select&&[...select.options].some(option=>option.value===value)&&select.value!==value){
+          select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+      }
+    }
+    if(params.get('fullscreen')==='1')void immersiveMode(true);
+  }
   window.SaNaTour?.connect({
-    open:startActivity,
-    ready:gameReady,
+    open:openTourRoom,
+    ready:()=>gameReady()&&(!app.hasAttribute('data-creative-studio')||!!studioFrame.contentWindow?.SaNaStudioDemo),
     done:()=>state.done,
     age:()=>state.age,
     countLimit:countMax,
@@ -2486,8 +2536,7 @@
     abacusGeometry,abacusY,
     robotLanding:robots.tourLanding,
     puzzlePhoto:picturePuzzle.tourPhoto,
-    bubbleReady:node=>state.bubbles.some(b=>b.element===node&&!b.popping),
-    pop:node=>{const bubble=state.bubbles.find(b=>b.element===node);if(bubble)popBubble(bubble);}
+    bubbleReady:node=>state.bubbles.some(b=>b.element===node&&!b.popping&&(!b.token||!state.bubbleHits.has(b.token)))
   });
 })();
 

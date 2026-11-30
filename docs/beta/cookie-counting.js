@@ -84,7 +84,7 @@
     const spots=root.querySelector('[data-cookie-spots]');
     const message=root.querySelector('[data-cookie-status]');
     const next=root.querySelector('[data-cookie-next]');
-    const demoButton=root.querySelector('[data-cookie-demo]');
+    const demoButton=document.getElementById('show-me');
     let batch=0,selected=null,drag=null,muteClick=null,advanceTimer=null,shape='Round';
     let demoMotion=null;
     installCookieArt();
@@ -157,7 +157,6 @@
       feedback();
       const done=placed.size===batches[batch].length;
       if(done){
-        demoButton.disabled=true;
         next.hidden=false;
         const last=batch===batches.length-1;
         next.textContent=last?'Play again':'Next batch';
@@ -180,7 +179,6 @@
 
     function build(){
       stopDemo();
-      demoButton.disabled=false;
       clearTimeout(advanceTimer);
       cancelDrag();
       placed.clear();
@@ -289,10 +287,6 @@
       if(await motion.pause(1700))stopDemo();
     }
 
-    demoButton.addEventListener('click',event=>{
-      if(window.SaNaTour?.isSample)void demo();
-      else window.SaNaTour?.launch(event.currentTarget);
-    });
     window.addEventListener('resize',stopDemo);
     window.addEventListener('pagehide',stopDemo);
 
