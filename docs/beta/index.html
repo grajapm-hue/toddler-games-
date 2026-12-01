@@ -127,7 +127,7 @@ h1 span{display:block;font-size:.62em;letter-spacing:-.8px;margin-bottom:8px;col
 #frame.portrait-welcome .mascot-space .sese-welcome{left:-3%;right:auto;bottom:0;width:29%;max-height:58%}
 #frame.portrait-welcome .mascot-space .mascot-art{transform:translateX(9%)}
 </style>
-<script>if(!window.sanaTouchGuardReady){for(const type of ['contextmenu','selectstart','dragstart'])document.addEventListener(type,event=>event.preventDefault(),{capture:true});window.sanaTouchGuardReady=true;}</script>
+<script src="game-input-guard.js?v335"></script>
 <script>for(const type of ['touchstart','touchmove'])document.addEventListener(type,event=>{if(event.touches.length>1)event.preventDefault();},{passive:false,capture:true});for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault(),{passive:false});</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="sana-puppy-v199-192.png" type="image/png">
@@ -135,12 +135,12 @@ h1 span{display:block;font-size:.62em;letter-spacing:-.8px;margin-bottom:8px;col
 <link rel="stylesheet" href="share.css">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SaNa Beta">
-<meta name="sana-release" content="sana-little-hands-beta-v334-beam-release">
+<meta name="sana-release" content="sana-little-hands-beta-v335-click-guard">
 <link rel="stylesheet" href="responsive.css">
 </head>
 <body>
 <main id="frame">
-  <header class="topline"><div class="family"><span aria-hidden="true"><img src="sana-puppy-welcome-circle-v199.png" alt="" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;border-radius:50%"></span> A little world with SaNa</div><div class="release-tools"><span class="preview-tag">Beta · <span data-release-version>v3.34</span></span><button class="update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span data-update-label>Update app</span></button><button class="welcome-share" id="share-app" type="button" aria-label="Share app"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="4" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="20" r="3"/><path d="M9 10L15 6M9 14L15 18"/></svg></button></div></header>
+  <header class="topline"><div class="family"><span aria-hidden="true"><img src="sana-puppy-welcome-circle-v199.png" alt="" style="width:1em;height:1em;object-fit:contain;vertical-align:middle;border-radius:50%"></span> A little world with SaNa</div><div class="release-tools"><span class="preview-tag">Beta · <span data-release-version>v3.35</span></span><button class="update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span data-update-label>Update app</span></button><button class="welcome-share" id="share-app" type="button" aria-label="Share app"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="4" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="20" r="3"/><path d="M9 10L15 6M9 14L15 18"/></svg></button></div></header>
   <section class="hero" aria-labelledby="welcome-title">
     <div class="mascot-space">
       <p class="sana-says">Hello, little explorer!</p>
@@ -185,7 +185,6 @@ h1 span{display:block;font-size:.62em;letter-spacing:-.8px;margin-bottom:8px;col
   const frame=document.getElementById('frame');
   const ageProfiles=window.SaNaProfiles;
   document.getElementById('play').href=ageProfiles.navigation(document.getElementById('play').getAttribute('href'));
-  if(!window.sanaTouchGuardReady){for(const type of ['contextmenu','selectstart','dragstart'])document.addEventListener(type,event=>event.preventDefault(),{capture:true});window.sanaTouchGuardReady=true;}
   try{screen.orientation?.unlock?.();}catch{}
   function fit(){
     const viewport=window.visualViewport;

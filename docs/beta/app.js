@@ -149,7 +149,6 @@
   $('game-art-retry').addEventListener('click',prepareSceneArt);
   const ageProfiles=window.SaNaProfiles;
   const profile=()=>ageProfiles.preset(state.level);
-  if(!window.sanaTouchGuardReady){for(const type of ['contextmenu','selectstart','dragstart'])document.addEventListener(type,event=>event.preventDefault(),{capture:true});window.sanaTouchGuardReady=true;}
   const colors=['#df7f68','#edbf42','#629fca','#8d83c2','#65a58a','#405f76'];
   const colorNames=['Coral','Yellow','Blue','Purple','Green','Ink'];
   const puppyTail='M650 253Q744 198 705 173L723 159Q779 204 660 273Z';
@@ -511,7 +510,7 @@
           whiteBoard.append(frame);
         }
         frame.addEventListener('load',()=>connectStudioFeedback(frame));
-        frame.src='whiteboard-creative-studio.html?v334';
+        frame.src='whiteboard-creative-studio.html?v335';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -2124,7 +2123,7 @@
     if(frame.contentDocument)listenForTouchFeedback(frame.contentDocument,frame);
   }
   listenForTouchFeedback(document);
-  scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});scene.addEventListener('contextmenu',e=>e.preventDefault());
+  scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});
   scene.addEventListener('keydown',event=>{
     if(!gameReady()||demoActive){event.preventDefault();return;}
     const piece=event.target.closest('[data-piece]'),target=event.target.closest('[data-target]'),bubble=event.target.closest('[data-bubble]'),handle=event.target.closest('[data-slider-handle]');
