@@ -649,9 +649,11 @@
   function showGuideExample(value){
     const isLetter=/^[A-Za-z]$/.test(value);
     const quantity=/^[1-9][0-9]*$/.test(value)?Number(value):0;
+    const signName=guideSigns[value]||'';
     const caption=example.querySelector('figcaption');
-    example.dataset.kind=isLetter?'letter':quantity?'quantity':'';
-    example.hidden=!isLetter&&!quantity;
+    const kind=isLetter?'letter':quantity?'quantity':signName?'sign':'';
+    example.dataset.kind=kind;
+    example.hidden=!kind;
     exampleImage.hidden=!isLetter;
     quantityGrid.hidden=!quantity;
     quantityGrid.replaceChildren();
@@ -663,7 +665,10 @@
       caption.textContent=quantity+(quantity===1?' apple':' apples');
       return;
     }
-    if(!isLetter)return;
+    if(!isLetter){
+      caption.textContent=signName;
+      return;
+    }
     const index=value.toUpperCase().charCodeAt(0)-65;
     const first=index<16;
     const tile=first?index:index-16;
