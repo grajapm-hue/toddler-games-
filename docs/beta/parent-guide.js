@@ -111,7 +111,7 @@
       intro: 'Add photos or draw, then turn individual pieces in 2.5D.',
       play: [
         ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color, drag to draw, or tap + Photo to pick an image on your device.'],
-        ['Select and confirm areas', ['#dotCutBtn','#rectCutBtn',required('#finishCutBtn')], 'Outline a photo, drawing, or both. Add more outlines and tap Confirm Cuts. Each area becomes its own piece.'],
+        ['Select and confirm areas', ['#dotCutBtn','#rectCutBtn','#freeCutBtn','#finishCutBtn','#nextAreaBtn'], 'Outline a photo, drawing, or both. Tap Confirm Selection in the toolbar to turn the outlines into individual pieces. Tap Next Area to outline more.'],
         ['Turn one item', '#item-select,#rotY,#rotX,#doneBtn', 'Choose an item, then use Spin Y or Tilt X. In Done, tap a different piece and drag to turn it. Tap Edit to move or resize again.'],
         ['Make a light bridge on a touchscreen', required('#beam-bridge'), 'Tap Two-Finger Beam. Put two fingers on the board together, hold one still, and move the other.'],
         ['Spread light from a dot', '#beam-dot', 'Tap where you want a dot. Trace a line, curve, or circle by hand and lift to keep the beam. Tap a different spot to start a new dot.'],
@@ -127,8 +127,9 @@
         ['Add Photo', '#addPhotoBtn', 'Tap + Photo and use the device picker. Add another image while one is selected, or pick several files together. Each photo is its own item.'],
         ['Green start and red cut points', '#dotCutBtn', 'Tap Dot Cut. Tap once for the green start, then tap around the picture to place red points. Use Undo dot and Redo dot to adjust the outline.'],
         ['Rectangle Cut', '#rectCutBtn', 'Drag from one corner of the area to the other. You can draw several rectangles before confirming.'],
-        ['Keep Outline and Confirm Cuts', [required('#keepCutBtn'),required('#finishCutBtn'),required('#cancelCutBtn')], 'Keep Outline or the green start dot finishes an outline so you can select another area. Confirm makes separate pieces. Cancel clears the outlines.'],
-        ['Move and Size', '#item-move,#item-select,#item-size', 'In Edit, use Move and drag a piece to place it. Choose an item from the list when pieces overlap. Move the Size slider to make that item larger or smaller.'],
+        ['Free Select', '#freeCutBtn', 'Hold and drag around a photo or drawing. Lift to keep that outline. Draw more outlines or confirm the selection.'],
+        ['Keep Outline, Confirm Selection and Next Area', [required('#keepCutBtn'),'#finishCutBtn','#nextAreaBtn',required('#cancelCutBtn')], 'Keep Outline or the green start dot finishes a Dot Cut outline. Confirm Selection saves the numbered outlines as separate pieces and unlocks Spin, Tilt and Size. Next Area starts another selection. Cancel clears the pending outlines.'],
+        ['Move and Size', '#item-move,#item-select,#item-size', 'In Edit, tap Select / Move and drag a confirmed piece to place it. Choose an item from the list when pieces overlap. Move the Size slider to make that item larger or smaller.'],
         ['Spin Y slider', '#rotY,#yVal', 'Move Spin Y to rotate the object left or right. The degrees update as you move it.'],
         ['Tilt X slider', '#rotX,#xVal', 'Move Tilt X to tip the object up or down. The degrees update as you move it.'],
         ['Done and Edit', '#doneBtn', 'Tap Done to keep the beams and lock drawing. Drag to spin or tilt the artwork while it is locked. The button changes to Edit. Tap Edit to draw again.'],
@@ -143,7 +144,7 @@
         ['Clear Cut', '#clearCutBtn', 'Remove Item clears the selected photo or piece. Undo brings it back.'],
         ['Clear All', '#clearAllBtn', 'Clear the board and all items, and reset the angles. Undo returns to the previous history entry.'],
         ['Save PNG', '#saveBtn', 'Export the board with all photos and cutouts at their displayed sizes, positions and angles.'],
-        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows two photos, Move and Size, both cut tools, and how to turn individual pieces. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, making independent beams by lifting, switching between beam tools, and Done and Edit.'],
+        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows photos and a hand-drawn mark, the selection tools, and how to turn each confirmed piece. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, making independent beams by lifting, switching between beam tools, and Done and Edit.'],
         ['New in Creative Studio', ['#studio-new',preview('#again',{parent:true})], 'New clears the board and all items. Use Undo to bring back the previous work.'],
         ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
       ]

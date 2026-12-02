@@ -29,6 +29,13 @@
     context.closePath();
   }
 
+  function polygonArea(points) {
+    return Math.abs(points.reduce((sum, point, index) => {
+      const next = points[(index + 1) % points.length];
+      return sum + point.x * next.y - next.x * point.y;
+    }, 0)) / 2;
+  }
+
   function hasPixels(context) {
     const { width, height } = context.canvas;
     const data = context.getImageData(0, 0, width, height).data;
@@ -129,17 +136,20 @@
     }
 
     hit(point) {
+      let withinBounds;
       for (const item of this.items.toReversed()) {
         const local = projection(item).inverse().transformPoint(point);
         const x = local.x / item.width + .5;
         const y = local.y / item.height + .5;
         if (x < 0 || y < 0 || x >= 1 || y >= 1) continue;
+        withinBounds ??= item;
         const image = item.image;
         const pixel = image.getContext('2d').getImageData(
           Math.floor(x * image.width), Math.floor(y * image.height), 1, 1
         );
         if (pixel.data[3] > 4) return item;
       }
+      return withinBounds;
     }
 
     renderOutline() {
@@ -166,14 +176,18 @@
     }
 
     confirmCuts(polygons, ink, inkContext) {
-      // Finish sampling the original scene before adding any of the new pieces.
+      // Give a smaller outline first claim on shared pixels, including areas drawn
+      // inside a larger outline. Add the pieces in the order the player outlined them.
+      const selections = polygons.map((polygon, index) => ({ polygon, index, area: polygonArea(polygon) }));
+      selections.sort((a, b) => a.area - b.area);
       const pieces = [];
-      for (const polygon of polygons) {
+      for (const { polygon, index } of selections) {
         const piece = this.cutRegion(polygon, ink, inkContext);
         if (!piece) continue;
-        pieces.push(piece);
+        pieces.push({ ...piece, index });
         this.render();
       }
+      pieces.sort((a, b) => a.index - b.index);
       for (const { image, x, y, width, height } of pieces) {
         this.add(image, x, y, width, height, 'Cutout');
       }
