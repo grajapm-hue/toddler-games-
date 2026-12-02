@@ -1,9 +1,6 @@
 (() => {
   'use strict';
 
-  const ALL_CUTOUTS = 'all-cutouts';
-  const ALL_ARTWORK = 'all-artwork';
-
   function raster(width, height) {
     const image = document.createElement('canvas');
     image.width = Math.max(1, Math.round(width));
@@ -19,37 +16,10 @@
       const cos = Math.cos(angle);
       return Math.sign(cos) * Math.max(.08, Math.abs(cos));
     };
-    const turn = new DOMMatrix([
+    return new DOMMatrix([
       visibleCos(yaw) * scale, Math.sin(pitch) * Math.sin(yaw) * scale,
-      0, visibleCos(pitch) * scale, 0, 0
+      0, visibleCos(pitch) * scale, item.x, item.y
     ]);
-    const result = item.layout ? new DOMMatrix([...item.layout, 0, 0]).multiply(turn) : turn;
-    result.e = item.x;
-    result.f = item.y;
-    return result;
-  }
-
-  function projectedCorners(item) {
-    const matrix = projection(item);
-    const x = item.width / 2, y = item.height / 2;
-    return [{ x: -x, y: -y }, { x, y: -y }, { x, y }, { x: -x, y }]
-      .map(point => matrix.transformPoint(point));
-  }
-
-  function makeGroup(id, items, drawing, ink) {
-    const members = id === ALL_CUTOUTS ? items.filter(item => item.kind === 'Cutout')
-      : drawing ? [...items, drawing] : items;
-    if (!members.length) return null;
-    const corners = members.flatMap(projectedCorners);
-    const left = Math.min(...corners.map(point => point.x));
-    const right = Math.max(...corners.map(point => point.x));
-    const top = Math.min(...corners.map(point => point.y));
-    const bottom = Math.max(...corners.map(point => point.y));
-    const origin = {
-      id, x: (left + right) / 2, y: (top + bottom) / 2,
-      width: right - left, height: bottom - top, scale: 1, yaw: 0, pitch: 0, depth: 0
-    };
-    return { items, origin, pose: origin, members, edited: false, drawingId: drawing?.id, ink: drawing ? ink : null };
   }
 
   function trace(context, polygon) {
@@ -86,47 +56,23 @@
     };
   }
 
-  function fitGroup(group, items, width, height, previousWidth, previousHeight) {
-    const fit = item => fitToStage(item, width, height, previousWidth, previousHeight);
-    return { ...group, items, origin: fit(group.origin), pose: fit(group.pose), members: group.members.map(fit) };
-  }
-
   class StudioObjects {
-    static ALL_CUTOUTS = ALL_CUTOUTS;
-    static ALL_ARTWORK = ALL_ARTWORK;
-
     constructor(canvas, outline) {
       this.canvas = canvas;
       this.outline = outline;
       this.context = canvas.getContext('2d');
       this.items = [];
       this.selected = null;
-      this.group = null;
       this.nextId = 1;
     }
 
     get active() {
-      if (this.groupSelected) return this.group?.pose;
       return this.items.find(item => item.id === this.selected);
     }
 
-    get groupSelected() {
-      return this.selected === ALL_CUTOUTS || this.selected === ALL_ARTWORK;
-    }
-
-    get hasCutouts() {
-      return this.items.some(item => item.kind === 'Cutout');
-    }
-
-    get savedGroup() {
-      return this.group?.edited && this.group.items === this.items ? this.group : null;
-    }
-
     resize(width, height, dpr) {
-      if (this.width && (this.width !== width || this.height !== height) && (this.items.length || this.groupSelected)) {
-        const currentGroup = this.group?.items === this.items ? this.group : null;
+      if (this.width && (this.width !== width || this.height !== height) && this.items.length) {
         this.items = this.items.map(item => fitToStage(item, width, height, this.width, this.height));
-        this.group = currentGroup && fitGroup(currentGroup, this.items, width, height, this.width, this.height);
       }
       this.width = width;
       this.height = height;
@@ -136,12 +82,10 @@
       this.render();
     }
 
-    restore(items, selected, width, height, group, ink) {
-      const sameSize = width === this.width && height === this.height;
-      this.items = sameSize ? items : items.map(item => fitToStage(item, this.width, this.height, width, height));
-      this.group = group && (sameSize ? group : fitGroup(group, this.items, this.width, this.height, width, height));
-      const valid = selected === ALL_CUTOUTS || selected === ALL_ARTWORK || this.items.some(item => item.id === selected);
-      this.select(valid ? selected : null, selected === ALL_ARTWORK ? ink : null);
+    restore(items, selected, width, height) {
+      this.items = width === this.width && height === this.height
+        ? items : items.map(item => fitToStage(item, this.width, this.height, width, height));
+      this.select(this.items.some(item => item.id === selected) ? selected : null);
       this.render();
     }
 
@@ -167,40 +111,7 @@
       return { x: x - width / 2, y: y - height / 2, w: width, h: height };
     }
 
-    captureDrawing(ink) {
-      const { width, height } = ink;
-      const scratch = raster(width, height);
-      const sampler = scratch.getContext('2d', { willReadFrequently: true });
-      sampler.drawImage(ink, 0, 0);
-      const data = sampler.getImageData(0, 0, width, height).data;
-      let left = width, right = 0, top = height, bottom = 0;
-      for (let offset = 3; offset < data.length; offset += 4) {
-        if (!data[offset]) continue;
-        const pixel = (offset - 3) / 4;
-        const x = pixel % width, y = Math.floor(pixel / width);
-        left = Math.min(left, x); right = Math.max(right, x + 1);
-        top = Math.min(top, y); bottom = Math.max(bottom, y + 1);
-      }
-      if (right <= left || bottom <= top) return null;
-      const image = raster(right - left, bottom - top);
-      image.getContext('2d').drawImage(scratch, left, top, image.width, image.height, 0, 0, image.width, image.height);
-      const fx = this.width / width, fy = this.height / height;
-      return {
-        id: this.nextId, kind: 'Drawing', image, x: (left + right) / 2 * fx, y: (top + bottom) / 2 * fy,
-        width: image.width * fx, height: image.height * fy, scale: 1, yaw: 0, pitch: 0, depth: 0
-      };
-    }
-
-    select(id, ink) {
-      if (id === ALL_CUTOUTS || id === ALL_ARTWORK) {
-        const drawing = id === ALL_ARTWORK && ink ? this.captureDrawing(ink) : null;
-        if (drawing || this.group?.items !== this.items || this.group.origin.id !== id || (ink && this.group.ink)) {
-          this.group = makeGroup(id, this.items, drawing, ink);
-        }
-        if (!this.group) id = null;
-      } else if (this.group?.ink) {
-        this.group = null;
-      }
+    select(id) {
       this.selected = id ?? null;
       this.renderOutline();
     }
@@ -208,44 +119,18 @@
     change(properties) {
       const active = this.active;
       if (!active || Object.keys(properties).every(key => properties[key] === active[key])) return;
-      if (this.groupSelected) this.changeGroup({ ...active, ...properties });
-      else this.items = this.items.map(item => item === active ? { ...item, ...properties } : item);
+      this.items = this.items.map(item => item === active ? { ...item, ...properties } : item);
       this.render();
     }
 
-    changeGroup(pose) {
-      const { origin, members, drawingId, ink } = this.group;
-      const transform = projection(pose);
-      const linear = new DOMMatrix([transform.a, transform.b, transform.c, transform.d, 0, 0]);
-      const updated = new Map(members.map(item => {
-        if (linear.isIdentity) {
-          return [item.id, { ...item, x: item.x + (pose.x - origin.x), y: item.y + (pose.y - origin.y) }];
-        }
-        // Transform the centers and shapes together, leaving each individual item's local angles intact.
-        const center = transform.transformPoint({ x: item.x - origin.x, y: item.y - origin.y });
-        const layout = item.layout ? linear.multiply(new DOMMatrix([...item.layout, 0, 0])) : linear;
-        return [item.id, { ...item, x: center.x, y: center.y, layout: [layout.a, layout.b, layout.c, layout.d] }];
-      }));
-      this.items = this.items.map(item => updated.get(item.id) ?? item);
-      if (ink) {
-        // Keep loose ink visually in place until the first group edit, then make it
-        // a selectable drawing layer. Undo restores the original board ink.
-        ink.getContext('2d').clearRect(0, 0, this.width, this.height);
-        this.items.push(updated.get(drawingId));
-        this.nextId++;
-      }
-      this.group = { ...this.group, pose, items: this.items, edited: true, drawingId: null, ink: null };
-    }
-
     removeActive() {
-      if (this.groupSelected) return;
       this.items = this.items.filter(item => item.id !== this.selected);
       this.select(null);
       this.render();
     }
 
     clear() {
-      this.group = null;
+      if (!this.items.length) return;
       this.items = [];
       this.select(null);
       this.render();
@@ -340,7 +225,10 @@
       const remaining = [];
       for (const item of this.items) {
         const transform = projection(item);
-        const corners = projectedCorners(item);
+        const corners = [
+          { x: -item.width / 2, y: -item.height / 2 }, { x: item.width / 2, y: -item.height / 2 },
+          { x: item.width / 2, y: item.height / 2 }, { x: -item.width / 2, y: item.height / 2 }
+        ].map(point => transform.transformPoint(point));
         if (corners.every(point => point.x < left) || corners.every(point => point.x > right) ||
             corners.every(point => point.y < top) || corners.every(point => point.y > bottom)) {
           remaining.push(item);

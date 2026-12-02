@@ -130,8 +130,7 @@
         ['Free Select', '#freeCutBtn', 'Hold and drag around a photo or drawing. Lift to keep that outline. Draw more outlines or confirm the selection.'],
         ['Keep Outline, Confirm Selection and Next Area', [required('#keepCutBtn'),'#finishCutBtn','#nextAreaBtn',required('#cancelCutBtn')], 'Keep Outline or the green start dot finishes a Dot Cut outline. Confirm Selection saves the numbered outlines as separate pieces and unlocks Spin, Tilt and Size. Next Area starts another selection. Cancel clears the pending outlines.'],
         ['Move and Size', '#item-move,#item-select,#item-size', 'In Edit, tap Select / Move and drag a confirmed piece to place it. Choose an item from the list when pieces overlap. Move the Size slider to make that item larger or smaller.'],
-        ['All Cutouts and All Artwork', '#item-select,#item-move,#item-size,#rotY,#rotX', 'Choose All Cutouts to work with the cutouts, or All Artwork to include photos and loose ink. Drag anywhere on the drawing board to move the selection, or drag in Done to turn it. Size, Spin Y and Tilt X use a shared center.'],
-        ['Exit selection', '#item-exit', 'Click or tap Exit to clear the current selection and leave the artwork in place. Tap empty board space to clear an individual selection. Choose another piece or use Next Area.'],
+        ['OK clears the selection', '#item-ok', 'Click or tap OK to finish with a piece. Clicking or tapping empty board space also clears the selection in Select / Move and Done. The artwork stays in place. Choose another piece or use Next Area.'],
         ['Spin Y slider', '#rotY,#yVal', 'Move Spin Y to rotate the object left or right. The degrees update as you move it.'],
         ['Tilt X slider', '#rotX,#xVal', 'Move Tilt X to tip the object up or down. The degrees update as you move it.'],
         ['Done and Edit', '#doneBtn', 'Tap Done to keep the beams and lock drawing. Drag to spin or tilt the artwork while it is locked. The button changes to Edit. Tap Edit to draw again.'],
@@ -146,7 +145,7 @@
         ['Clear Cut', '#clearCutBtn', 'Remove Item clears the selected photo or piece. Undo brings it back.'],
         ['Clear All', '#clearAllBtn', 'Clear the board and all items, and reset the angles. Undo returns to the previous history entry.'],
         ['Save PNG', '#saveBtn', 'Export the board with all photos and cutouts at their displayed sizes, positions and angles.'],
-        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows photos and a hand-drawn mark, the selection tools, and how to turn an individual piece, all cutouts or the whole artwork. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, making independent beams by lifting, switching between beam tools, and Done and Edit.'],
+        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows photos and a hand-drawn mark, the selection tools, and how to turn each confirmed piece. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, making independent beams by lifting, switching between beam tools, and Done and Edit.'],
         ['New in Creative Studio', ['#studio-new',preview('#again',{parent:true})], 'New clears the board and all items. Use Undo to bring back the previous work.'],
         ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
       ]
