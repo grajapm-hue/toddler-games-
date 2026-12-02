@@ -368,7 +368,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 </style>
 <script src="game-input-guard.js?v335"></script>
 <script>for(const type of ['touchstart','touchmove'])document.addEventListener(type,event=>{if(event.touches.length>1)event.preventDefault();},{passive:false,capture:true});for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault(),{passive:false});</script>
-<meta name="sana-release" content="sana-little-hands-beta-v336-sign-names">
+<meta name="sana-release" content="sana-little-hands-beta-v337-signs-practice">
 <link rel="stylesheet" href="demo-tour.css?v323">
 <style>
 /* Keep balloon choices together and give the travelling rows the released height. */
@@ -713,6 +713,85 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
   background:white; overflow:hidden;
 }
 #white-board[data-tracing] { background:white }
+#white-board-practice { position:relative; width:100%; height:100%; min-width:0; min-height:0 }
+#white-board-sign-lesson[hidden], #white-board-sign-practice-title[hidden], #white-board-sign-counters[hidden] { display:none!important }
+#white-board[data-sign-lesson] {
+  --sign-ink:#17486b; --sign-strong:#176abb; --sign-soft:#e9f5ff; --sign-edge:#a8d7fa;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:minmax(0,1fr);
+}
+#white-board[data-sign-lesson="orange"] { --sign-ink:#713721; --sign-strong:#ad471b; --sign-soft:#fff0df; --sign-edge:#f3c28a }
+#white-board[data-sign-lesson="green"] { --sign-ink:#165548; --sign-strong:#177459; --sign-soft:#e7f8e9; --sign-edge:#a2dcc1 }
+#white-board[data-sign-lesson="violet"] { --sign-ink:#4b3376; --sign-strong:#6b44a5; --sign-soft:#f2ecff; --sign-edge:#d6bdf6 }
+#white-board[data-sign-lesson="berry"] { --sign-ink:#742d59; --sign-strong:#aa3e75; --sign-soft:#fceaf4; --sign-edge:#efbfda }
+#white-board-sign-lesson {
+  display:flex; flex-direction:column; min-width:0; min-height:0; overflow:auto;
+  padding:clamp(8px,2.2vw,38px);
+  border-inline-end:2px solid var(--sign-edge);
+  color:var(--sign-ink);
+  background:var(--sign-soft) radial-gradient(circle,#fff 1.5px,transparent 1.8px) 0 0/18px 18px;
+  touch-action:pan-y;
+}
+#white-board-sign-lesson .sign-lesson-card {
+  width:min(100%,36rem); margin:auto; padding:clamp(8px,1.8vw,26px);
+  display:grid; gap:clamp(6px,1.2vw,16px);
+  background:#fff; border:1px solid var(--sign-edge); border-radius:clamp(12px,2vw,26px);
+  box-shadow:0 6px 0 var(--sign-edge);
+}
+.sign-lesson-heading { display:flex; align-items:center; gap:clamp(6px,1.2vw,15px); min-width:0 }
+#white-board-sign-symbol {
+  flex:none; display:grid; place-items:center; width:clamp(28px,6.1vw,76px); aspect-ratio:1;
+  background:var(--sign-strong); color:white; border-radius:25%;
+  box-shadow:inset 0 -3px 0 #0002; font-size:clamp(20px,4.4vw,55px); font-weight:900; line-height:1;
+}
+#white-board-sign-name, #white-board-sign-practice-title { margin:0; font-weight:900 }
+#white-board-sign-name { font-size:clamp(15px,3vw,42px); line-height:1.04; overflow-wrap:anywhere }
+#white-board-sign-meaning, #white-board-sign-note {
+  margin:0; font-size:clamp(13px,1.65vw,22px); line-height:1.22;
+}
+.sign-worked-example {
+  display:grid; gap:clamp(4px,.9vw,14px); padding:clamp(7px,1.2vw,18px);
+  background:var(--sign-soft); border-radius:clamp(8px,1.5vw,16px); text-align:center;
+}
+#white-board-sign-example {
+  font-size:clamp(16px,3.8vw,47px); font-weight:900; line-height:1.08; color:var(--sign-ink);
+}
+#white-board-sign-counters, .sign-counter-set {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:clamp(2px,.55vw,9px);
+}
+.sign-counter-group {
+  display:grid; grid-template-columns:repeat(3,auto); gap:clamp(1px,.27vw,5px); padding:clamp(2px,.35vw,6px);
+  border-radius:8px; background:#fff8; width:max-content;
+}
+.sign-counter-group:has(i:only-child) { grid-template-columns:auto }
+.sign-counter-group:has(i:nth-child(2):last-child) { grid-template-columns:repeat(2,auto) }
+.sign-counter-group i {
+  width:clamp(7px,1.25vw,19px); aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 34% 26%,#fff9,transparent 46%),var(--counter,#2086ce);
+  box-shadow:inset 0 -2px 0 #0003;
+}
+.sign-counter-set:nth-of-type(2) { --counter:#d75b2f }
+.sign-counter-set:nth-of-type(3) { --counter:#209772 }
+#white-board[data-sign-lesson] #white-board-practice {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; background:white;
+}
+#white-board-sign-practice-title {
+  padding:clamp(4px,.8vw,12px); border-bottom:1px solid var(--sign-edge);
+  text-align:center; color:var(--sign-ink); background:var(--sign-soft);
+  font-size:clamp(13px,1.6vw,22px); line-height:1.12;
+}
+#white-board[data-sign-lesson] #white-board-surface { min-height:0 }
+#white-board[data-sign-lesson] #white-board-controls {
+  position:relative; inset:auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end;
+  gap:4px; padding:4px; border-top:1px solid var(--sign-edge); background:#fff;
+}
+#white-board[data-sign-lesson] #white-board-clear { width:clamp(30px,3.4vw,42px); border-width:2px }
+#white-board[data-sign-lesson] #white-board-history button {
+  min-height:30px; padding:3px clamp(4px,.6vw,10px); font-size:clamp(10px,1.1vw,15px); line-height:1;
+}
+@media (max-width:520px) {
+  #white-board-sign-lesson { border-inline-end-width:1px; padding:5px }
+  #white-board-sign-lesson .sign-lesson-card { padding:7px }
+}
 #white-board-surface { display:block; width:100%; height:100%; touch-action:none; cursor:crosshair }
 #white-board-controls {
   position:absolute; inset:8px 8px 8px auto; z-index:1;
@@ -1020,7 +1099,7 @@ body .sana-touch-wave {
 <div id="viewport"><div id="app" data-view="home">
 <header class="topbar has-app-update">
   <button class="icon-button" id="home" type="button" aria-label="Home"><svg aria-hidden="true"><use href="#home-icon"/></svg></button>
-  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v3.36</span></span></button>
+  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v3.37</span></span></button>
   <div class="parent-age" role="radiogroup" aria-label="Choose age"><span>Age:</span><button type="button" class="age-radio" data-age-option="2" role="radio" aria-checked="false">2</button><button type="button" class="age-radio" data-age-option="3" role="radio" aria-checked="false">3</button><button type="button" class="age-radio" data-age-option="4" role="radio" aria-checked="false">4</button><button type="button" class="age-radio" data-age-option="5" role="radio" aria-checked="false">5</button></div>
 
   <nav class="game-pages" id="game-pages" aria-label="Browse game cards"><button class="icon-button" id="previous-games" type="button" aria-label="Previous games" aria-controls="activity-grid" disabled><svg aria-hidden="true"><use href="#back-icon"/></svg></button><span class="visually-hidden" id="card-page" aria-live="polite"></span><button class="icon-button" id="next-games" type="button" aria-label="Next games" aria-controls="activity-grid"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#back-icon" transform="translate(32 0) scale(-1 1)"/></svg></button></nav>
@@ -1049,24 +1128,42 @@ body .sana-touch-wave {
   <span id="step-note" hidden></span>
   <div class="bubble-settings" id="bubble-settings" hidden><div class="bubble-setting-group" role="group" aria-label="Bubble speed"><span>Speed</span><button type="button" data-bubble-speed="slow" aria-label="Slow bubble speed" aria-pressed="false">Slow</button><button type="button" data-bubble-speed="medium" aria-label="Medium bubble speed" aria-pressed="true">Medium</button><button type="button" data-bubble-speed="fast" aria-label="High bubble speed" aria-pressed="false">High</button></div><div class="bubble-setting-group" role="group" aria-label="Bubble size"><span>Size</span><button type="button" data-bubble-size="small" aria-label="Small bubbles" aria-pressed="false">Small</button><button type="button" data-bubble-size="medium" aria-label="Medium bubbles" aria-pressed="true">Medium</button><button type="button" data-bubble-size="large" aria-label="Large bubbles" aria-pressed="false">Large</button></div><button type="button" class="mode-button" id="bubble-full-set" aria-label="Full bubble collection" aria-pressed="false" hidden>Full set</button></div>
   <div class="art-tools" id="art-tools" hidden><span id="white-board-heading" hidden>White Board</span><select id="white-board-guide" aria-label="White Board category" hidden disabled><option value="">Blank Board</option><option value="upper">Uppercase</option><option value="lower">Lowercase</option><option value="numbers">Numbers</option><option value="signs">Signs</option></select><button id="white-board-rainbow" class="art-tool" type="button" aria-pressed="false" hidden>Rainbow</button><button id="white-board-studio-toggle" class="art-tool" type="button" aria-pressed="false" hidden>Creative Studio</button><button id="white-board-directions" class="art-tool" type="button" aria-pressed="true" hidden>Directions</button><div class="brush-sizes" role="group" aria-label="Brush size"><span class="paint-label">Brush</span><button class="art-tool" type="button" data-brush-size="small" aria-label="Small brush" aria-pressed="false">Small</button><button class="art-tool" type="button" data-brush-size="medium" aria-label="Medium brush" aria-pressed="true">Medium</button><button class="art-tool" type="button" data-brush-size="large" aria-label="Large brush" aria-pressed="false">Large</button></div><div class="paint-tools" id="paint-tools" role="group" hidden><span class="paint-label">Color</span><button class="art-tool" type="button" id="erase-paint" aria-label="Erase paint" title="Eraser" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14 13 4a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 9H9Z" fill="#efa497" stroke="#385b4d" stroke-width="1.8"/><path d="m7 11 8 8-2 2H9l-5-7Z" fill="#fff9e9" stroke="#385b4d" stroke-width="1.5"/></svg><span>Eraser</span></button></div></div>
-  <div class="play-mat"><span id="play-version" data-release-version>v3.36</span><div id="game-status-top" class="game-status-top" aria-label="Current game status"></div><button id="exit-play" type="button" aria-label="Exit fullscreen play" title="Exit fullscreen"><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="4" y="4" width="24" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="10" y="10" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><div class="play-toolbar"><div id="game-results" aria-label="Game results" aria-live="polite"><h1 id="activity-name">Shape picnic</h1><span id="result-score"></span><span class="bubble-score" id="bubble-score" hidden></span></div><div id="play-options" aria-label="Sub-levels"><div class="levels" id="play-levels" role="group" aria-label="Difficulty level">
+  <div class="play-mat"><span id="play-version" data-release-version>v3.37</span><div id="game-status-top" class="game-status-top" aria-label="Current game status"></div><button id="exit-play" type="button" aria-label="Exit fullscreen play" title="Exit fullscreen"><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="4" y="4" width="24" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="10" y="10" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><div class="play-toolbar"><div id="game-results" aria-label="Game results" aria-live="polite"><h1 id="activity-name">Shape picnic</h1><span id="result-score"></span><span class="bubble-score" id="bubble-score" hidden></span></div><div id="play-options" aria-label="Sub-levels"><div class="levels" id="play-levels" role="group" aria-label="Difficulty level">
     <button class="level" type="button" data-level="1" aria-label="Easy level" aria-pressed="false">Easy<small>little steps</small></button>
     <button class="level" type="button" data-level="2" aria-label="Medium level" aria-pressed="true">Medium<small>guided play</small></button>
     <button class="level" type="button" data-level="3" aria-label="Challenge level" aria-pressed="false">Challenge<small>extra fun</small></button>
   </div><span id="abacus-stage" hidden>0–10 · Any row</span><div class="mode-switch" id="bubble-modes" role="group" aria-label="Bubble contents" hidden><button type="button" class="mode-button" data-bubble-mode="plain" aria-label="Plain bubbles" aria-pressed="true">Plain</button><button type="button" class="mode-button" data-bubble-mode="numbers" aria-label="Number bubbles" aria-pressed="false">1–20</button><button type="button" class="mode-button" data-bubble-mode="letters" aria-label="Letter bubbles" aria-pressed="false">A–Z</button><button type="button" class="mode-button" data-bubble-mode="shapes" aria-label="Shape bubbles" aria-pressed="false">Shapes</button></div><div class="mode-switch" id="brush-modes" hidden><button type="button" class="mode-button" id="clean-mode" aria-label="Brush clean" aria-pressed="true">💧 Brush clean</button><button type="button" class="mode-button" id="paint-mode" aria-label="Finger paint" aria-pressed="false">🎨 Finger paint</button></div></div></div><div class="bubble-tracker" id="bubble-tracker" hidden><div class="bubble-targets" id="bubble-targets" role="list" aria-label="Bubble collection"></div></div><div id="item-progress-strip" class="item-progress-strip" role="list" aria-label="Available items and completion status" hidden></div><div id="brush-thumbnails" class="brush-thumbnails" role="list" aria-label="Drawing picture sequence" hidden></div><section id="white-board" aria-label="White Board" hidden>
   <iframe class="white-board-studio" id="white-board-studio" title="SaNa Creative Studio" inert aria-hidden="true"></iframe>
-  <svg id="white-board-surface" role="img" aria-label="Draw or write on the white board"><defs><linearGradient id="white-board-rainbow-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="155" y2="55" spreadMethod="repeat"><stop offset="0" stop-color="#ed3743"/><stop offset=".17" stop-color="#f88921"/><stop offset=".33" stop-color="#eeb400"/><stop offset=".49" stop-color="#239b57"/><stop offset=".65" stop-color="#268ad8"/><stop offset=".83" stop-color="#853ed0"/><stop offset="1" stop-color="#ed3743"/></linearGradient><mask id="white-board-boundary" maskUnits="userSpaceOnUse" x="-100" y="-70" width="200" height="140"></mask></defs><g id="white-board-template" aria-hidden="true"></g><g id="white-board-ink"></g><g id="white-board-order" aria-hidden="true"></g></svg><figure id="white-board-example" hidden><div id="white-board-example-image" role="img"></div><div id="white-board-quantity" aria-hidden="true" hidden></div><figcaption></figcaption></figure>
-  <div id="white-board-controls">
-    <button type="button" id="white-board-clear" aria-label="Clear white board" title="Clear board" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14 13 4a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 9H9Z" fill="#efa497" stroke="currentColor" stroke-width="1.8"/><path d="m7 11 8 8-2 2H9l-5-7Z" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></button>
-    <div id="white-board-history" role="group" aria-label="White board drawing history">
-      <button class="soft-button" type="button" id="white-board-redo" aria-label="Redo white board action" disabled>↷ Redo</button>
-      <button class="soft-button" type="button" id="white-board-undo" aria-label="Undo last white board action" disabled>↶ Undo</button>
+  <section id="white-board-sign-lesson" aria-labelledby="white-board-sign-name" hidden>
+    <div class="sign-lesson-card">
+      <div class="sign-lesson-heading">
+        <span id="white-board-sign-symbol" aria-hidden="true"></span>
+        <h2 id="white-board-sign-name"></h2>
+      </div>
+      <p id="white-board-sign-meaning"></p>
+      <div class="sign-worked-example">
+        <div id="white-board-sign-example"></div>
+        <div id="white-board-sign-counters" aria-hidden="true" hidden></div>
+        <p id="white-board-sign-note"></p>
+      </div>
     </div>
-    <div id="white-board-actions" role="group" aria-label="White board display and feedback">
-      <button class="soft-button" type="button" id="white-board-haptics" aria-label="Touch feedback" aria-pressed="true"><span class="touch-feedback-icon" aria-hidden="true">◉</span><span>Touch feedback</span></button>
-      <button class="soft-button" type="button" id="white-board-fullscreen" aria-pressed="false"><svg aria-hidden="true"><use href="#fullscreen-icon"/></svg></button>
+  </section>
+  <div id="white-board-practice">
+    <h2 id="white-board-sign-practice-title" hidden>Trace the sign</h2>
+    <svg id="white-board-surface" role="img" aria-label="Draw or write on the white board"><defs><linearGradient id="white-board-rainbow-ink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="155" y2="55" spreadMethod="repeat"><stop offset="0" stop-color="#ed3743"/><stop offset=".17" stop-color="#f88921"/><stop offset=".33" stop-color="#eeb400"/><stop offset=".49" stop-color="#239b57"/><stop offset=".65" stop-color="#268ad8"/><stop offset=".83" stop-color="#853ed0"/><stop offset="1" stop-color="#ed3743"/></linearGradient><mask id="white-board-boundary" maskUnits="userSpaceOnUse" x="-100" y="-70" width="200" height="140"></mask></defs><g id="white-board-template" aria-hidden="true"></g><g id="white-board-ink"></g><g id="white-board-order" aria-hidden="true"></g></svg>
+    <div id="white-board-controls">
+      <button type="button" id="white-board-clear" aria-label="Clear white board" title="Clear board" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14 13 4a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 9H9Z" fill="#efa497" stroke="currentColor" stroke-width="1.8"/><path d="m7 11 8 8-2 2H9l-5-7Z" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <div id="white-board-history" role="group" aria-label="White board drawing history">
+        <button class="soft-button" type="button" id="white-board-redo" aria-label="Redo white board action" disabled>↷ Redo</button>
+        <button class="soft-button" type="button" id="white-board-undo" aria-label="Undo last white board action" disabled>↶ Undo</button>
+      </div>
+      <div id="white-board-actions" role="group" aria-label="White board display and feedback">
+        <button class="soft-button" type="button" id="white-board-haptics" aria-label="Touch feedback" aria-pressed="true"><span class="touch-feedback-icon" aria-hidden="true">◉</span><span>Touch feedback</span></button>
+        <button class="soft-button" type="button" id="white-board-fullscreen" aria-pressed="false"><svg aria-hidden="true"><use href="#fullscreen-icon"/></svg></button>
+      </div>
     </div>
   </div>
+  <figure id="white-board-example" hidden><div id="white-board-example-image" role="img"></div><div id="white-board-quantity" aria-hidden="true" hidden></div><figcaption></figcaption></figure>
 </section><select id="count-room-picker" aria-label="Age 5 Counting Adventures game" hidden>
   <option value="abacus">Abacus</option><option value="cookies">Cookie Counting</option>
 </select>
@@ -1104,7 +1201,7 @@ body .sana-touch-wave {
  isolate();
 })();
 </script>
-<script src="demo-tour.js?v323"></script>
+<script src="demo-tour.js?v337"></script>
 <script src="age-profiles.js?v322"></script>
 <script src="picture-puzzle.js?v322"></script>
 <script src="shape-library.js"></script>
@@ -1116,8 +1213,8 @@ body .sana-touch-wave {
 <script src="robot-machines.js?v322"></script>
 <script src="handwriting.js?v319"></script>
 <script src="cookie-counting.js?v323"></script>
-<script src="app.js?v336"></script>
-<script src="parent-guide.js?v336"></script>
+<script src="app.js?v337"></script>
+<script src="parent-guide.js?v337"></script>
 <script src="pwa.js?v231"></script>
 <script>
 /* v1.04 beta: Web Audio buffer playback avoids HTMLMediaElement media cards.

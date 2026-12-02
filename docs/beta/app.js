@@ -479,6 +479,17 @@
     5:{letters:26,numbers:20,signs:['+','−','×','÷','=']}
   };
   const guideSigns={'●':'Dot','—':'Flat line','|':'Standing line','○':'Circle','+':'Plus','−':'Minus','=':'Equals','×':'Times','÷':'Division'};
+  const signLessons={
+    '●':{color:'berry',meaning:'A dot is a tiny mark.',example:'Tap → ●',note:'One tap makes one dot.'},
+    '—':{color:'blue',meaning:'A flat line goes across.',example:'← — →',note:'The top edge of a book is a flat line.'},
+    '|':{color:'green',meaning:'A standing line goes up and down.',example:'↑ | ↓',note:'The side edge of a door is a standing line.'},
+    '○':{color:'violet',meaning:'A circle curves all the way around.',example:'○',note:'A wheel is shaped like a circle.'},
+    '+':{color:'blue',meaning:'Addition means putting groups together.',example:'2 + 1 = 3',counters:[2,'+',1,'=',3],note:'Two counters and one more make three.'},
+    '−':{color:'orange',meaning:'Subtraction means taking away.',example:'3 − 1 = 2',counters:[3,'−',1,'=',2],note:'Start with three. Take away one. Two are left.'},
+    '=':{color:'green',meaning:'Equals means both sides have the same value.',example:'2 = 2',counters:[2,'=',2],note:'Both groups have two counters.'},
+    '×':{color:'violet',meaning:'Multiplication counts equal groups together.',example:'2 × 3 = 6',counters:[[3,3],'=',6],note:'Two groups of three make six.'},
+    '÷':{color:'berry',meaning:'Division shares a group into equal parts.',example:'6 ÷ 2 = 3',counters:[6,'→',[3,3]],note:'Share six counters between two groups. Each group gets three.'},
+  };
   const guideOrder=$('white-board-order'),directions=$('white-board-directions');
   const example=$('white-board-example'),exampleImage=$('white-board-example-image'),quantityGrid=$('white-board-quantity');
   const alphabetExamples=['Apple','Bee','Car','Duck','Elephant','Fish','Grapes','House','Ice cream','Jellyfish','Koala','Ladybug','Milk','Nest','Octopus','Pizza','Queen','Rabbit','Sun','Tree','Umbrella','Volcano','Watermelon','Xylophone','Yarn','Zebra'];
@@ -630,7 +641,7 @@
     const portrait=app.classList.contains('portrait');
     const left=picture&&!portrait?picture.right-surface.left+10:8;
     const top=picture&&portrait?picture.bottom-surface.top+10:8;
-    const right=surface.width-boardClear.offsetWidth-15;
+    const right=surface.width-(whiteBoard.hasAttribute('data-sign-lesson')?8:boardClear.offsetWidth+15);
     const bottom=surface.height-12;
     const box=guideArt.getBBox();
     const scale=Math.max(.1,Math.min((right-left)/(box.width+18),(bottom-top)/(box.height+18)));
@@ -646,12 +657,36 @@
     directions.setAttribute('aria-pressed',String(showDirections));
     guideOrder.style.display=showDirections?'':'none';
   }
+  function showSignLesson(sign){
+    const lesson=signLessons[sign];
+    const panel=$('white-board-sign-lesson');
+    panel.hidden=!lesson;
+    $('white-board-sign-practice-title').hidden=!lesson;
+    if(!lesson){
+      whiteBoard.removeAttribute('data-sign-lesson');
+      return;
+    }
+    whiteBoard.dataset.signLesson=lesson.color;
+    $('white-board-sign-symbol').textContent=sign;
+    $('white-board-sign-name').textContent=guideSigns[sign];
+    $('white-board-sign-meaning').textContent=lesson.meaning;
+    $('white-board-sign-example').textContent=lesson.example;
+    $('white-board-sign-note').textContent=lesson.note;
+    const counters=$('white-board-sign-counters');
+    counters.hidden=!lesson.counters;
+    const counterGroup=count=>'<span class="sign-counter-group">'+
+      '<i></i>'.repeat(count)+'</span>';
+    counters.innerHTML=lesson.counters?.map(part=>{
+      if(typeof part==='string')return '<b>'+part+'</b>';
+      return '<span class="sign-counter-set">'+
+        (Array.isArray(part)?part:[part]).map(counterGroup).join('')+'</span>';
+    }).join('')||'';
+  }
   function showGuideExample(value){
     const isLetter=/^[A-Za-z]$/.test(value);
     const quantity=/^[1-9][0-9]*$/.test(value)?Number(value):0;
-    const signName=guideSigns[value]||'';
     const caption=example.querySelector('figcaption');
-    const kind=isLetter?'letter':quantity?'quantity':signName?'sign':'';
+    const kind=isLetter?'letter':quantity?'quantity':'';
     example.dataset.kind=kind;
     example.hidden=!kind;
     exampleImage.hidden=!isLetter;
@@ -666,7 +701,7 @@
       return;
     }
     if(!isLetter){
-      caption.textContent=signName;
+      caption.textContent='';
       return;
     }
     const index=value.toUpperCase().charCodeAt(0)-65;
@@ -691,6 +726,7 @@
     const value=selectedGuide;
     whiteBoard.toggleAttribute('data-tracing',Boolean(value));
     showGuideExample(value);
+    showSignLesson(value);
     const strokes=tracingStrokes(value);
     const shape=({x,stroke},className)=>typeof stroke==='string'
       ?'<path class="'+className+'" transform="translate('+x+' 0)" d="'+stroke+'"/>'

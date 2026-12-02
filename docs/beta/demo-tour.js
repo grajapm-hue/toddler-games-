@@ -585,9 +585,11 @@
     for (const [mode,label] of [['upper','Uppercase'],['lower','Lowercase'],['numbers','Numbers'],['signs','Signs']]) {
       if (p.signal.aborted) return;
       await p.choose('#white-board-guide',mode,'Open '+label+' and choose a practice page.');
-      const example = mode==='signs' ? $('[data-board-guide="÷"],[data-board-guide="●"]') : all('[data-board-guide]')[1];
+      const example = (mode==='signs' && $('[data-board-guide="÷"],[data-board-guide="●"]')) || all('[data-board-guide]')[1];
       if (example) await p.tap(example,'Tap a character to open its tracing guide.');
-      if (mode==='upper'||mode==='lower'||mode==='numbers') {
+      if (mode==='signs') {
+        await p.tap('#white-board-sign-example','Read the example on the left. Trace the sign on the right.',{explain:true});
+      } else {
         await p.tap('#white-board-example figcaption',mode==='numbers'?'Count the apples to see what the number means.':'The example shows a picture and a word.',{explain:true});
       }
       if (mode==='upper') {
