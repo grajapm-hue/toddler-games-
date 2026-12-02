@@ -85,7 +85,8 @@
     restore(items, selected, width, height) {
       this.items = width === this.width && height === this.height
         ? items : items.map(item => fitToStage(item, this.width, this.height, width, height));
-      this.select(this.items.some(item => item.id === selected) ? selected : this.items.at(-1)?.id);
+      this.select(this.items.some(item => item.id === selected) ? selected : null);
+      this.render();
     }
 
     add(image, x, y, width, height, kind) {
@@ -124,7 +125,7 @@
 
     removeActive() {
       this.items = this.items.filter(item => item.id !== this.selected);
-      this.select(this.items.at(-1)?.id);
+      this.select(null);
       this.render();
     }
 

@@ -130,6 +130,7 @@
         ['Free Select', '#freeCutBtn', 'Hold and drag around a photo or drawing. Lift to keep that outline. Draw more outlines or confirm the selection.'],
         ['Keep Outline, Confirm Selection and Next Area', [required('#keepCutBtn'),'#finishCutBtn','#nextAreaBtn',required('#cancelCutBtn')], 'Keep Outline or the green start dot finishes a Dot Cut outline. Confirm Selection saves the numbered outlines as separate pieces and unlocks Spin, Tilt and Size. Next Area starts another selection. Cancel clears the pending outlines.'],
         ['Move and Size', '#item-move,#item-select,#item-size', 'In Edit, tap Select / Move and drag a confirmed piece to place it. Choose an item from the list when pieces overlap. Move the Size slider to make that item larger or smaller.'],
+        ['OK clears the selection', '#item-ok', 'Click or tap OK to finish with a piece. Clicking or tapping empty board space also clears the selection in Select / Move and Done. The artwork stays in place. Choose another piece or use Next Area.'],
         ['Spin Y slider', '#rotY,#yVal', 'Move Spin Y to rotate the object left or right. The degrees update as you move it.'],
         ['Tilt X slider', '#rotX,#xVal', 'Move Tilt X to tip the object up or down. The degrees update as you move it.'],
         ['Done and Edit', '#doneBtn', 'Tap Done to keep the beams and lock drawing. Drag to spin or tilt the artwork while it is locked. The button changes to Edit. Tap Edit to draw again.'],

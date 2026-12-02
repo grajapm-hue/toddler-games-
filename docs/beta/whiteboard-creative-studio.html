@@ -241,6 +241,7 @@
     #stage[data-item-mode="move"] #whiteboard { cursor: grab; }
     #stage[data-item-mode="move"] #whiteboard:active { cursor: grabbing; }
     #item-select { max-width: 8em; }
+    #item-ok { touch-action: manipulation; }
     #finishCutBtn { min-inline-size: 154px; }
     #stage[data-cut-mode] #lassoCanvas { cursor: crosshair; }
     #item-size { width: 70px; }
@@ -434,6 +435,7 @@
     <div class="tool-group" role="group" aria-label="Photo and cutout tools">
       <button type="button" id="item-move" class="btn" aria-pressed="false" disabled>Select / Move</button>
       <select id="item-select" aria-label="Choose a photo or cutout" disabled><option value="">Item</option></select>
+      <button type="button" id="item-ok" class="btn" aria-label="OK, clear selection" title="Finish with this piece and clear its selection" disabled>OK</button>
       <label for="item-size">Size</label>
       <input type="range" id="item-size" min="10" max="300" value="100" disabled>
       <output id="item-size-value" for="item-size">100%</output>
@@ -485,7 +487,7 @@
   </div>
 
 
-  <script src="studio-objects.js?v339"></script>
+  <script src="studio-objects.js?v340"></script>
   <script src="demo-motion.js?v323"></script>
   <script>
     (function () {
@@ -499,6 +501,7 @@
       );
       const itemMove = document.getElementById('item-move');
       const itemSelect = document.getElementById('item-select');
+      const itemOk = document.getElementById('item-ok');
       const itemSize = document.getElementById('item-size');
       const itemSizeValue = document.getElementById('item-size-value');
       let moveMode = false;
@@ -632,11 +635,11 @@
           cutDataUrl = tmp.toDataURL();
         }
 
+        const usesItemAngles = studioItems.items.length > 0;
         const entry = {
           boardDataUrl: boardSnap.toDataURL(),
           bgMode,
           objects: studioItems.items,
-          activeObject: studioItems.selected,
           boardWidth: logicalWidth,
           boardHeight: logicalHeight,
           hasCutout,
@@ -644,13 +647,13 @@
           cutW,
           cutH,
           cutDataUrl,
-          rotY: parseInt(rotY.value, 10) || 0,
-          rotX: parseInt(rotX.value, 10) || 0,
-          zDepthPx
+          rotY: usesItemAngles ? 0 : rotY.valueAsNumber,
+          rotX: usesItemAngles ? 0 : rotX.valueAsNumber,
+          zDepthPx: usesItemAngles ? 0 : zDepthPx
         };
 
         const previous = historyStack[historyIndex];
-        if (previous && Object.keys(entry).every(key => key === 'activeObject' || entry[key] === previous[key])) return;
+        if (previous && Object.keys(entry).every(key => entry[key] === previous[key])) return;
         historyRestore++;
         if (historyIndex < historyStack.length - 1) {
           historyStack.splice(historyIndex + 1);
@@ -700,9 +703,9 @@
         rotY.value = entry.rotY;
         rotX.value = entry.rotX;
         zDepthPx = entry.zDepthPx || 0;
-        studioItems.restore(entry.objects, entry.activeObject, entry.boardWidth, entry.boardHeight);
+        studioItems.restore(entry.objects, studioItems.selected, entry.boardWidth, entry.boardHeight);
         updateItemTools();
-        if (studioItems.active) loadItemAngles();
+        if (studioItems.items.length) loadItemAngles();
         if (bgMode !== entry.bgMode) setBgMode(entry.bgMode, false);
         apply3D(false);
         syncHistoryButtons();
@@ -848,7 +851,7 @@
           if (studioItems.items.length) {
             const item = pickStudioItem(getCoords(e, canvas));
             if (!item) {
-              setGuide('Tap a photo or confirmed piece. To select a drawing, tap Edit and outline it.');
+              clearStudioSelection('Tap a photo or confirmed piece to turn it. Use Edit to outline a drawing.');
               return;
             }
             selectStudioItem(item.id);
@@ -942,11 +945,11 @@
           if (itemDrag || e.button !== 0) return;
           const item = pickStudioItem(pt);
           if (!item) {
-            setGuide('Tap a photo or confirmed piece. Use a selection tool to outline a drawing.');
+            clearStudioSelection('Tap another piece to select it, or use a selection tool to outline a drawing.');
             return;
           }
           selectStudioItem(item.id);
-          itemDrag = { id: e.pointerId, x: pt.x - item.x, y: pt.y - item.y };
+          itemDrag = { id: e.pointerId, itemId: item.id, x: pt.x - item.x, y: pt.y - item.y };
           try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
           return;
         }
@@ -977,6 +980,7 @@
 
       canvas.addEventListener('pointermove', (e) => {
         if (itemDrag?.id === e.pointerId) {
+          if (studioItems.selected !== itemDrag.itemId) return;
           const point = boundBeamPoint(getCoords(e, canvas));
           studioItems.change({
             x: Math.max(0, Math.min(logicalWidth, point.x - itemDrag.x)),
@@ -1478,7 +1482,7 @@
 
       for (const slider of [rotY, rotX]) {
         slider.addEventListener('input', () => {
-          if (cutMode) {
+          if (slider.disabled) {
             loadItemAngles();
             return;
           }
@@ -1486,7 +1490,7 @@
           setGuide(`Spin Y: ${rotY.value}° | Tilt X: ${rotX.value}°`);
         });
         slider.addEventListener('change', () => {
-          if (!cutMode) captureSnapshot();
+          if (!slider.disabled) captureSnapshot();
         });
       }
 
@@ -1561,17 +1565,22 @@
           itemSelect.append(...items.map(item => new Option(item.kind + ' ' + item.id, item.id)));
           itemSelect.dataset.items = expected;
         }
-        itemSelect.disabled = Boolean(cutMode) || items.length === 0;
+        const selecting = Boolean(cutMode);
+        const waitingForItem = items.length > 0 && !active;
+        itemSelect.disabled = selecting || items.length === 0;
         itemSelect.value = active?.id ?? '';
-        itemMove.disabled = Boolean(cutMode) || isDoneLocked || !items.length;
-        itemSize.disabled = Boolean(cutMode) || isDoneLocked || !active;
+        itemOk.disabled = selecting || !active;
+        itemMove.disabled = selecting || isDoneLocked || !items.length;
+        itemSize.disabled = selecting || isDoneLocked || !active;
+        for (const control of [rotY, rotX, centerBtn]) control.disabled = selecting || waitingForItem;
+        clearCutBtn.disabled = selecting || isDoneLocked || waitingForItem;
         itemSize.value = Math.round((active?.scale ?? 1) * 100);
         itemSizeValue.textContent = itemSize.value + '%';
         itemMove.classList.toggle('active', moveMode && !isDoneLocked && items.length > 0);
         itemMove.setAttribute('aria-pressed', String(moveMode && !isDoneLocked && items.length > 0));
         if (items.length && (moveMode || isDoneLocked)) stage.dataset.itemMode = isDoneLocked ? 'inspect' : 'move';
         else stage.removeAttribute('data-item-mode');
-        clearCutBtn.textContent = active ? 'Remove Item' : 'Clear Cut';
+        clearCutBtn.textContent = items.length ? 'Remove Item' : 'Clear Cut';
       }
 
       function loadItemAngles() {
@@ -1590,10 +1599,35 @@
       }
 
       function selectStudioItem(id) {
+        if (studioItems.selected !== id) {
+          if (itemDrag) finishItemDrag({ pointerId: itemDrag.id });
+          if (inspectPointers.size) {
+            inspectPointers.clear();
+            prevTwoFingerDist = prevTwoFingerAngle = null;
+            captureSnapshot();
+          }
+        }
         studioItems.select(id);
         loadItemAngles();
         updateItemTools();
       }
+
+      function clearStudioSelection(hint) {
+        if (studioItems.active) selectStudioItem(null);
+        setGuide(hint || (isDoneLocked || moveMode
+          ? 'Selection cleared. Tap another piece or choose it from the list.'
+          : 'Selection cleared. Use Select / Move or the item list to choose another piece.'));
+      }
+
+      itemOk.addEventListener('click', () => {
+        if (!itemOk.disabled) clearStudioSelection();
+      });
+      itemOk.addEventListener('pointerup', event => {
+        // A touch release can arrive without a compatibility click after a board gesture.
+        if (itemOk.disabled || !event.isPrimary || event.button !== 0 ||
+            (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+        if (itemOk.contains(document.elementFromPoint(event.clientX, event.clientY))) clearStudioSelection();
+      });
 
       function turnOffMove() {
         moveMode = false;
@@ -1715,20 +1749,23 @@
 
       document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape') return;
-        if (beamMode) {
+        if (cutMode) {
+          cancelCutBtn.click();
+        } else if (beamMode) {
           if (addingBeamDot && beamDots.length) setAddingBeamDot(false);
           else {
             closeBeamDot();
             setGuide('Beam tool closed.');
           }
+        } else if (studioItems.active) {
+          clearStudioSelection();
         }
-        if (cutMode) cancelCutBtn.click();
       });
 
       function refreshCutUi() {
         const selecting = Boolean(cutMode);
         for (const control of drawingControls) control.disabled = isDoneLocked || selecting;
-        for (const control of [rotY, rotX, centerBtn, doneBtn]) control.disabled = selecting;
+        doneBtn.disabled = selecting;
         for (const [button, mode] of cutTools) {
           button.classList.toggle('active', cutMode === mode);
           button.setAttribute('aria-pressed', String(cutMode === mode));
@@ -2352,6 +2389,14 @@
             }
             demoPointer(lassoCanvas,'pointerup',outline.at(-1));
             if (!await use(finishCutBtn,'finish-draft','Confirm the drawing. It is now its own editable piece.')) return;
+            const drawing = studioItems.active;
+            if (!await use(itemOk,'clear-selection','Tap OK to clear the selection. The artwork stays where it is.')) return;
+            const drawingCenter = screen(drawing);
+            phase('select-again','Tap the drawing again to choose it before turning it.');
+            motion.press(drawingCenter);
+            demoPointer(canvas,'pointerdown',drawingCenter);
+            demoPointer(canvas,'pointerup',drawingCenter);
+            if (!await motion.pause(500)) return;
             if (!await setAngle(rotY,55,'spin','Drag Spin Y to turn this drawing on its own.')) return;
             if (!await setAngle(rotX,25,'tilt','Drag Tilt X to tip up or down.')) return;
             if (!await use(doneBtn,'done','Tap Done to lock the board for finger gestures.')) return;
@@ -2502,6 +2547,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v339"></script>
+  <script src="parent-guide.js?v340"></script>
 </body>
 </html>
