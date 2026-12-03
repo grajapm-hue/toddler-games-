@@ -29,16 +29,33 @@
     .toolbar {
       flex: none;
       position: relative;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
+      --tool-gap: 6px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--tool-gap);
       padding: 7px 8px;
       background: #ffffff;
       border-bottom: 2px solid #cbd5e1;
       z-index: 50;
     }
+
+    .studio-tool-row, .studio-tool-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      align-content: start;
+      justify-content: center;
+      gap: var(--tool-gap);
+    }
+
+    /* Both tool sets reserve the same board space. */
+    .studio-tool-panels { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .studio-tool-panel { grid-area: 1 / 1; }
+    .studio-tool-panel[data-inactive] { visibility: hidden; pointer-events: none; }
+    #stage[data-tools="turn"] :is(#beam-preview,#beam-line-preview,#beam-anchors,#beam-actions) { display:none; }
+    #studio-tool-picker-wrap { display:inline-flex; align-items:center; gap:5px; font:700 13px system-ui; }
+    #studio-tool-picker-wrap[hidden] { display:none; }
+    #studio-tool-picker { min-height:28px; border:1px solid #8bad9d; border-radius:6px; background:#f7fff9; color:#173e35; font:inherit; }
 
     .color-btn {
       width: 28px;
@@ -354,13 +371,24 @@
     }
 
     @media (max-height: 450px), (max-width: 480px) {
-      .toolbar { gap:3px; padding:3px 5px; }
+      .toolbar {
+        --tool-gap:3px;
+        max-block-size:55vh;
+        overflow-y:auto;
+        overscroll-behavior:contain;
+        padding:3px 5px;
+      }
       .toolbar button { min-height:26px; padding:2px 5px; font-size:11px; }
       .toolbar .color-btn { width:24px; height:24px; min-height:24px; padding:0; }
       #guideBar { font-size:11px; padding:2px 4px; block-size:calc(var(--guide-lines, 1) * 1.3em + 5px); }
-      .toolbar { justify-content:flex-start; }
+      .studio-tool-row, .studio-tool-panel { justify-content:flex-start; }
       .toolbar .tool-group { padding:1px 3px; gap:3px; white-space:nowrap; }
       .toolbar input[type="range"] { width:44px!important; }
+    }
+
+    @media (max-height: 170px) {
+      .toolbar { max-block-size:45vh; }
+      #guideBar { --guide-lines:2; }
     }
   </style>
   <link rel="stylesheet" href="parent-guide.css?v322">
@@ -383,87 +411,96 @@
 <body>
 
   <div class="toolbar" id="toolbar">
-    <button type="button" class="color-btn active" style="background:#111111;" data-color="#111111" data-name="Black" aria-label="Black"></button>
-    <button type="button" class="color-btn" style="background:#ef4444;" data-color="#ef4444" data-name="Red" aria-label="Red"></button>
-    <button type="button" class="color-btn" style="background:#3b82f6;" data-color="#3b82f6" data-name="Blue" aria-label="Blue"></button>
-    <button type="button" class="color-btn" style="background:#22c55e;" data-color="#22c55e" data-name="Green" aria-label="Green"></button>
-    <button type="button" class="color-btn" style="background:#eab308;" data-color="#eab308" data-name="Yellow" aria-label="Yellow"></button>
-    <button type="button" class="color-btn" style="background:#a855f7;" data-color="#a855f7" data-name="Purple" aria-label="Purple"></button>
-    <button type="button" class="color-btn" style="background:#ffffff;" data-color="#ffffff" data-name="White" aria-label="White"></button>
-    <button type="button" id="rainbowBtn" class="rainbow-btn"><span>Rainbow</span></button>
+    <div class="studio-tool-row">
+      <label id="studio-tool-picker-wrap" hidden><span>Tools</span><select id="studio-tool-picker" aria-label="Creative Studio tools"><option value="beam">Light Beams</option><option value="turn">Move &amp; Turn</option></select></label>
+      <button type="button" class="color-btn active" style="background:#111111;" data-color="#111111" data-name="Black" aria-label="Black"></button>
+      <button type="button" class="color-btn" style="background:#ef4444;" data-color="#ef4444" data-name="Red" aria-label="Red"></button>
+      <button type="button" class="color-btn" style="background:#3b82f6;" data-color="#3b82f6" data-name="Blue" aria-label="Blue"></button>
+      <button type="button" class="color-btn" style="background:#22c55e;" data-color="#22c55e" data-name="Green" aria-label="Green"></button>
+      <button type="button" class="color-btn" style="background:#eab308;" data-color="#eab308" data-name="Yellow" aria-label="Yellow"></button>
+      <button type="button" class="color-btn" style="background:#a855f7;" data-color="#a855f7" data-name="Purple" aria-label="Purple"></button>
+      <button type="button" class="color-btn" style="background:#ffffff;" data-color="#ffffff" data-name="White" aria-label="White"></button>
+      <button type="button" id="rainbowBtn" class="rainbow-btn"><span>Rainbow</span></button>
 
-    <button type="button" id="undoBtn" class="btn btn-undo" disabled>Undo</button>
-    <button type="button" id="redoBtn" class="btn btn-redo" disabled>Redo</button>
+      <button type="button" id="undoBtn" class="btn btn-undo" disabled>Undo</button>
+      <button type="button" id="redoBtn" class="btn btn-redo" disabled>Redo</button>
 
-    <div class="tool-group">
-      <label for="brushSize">Brush:</label>
-      <input type="range" id="brushSize" min="2" max="40" value="10" style="width:54px;">
-      <span id="sizeVal">10</span>
+      <div class="tool-group">
+        <label for="brushSize">Brush:</label>
+        <input type="range" id="brushSize" min="2" max="40" value="10" style="width:54px;">
+        <span id="sizeVal">10</span>
+      </div>
+
+      <div class="tool-group">
+        <span>BG:</span>
+        <button type="button" id="bgWhiteBtn" class="btn bg-btn-white bg-selected" style="padding:3px 7px;">White</button>
+        <button type="button" id="bgBlackBtn" class="btn bg-btn-black" style="padding:3px 7px;">Black</button>
+        <button type="button" id="bgGridBtn" class="btn bg-btn-grid" style="padding:3px 7px;">Grid</button>
+      </div>
+
+      <button type="button" id="doneBtn" class="btn btn-done">Done</button>
+
+      <button type="button" id="eraserBtn" class="btn">Eraser</button>
+      <button type="button" id="clearAllBtn" class="btn btn-clear-all">Clear All</button>
+      <button type="button" id="saveBtn" class="btn btn-save">Save PNG</button>
+      <div id="studio-demo-controls">
+        <select id="studio-demo-topic" aria-label="Creative Studio demo topic">
+          <option value="all">Full tour</option>
+          <option value="draw">Draw &amp; erase</option>
+          <option value="cut">Photo, cut &amp; turn</option>
+          <option value="beam">Light Beam</option>
+        </select>
+        <button type="button" id="studio-demo-start" class="btn" aria-label="Demo" aria-pressed="false">Demo</button>
+        <button type="button" id="studio-new" class="btn">New</button>
+      </div>
     </div>
+    <div class="studio-tool-panels">
+      <div class="studio-tool-panel" id="studio-beam-tools">
+        <div class="beam-tools" role="group" aria-label="Beam tools">
+          <button type="button" id="scannerBtn" class="btn btn-scan" aria-pressed="false" title="Draw a glowing stroke">Biometric Beam</button>
+          <button type="button" id="beam-bridge" class="btn btn-scan" title="Connect two fingers with light" hidden>Two-Finger Beam</button>
+          <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Place a dot to hold one end of the beam">Beam Dot</button>
+          <button type="button" id="beam-line" class="btn btn-scan" aria-pressed="false" title="Draw two paths to spread light between them">Beam Line</button>
+        </div>
+      </div>
+      <div class="studio-tool-panel" id="studio-turn-tools" data-inactive inert>
+        <div class="tool-group">
+          <label for="rotY">Spin Y:</label>
+          <input type="range" id="rotY" min="-360" max="360" value="0" style="width:68px;">
+          <span id="yVal">0°</span>
+        </div>
 
-    <div class="tool-group">
-      <span>BG:</span>
-      <button type="button" id="bgWhiteBtn" class="btn bg-btn-white bg-selected" style="padding:3px 7px;">White</button>
-      <button type="button" id="bgBlackBtn" class="btn bg-btn-black" style="padding:3px 7px;">Black</button>
-      <button type="button" id="bgGridBtn" class="btn bg-btn-grid" style="padding:3px 7px;">Grid</button>
-    </div>
+        <div class="tool-group">
+          <label for="rotX">Tilt X:</label>
+          <input type="range" id="rotX" min="-360" max="360" value="0" style="width:68px;">
+          <span id="xVal">0°</span>
+          <button type="button" id="centerBtn" class="btn" style="padding:3px 6px; font-size:11px;">0°</button>
+        </div>
 
-    <div class="tool-group">
-      <label for="rotY">Spin Y:</label>
-      <input type="range" id="rotY" min="-360" max="360" value="0" style="width:68px;">
-      <span id="yVal">0°</span>
-    </div>
+        <input type="file" id="imageInput" accept="image/*" multiple>
+        <button type="button" id="addPhotoBtn" class="btn btn-photo">+ Photo</button>
+        <button type="button" id="dotCutBtn" class="btn btn-cut" aria-pressed="false">Dot Cut</button>
+        <button type="button" id="rectCutBtn" class="btn btn-cut" aria-pressed="false">Rectangle Cut</button>
+        <button type="button" id="freeCutBtn" class="btn btn-cut" aria-pressed="false">Free Select</button>
+        <div class="tool-group" role="group" aria-label="Confirm or start another selection">
+          <button type="button" id="finishCutBtn" class="btn btn-finish" disabled>Confirm Selection</button>
+          <button type="button" id="nextAreaBtn" class="btn" disabled>Next Area</button>
+        </div>
+        <div class="tool-group" role="group" aria-label="Photo and cutout tools">
+          <button type="button" id="item-move" class="btn" aria-pressed="false" disabled>Select / Move</button>
+          <select id="item-select" aria-label="Choose a photo or cutout" disabled><option value="">Item</option></select>
+          <button type="button" id="item-exit" class="btn" aria-label="Exit selection" title="Leave the selection and keep the artwork" disabled>Exit</button>
+          <label for="item-size">Size</label>
+          <input type="range" id="item-size" min="10" max="300" value="100" disabled>
+          <output id="item-size-value" for="item-size">100%</output>
+        </div>
 
-    <div class="tool-group">
-      <label for="rotX">Tilt X:</label>
-      <input type="range" id="rotX" min="-360" max="360" value="0" style="width:68px;">
-      <span id="xVal">0°</span>
-      <button type="button" id="centerBtn" class="btn" style="padding:3px 6px; font-size:11px;">0°</button>
-    </div>
-
-    <button type="button" id="doneBtn" class="btn btn-done">Done</button>
-
-    <input type="file" id="imageInput" accept="image/*" multiple>
-    <button type="button" id="addPhotoBtn" class="btn btn-photo">+ Photo</button>
-    <button type="button" id="dotCutBtn" class="btn btn-cut" aria-pressed="false">Dot Cut</button>
-    <button type="button" id="rectCutBtn" class="btn btn-cut" aria-pressed="false">Rectangle Cut</button>
-    <button type="button" id="freeCutBtn" class="btn btn-cut" aria-pressed="false">Free Select</button>
-    <div class="tool-group" role="group" aria-label="Confirm or start another selection">
-      <button type="button" id="finishCutBtn" class="btn btn-finish" disabled>Confirm Selection</button>
-      <button type="button" id="nextAreaBtn" class="btn" disabled>Next Area</button>
-    </div>
-    <div class="tool-group" role="group" aria-label="Photo and cutout tools">
-      <button type="button" id="item-move" class="btn" aria-pressed="false" disabled>Select / Move</button>
-      <select id="item-select" aria-label="Choose a photo or cutout" disabled><option value="">Item</option></select>
-      <button type="button" id="item-exit" class="btn" aria-label="Exit selection" title="Leave the selection and keep the artwork" disabled>Exit</button>
-      <label for="item-size">Size</label>
-      <input type="range" id="item-size" min="10" max="300" value="100" disabled>
-      <output id="item-size-value" for="item-size">100%</output>
-    </div>
-
-    <div class="beam-tools" role="group" aria-label="Beam tools">
-      <button type="button" id="scannerBtn" class="btn btn-scan" aria-pressed="false" title="Draw a glowing stroke">Biometric Beam</button>
-      <button type="button" id="beam-bridge" class="btn btn-scan" title="Connect two fingers with light" hidden>Two-Finger Beam</button>
-      <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Place a dot to hold one end of the beam">Beam Dot</button>
-      <button type="button" id="beam-line" class="btn btn-scan" aria-pressed="false" title="Draw two paths to spread light between them">Beam Line</button>
-    </div>
-    <button type="button" id="eraserBtn" class="btn">Eraser</button>
-    <button type="button" id="clearCutBtn" class="btn btn-clear-cut">Clear Cut</button>
-    <button type="button" id="clearAllBtn" class="btn btn-clear-all">Clear All</button>
-    <button type="button" id="saveBtn" class="btn btn-save">Save PNG</button>
-    <div id="studio-demo-controls">
-      <select id="studio-demo-topic" aria-label="Creative Studio demo topic">
-        <option value="all">Full tour</option>
-        <option value="draw">Draw &amp; erase</option>
-        <option value="cut">Photo, cut &amp; turn</option>
-        <option value="beam">Light Beam</option>
-      </select>
-      <button type="button" id="studio-demo-start" class="btn" aria-label="Demo" aria-pressed="false">Demo</button>
-      <button type="button" id="studio-new" class="btn">New</button>
+        <button type="button" id="clearCutBtn" class="btn btn-clear-cut">Clear Cut</button>
+      </div>
     </div>
   </div>
 
-  <div id="guideBar">Ready — draw or add a photo, tap Done to lock &amp; spin/tilt by finger, then Save PNG</div>
+  <div id="guideBar">Draw, or choose a tool from Light Beams.</div>
 
   <div id="stage">
     <canvas id="bgLayer"></canvas>
@@ -492,6 +529,10 @@
   <script>
     (function () {
       const stage = document.getElementById('stage');
+      const toolPicker = document.getElementById('studio-tool-picker');
+      let studioCategory = 'beam';
+      const beamToolsActive = () => studioCategory === 'beam';
+      const scannerActive = () => beamToolsActive() && isScannerMode;
       const bgLayer = document.getElementById('bgLayer');
       const bgCtx = bgLayer.getContext('2d');
       const canvas = document.getElementById('whiteboard');
@@ -832,6 +873,10 @@
 
         if (isDoneLocked) {
           stopDotCut();
+          if (beamToolsActive()) {
+            setGuide('Drawing locked. Tap Edit to draw again, or choose Move & Turn to turn your drawing.');
+            return;
+          }
           ensure3DTargetReady();
           apply3D(false);
           if (studioItems.groupSelected) {
@@ -843,7 +888,7 @@
           }
         } else {
           restoreEditableBoard();
-          setGuide('Editing is open. Draw, cut, or tap Done to lock.');
+          setGuide(beamToolsActive() ? 'Editing is open. Draw or choose a beam tool.' : 'Editing is open. Draw, cut, or tap Done to lock.');
         }
       }
 
@@ -853,7 +898,7 @@
 
       // Manual finger spin/tilt/forward-back when Done is active
       stage.addEventListener('pointerdown', (e) => {
-        if (!isDoneLocked || e.button !== 0) return;
+        if (!isDoneLocked || beamToolsActive() || e.button !== 0) return;
         if (inspectPointers.size === 0) {
           if (studioItems.items.length || studioItems.groupSelected) {
             const item = pickStudioItem(getCoords(e, canvas));
@@ -948,7 +993,7 @@
       canvas.addEventListener('pointerdown', (e) => {
         if (isDoneLocked || cutMode) return;
         const pt = getCoords(e, canvas);
-        if (moveMode && (studioItems.items.length || studioItems.groupSelected)) {
+        if (!beamToolsActive() && moveMode && (studioItems.items.length || studioItems.groupSelected)) {
           if (itemDrag || e.button !== 0) return;
           const item = pickStudioItem(pt);
           if (!item) {
@@ -961,11 +1006,11 @@
           return;
         }
         if (!beamDrag && e.button === 0 && (e.ctrlKey || e.metaKey) &&
-            e.pointerType === 'mouse' && isScannerMode && !isEraser && !activePointers.size) {
+            e.pointerType === 'mouse' && scannerActive() && !isEraser && !activePointers.size) {
           clearBeamDots();
           openBeamMode('dots');
         }
-        if (beamMode) {
+        if (beamToolsActive() && beamMode) {
           if (e.button !== 0 || beamDrag) return;
           const point = boundBeamPoint(pt);
           if (beamMode === 'line') {
@@ -1047,7 +1092,7 @@
         grad.addColorStop(0.5, `hsl(${(rainbowHue + 90) % 360}, 95%, 52%)`);
         grad.addColorStop(1, `hsl(${(rainbowHue + 180) % 360}, 95%, 52%)`);
         target.strokeStyle = grad;
-        if (isScannerMode) {
+        if (scannerActive()) {
           target.shadowColor = `hsl(${rainbowHue % 360}, 95%, 55%)`;
           target.shadowBlur = 12;
         }
@@ -1075,7 +1120,7 @@
           target.lineJoin = 'round';
           target.lineWidth = brushSize;
           target.strokeStyle = segColor;
-          if (isScannerMode) {
+          if (scannerActive()) {
             target.shadowColor = segColor;
             target.shadowBlur = 12;
           }
@@ -1113,7 +1158,7 @@
         target.lineWidth = brushSize;
         target.strokeStyle = currentColor;
 
-        if (isScannerMode) {
+        if (scannerActive()) {
           target.shadowColor = currentColor === '#111111' ? '#06b6d4' : currentColor;
           target.shadowBlur = 14;
         }
@@ -1122,7 +1167,7 @@
       }
 
       function drawScannerBridge() {
-        if (!isScannerMode || isEraser || activePointers.size < 2) return;
+        if (!scannerActive() || isEraser || activePointers.size < 2) return;
         const [start, end] = activePointers.values();
         paintScannerBridge(ctx, start, end);
       }
@@ -1584,10 +1629,10 @@
         clearCutBtn.disabled = selecting || isDoneLocked || waitingForItem || studioItems.groupSelected;
         itemSize.value = Math.round((active?.scale ?? 1) * 100);
         itemSizeValue.textContent = itemSize.value + '%';
-        const moving = moveMode && !isDoneLocked && Boolean(items.length || active);
+        const moving = !beamToolsActive() && moveMode && !isDoneLocked && Boolean(items.length || active);
         itemMove.classList.toggle('active', moving);
         itemMove.setAttribute('aria-pressed', String(moving));
-        if ((items.length || active) && (moveMode || isDoneLocked)) stage.dataset.itemMode = isDoneLocked ? 'inspect' : 'move';
+        if (!beamToolsActive() && (items.length || active) && (moveMode || isDoneLocked)) stage.dataset.itemMode = isDoneLocked ? 'inspect' : 'move';
         else stage.removeAttribute('data-item-mode');
         clearCutBtn.textContent = items.length ? 'Remove Item' : 'Clear Cut';
       }
@@ -1781,7 +1826,7 @@
         if (event.key !== 'Escape') return;
         if (cutMode) {
           cancelCutBtn.click();
-        } else if (beamMode) {
+        } else if (beamToolsActive() && beamMode) {
           if (addingBeamDot && beamDots.length) setAddingBeamDot(false);
           else {
             closeBeamDot();
@@ -2034,7 +2079,7 @@
           btn.classList.add('active');
           currentColor = btn.dataset.color;
           currentColorName = btn.dataset.name || 'Color';
-          if (!beamMode) setGuide(isScannerMode ? `Biometric Beam: ${currentColorName}` : `Brush: ${currentColorName}`);
+          if (!beamToolsActive() || !beamMode) setGuide(scannerActive() ? `Biometric Beam: ${currentColorName}` : `Brush: ${currentColorName}`);
         });
       });
 
@@ -2046,7 +2091,7 @@
         isRainbowMode = true;
         clearBrushHighlights();
         rainbowBtn.classList.add('active');
-        if (!beamMode) setGuide(isScannerMode ? 'Biometric Beam: Rainbow Gradient Splash' : 'Rainbow Gradient Splash ON');
+        if (!beamToolsActive() || !beamMode) setGuide(scannerActive() ? 'Biometric Beam: Rainbow Gradient Splash' : 'Rainbow Gradient Splash ON');
       });
 
       function setScannerMode(enabled) {
@@ -2137,7 +2182,7 @@
       brushSizeInput.addEventListener('input', (e) => {
         brushSize = parseInt(e.target.value, 10) || 10;
         sizeVal.textContent = brushSize;
-        if (!beamMode) setGuide(`Brush size: ${brushSize}px`);
+        if (!beamToolsActive() || !beamMode) setGuide(`Brush size: ${brushSize}px`);
       });
 
       // Save exact fitted screen view (including Done 3D spin/tilt/depth)
@@ -2214,6 +2259,45 @@
         ? new URLSearchParams(location.search).get('sana-demo') : null;
       const newButton=document.getElementById('studio-new');
       const embedded=sampleFrame?.id==='white-board-studio';
+      document.getElementById('studio-tool-picker-wrap').hidden=embedded;
+      const toolPanels = {
+        beam: document.getElementById('studio-beam-tools'),
+        turn: document.getElementById('studio-turn-tools')
+      };
+
+      function setToolCategory(category) {
+        if (!Object.hasOwn(toolPanels, category) || studioCategory === category) return studioCategory;
+        if (activePointers.size || beamDrag || itemDrag || inspectPointers.size || draftDrag) return studioCategory;
+        if (cutMode && (cutDrafts.length || lassoPoints.length)) {
+          setGuide('Confirm Selection or Cancel before choosing Light Beams.');
+          return studioCategory;
+        }
+        if (cutMode) stopDotCut();
+        studioCategory = category;
+        stage.dataset.tools = category;
+        for (const [name, panel] of Object.entries(toolPanels)) {
+          panel.inert = name !== category;
+          panel.toggleAttribute('data-inactive', panel.inert);
+        }
+        toolPicker.value = category;
+        updateItemTools();
+        if (beamToolsActive()) {
+          if (isDoneLocked) setGuide('Drawing locked. Tap Edit to use Light Beams.');
+          else if (beamMode === 'dots') setAddingBeamDot(addingBeamDot);
+          else if (beamMode === 'line') setGuide(beamReference
+            ? 'Draw the second path. Lift to keep the beam.' : 'Drag to draw the first path. Lift to keep it.');
+          else setGuide(scannerActive() ? 'Drag to draw a glow.' : 'Draw, or choose a tool from Light Beams.');
+        } else {
+          setGuide(isDoneLocked ? 'Drag to turn your drawing, or tap an item to turn it.'
+            : 'Add a photo or outline an area. Select a piece to move, size, spin, or tilt it.');
+        }
+        return studioCategory;
+      }
+
+      toolPicker.addEventListener('change', () => {
+        toolPicker.value = setToolCategory(toolPicker.value);
+      });
+      window.SaNaStudioTools = { setCategory: setToolCategory, getCategory: () => studioCategory };
       beamBridgeBtn.hidden = !(navigator.maxTouchPoints >= 2 || demoSample);
       demoButton.hidden=newButton.hidden=embedded;
       newButton.addEventListener('click',clearEverything);
@@ -2295,7 +2379,10 @@
       // the same drawing, cutting, photo placement and rotation code as play.
       async function playStudioSample(topic) {
         const motion = window.SaNaDemoMotion.start('studio');
-        const center = window.SaNaDemoMotion.center;
+        const center = node => {
+          node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          return window.SaNaDemoMotion.center(node);
+        };
         window.addEventListener('pagehide',motion.stop,{once:true});
         const phase = (key,caption) => {
           stage.dataset.studioDemoPhase = key;
@@ -2337,6 +2424,7 @@
         async function setAngle(slider,target,key,caption,unit='°') {
           phase(key,caption);
           const value=slider.valueAsNumber;
+          slider.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           const {left,top,width,height}=slider.getBoundingClientRect();
           const min=Number(slider.min),max=Number(slider.max);
           await motion.animate(800,progress => {
@@ -2350,6 +2438,16 @@
         }
 
         async function playTopic(topic) {
+          if (topic === 'cut' || topic === 'beam') {
+            const turning = topic === 'cut';
+            motion.press(center(toolPicker));
+            phase(turning ? 'tools-turn' : 'tools-beam',
+              turning ? 'Choose Move & Turn from Tools.' : 'Choose Light Beams from Tools.');
+            if (!await motion.pause(700)) return;
+            toolPicker.value = turning ? 'turn' : 'beam';
+            toolPicker.dispatchEvent(new Event('change'));
+            if (!await motion.pause(550)) return;
+          }
           if (topic==='cut') {
             motion.point(center(addPhotoBtn));
             phase('photo','Use + Photo to pick an image. Here is a sample from SaNa.');
@@ -2596,6 +2694,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v342"></script>
+  <script src="parent-guide.js?v343"></script>
 </body>
 </html>

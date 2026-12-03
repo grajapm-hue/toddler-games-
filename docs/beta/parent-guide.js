@@ -110,6 +110,7 @@
       title: 'Little Art Studio · Creative Studio',
       intro: 'Add photos or draw, then turn individual pieces in 2.5D.',
       play: [
+        ['Choose a tool set', [preview('#white-board-studio-tools',{parent:true,options:true}),options('#studio-tool-picker')], 'Open Tools beside Creative Studio. Light Beams has the glowing brushes. Move & Turn lets you select, move, resize and turn photos or drawings.'],
         ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color, drag to draw, or tap + Photo to pick an image on your device.'],
         ['Select and confirm areas', ['#dotCutBtn','#rectCutBtn','#freeCutBtn','#finishCutBtn','#nextAreaBtn'], 'Outline a photo, drawing, or both. Tap Confirm Selection in the toolbar to turn the outlines into individual pieces. Tap Next Area to outline more.'],
         ['Turn one item', '#item-select,#rotY,#rotX,#doneBtn', 'Choose an item, then use Spin Y or Tilt X. In Done, tap a different piece and drag to turn it. Tap Edit to move or resize again.'],
@@ -134,8 +135,8 @@
         ['Exit selection', '#item-exit', 'Click or tap Exit to clear the current selection and leave the artwork in place. Tap empty board space to clear an individual selection. Choose another piece or use Next Area.'],
         ['Spin Y slider', '#rotY,#yVal', 'Move Spin Y to rotate the object left or right. The degrees update as you move it.'],
         ['Tilt X slider', '#rotX,#xVal', 'Move Tilt X to tip the object up or down. The degrees update as you move it.'],
-        ['Done and Edit', '#doneBtn', 'Tap Done to keep the beams and lock drawing. Drag to spin or tilt the artwork while it is locked. The button changes to Edit. Tap Edit to draw again.'],
-        ['Two-finger twist and depth', '#doneBtn,#centerBtn', 'In Done, twist two fingers to spin. Spread or pinch them to adjust depth. Tap 0° to center the angles and depth.'],
+        ['Done and Edit', '#doneBtn', 'Tap Done to lock drawing. In Move & Turn, drag to spin or tilt the artwork while it is locked. The button changes to Edit. Tap Edit to draw again.'],
+        ['Two-finger twist and depth', '#doneBtn,#centerBtn', 'In Move & Turn, tap Done, then twist two fingers to spin. Spread or pinch them to adjust depth. Tap 0° to center the angles and depth.'],
         ['Biometric Beam', '#scannerBtn', 'Drag with a finger or mouse to draw a glow. Choose a solid color or Rainbow.'],
         ['Two-Finger Beam', required('#beam-bridge'), 'On a touchscreen with multi-touch, tap this button and start anywhere on the board. Put two fingers down together. Hold one in place and slide the other to spread the light bridge. The bridge follows your fingers directly.'],
         ['Beam Dot', '#beam-dot', 'Tap or click anywhere to place a dot in your chosen color. Trace your own shape around it. Lift your finger or release the mouse button to keep the beam. Tap a new spot to start another dot.'],

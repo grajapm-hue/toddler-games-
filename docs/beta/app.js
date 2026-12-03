@@ -507,6 +507,16 @@
   let boardDemo=null;
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
+  const studioToolsWrap=$('white-board-studio-tools-wrap'),studioTools=$('white-board-studio-tools');
+  function syncStudioTools(){
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    studioTools.disabled=!tools;
+    studioTools.value=tools?.getCategory()??'beam';
+  }
+  studioTools.addEventListener('change',()=>{
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    if(tools)studioTools.value=tools.setCategory(studioTools.value);
+  });
   function toggleCreativeStudio(open){
     finishBoardStroke();
     stopBoardDemo();
@@ -520,8 +530,11 @@
           frame.removeAttribute('src');
           whiteBoard.append(frame);
         }
-        frame.addEventListener('load',()=>connectStudioFeedback(frame));
-        frame.src='whiteboard-creative-studio.html?v342';
+        frame.addEventListener('load',()=>{
+          connectStudioFeedback(frame);
+          if(frame===studioFrame)syncStudioTools();
+        });
+        frame.src='whiteboard-creative-studio.html?v343';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -532,6 +545,8 @@
     }
     app.toggleAttribute('data-creative-studio',open);
     studioButton.setAttribute('aria-pressed',String(open));
+    studioToolsWrap.hidden=!open;
+    if(open)syncStudioTools();
     studioFrame.inert=!open;
     studioFrame.setAttribute('aria-hidden',String(!open));
   }
