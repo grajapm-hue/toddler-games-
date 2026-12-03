@@ -1,0 +1,2699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SaNa Creative Studio</title>
+  <script src="game-input-guard.js?v335"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0f172a;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .toolbar {
+      flex: none;
+      position: relative;
+      --tool-gap: 6px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--tool-gap);
+      padding: 7px 8px;
+      background: #ffffff;
+      border-bottom: 2px solid #cbd5e1;
+      z-index: 50;
+    }
+
+    .studio-tool-row, .studio-tool-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      align-content: start;
+      justify-content: center;
+      gap: var(--tool-gap);
+    }
+
+    /* Both tool sets reserve the same board space. */
+    .studio-tool-panels { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .studio-tool-panel { grid-area: 1 / 1; }
+    .studio-tool-panel[data-inactive] { visibility: hidden; pointer-events: none; }
+    #stage[data-tools="turn"] :is(#beam-preview,#beam-line-preview,#beam-anchors,#beam-actions) { display:none; }
+    #studio-tool-picker-wrap { display:inline-flex; align-items:center; gap:5px; font:700 13px system-ui; }
+    #studio-tool-picker-wrap[hidden] { display:none; }
+    #studio-tool-picker { min-height:28px; border:1px solid #8bad9d; border-radius:6px; background:#f7fff9; color:#173e35; font:inherit; }
+
+    .color-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2.5px solid #cbd5e1;
+      cursor: pointer;
+    }
+
+    .color-btn.active {
+      border: 3.5px solid #0f172a;
+      box-shadow: 0 0 0 2px #38bdf8;
+    }
+
+    .rainbow-btn {
+      padding: 6px 10px;
+      border: 2px solid #0f172a;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #ef4444 0%, #f59e0b 25%, #22c55e 50%, #3b82f6 75%, #a855f7 100%);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .rainbow-btn span {
+      background: rgba(15, 23, 42, 0.78);
+      padding: 1px 5px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .rainbow-btn.active {
+      box-shadow: 0 0 0 2.5px #38bdf8;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #f1f5f9;
+      padding: 4px 8px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+    }
+
+    input[type="range"] {
+      cursor: pointer;
+      accent-color: #2563eb;
+    }
+
+    #sizeVal, #xVal, #yVal {
+      flex: none;
+      font-variant-numeric: tabular-nums;
+      text-align: end;
+      white-space: nowrap;
+    }
+
+    #sizeVal { inline-size: 2ch; }
+    #xVal, #yVal { inline-size: 5ch; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 9px;
+      border: 1.5px solid #94a3b8;
+      border-radius: 8px;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+
+    .btn.btn-done {
+      background: #8b5cf6;
+      color: #ffffff;
+      border-color: #6d28d9;
+    }
+
+    .btn.btn-done.is-done {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #b45309;
+      box-shadow: 0 0 0 2.5px #0f172a;
+    }
+
+    .bg-btn-white { background: #ffffff; color: #0f172a; border-color: #94a3b8; }
+    .bg-btn-black { background: #0f172a; color: #f8fafc; border-color: #0f172a; }
+    .bg-btn-grid  { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+    .bg-selected  { box-shadow: 0 0 0 2.5px #38bdf8; }
+
+    .btn-undo { background: #e0e7ff; color: #1e1b4b; border-color: #a5b4fc; }
+    .btn-redo { background: #e0e7ff; color: #1e1b4b; border-color: #a5b4fc; }
+    .btn-photo { background: #7c3aed; color: #ffffff; border-color: #6d28d9; }
+    .btn-cut { background: #d97706; color: #ffffff; border-color: #b45309; }
+    .btn-finish { background: #16a34a; color: #ffffff; border-color: #15803d; }
+    .btn-scan { background: #06b6d4; color: #082f49; border-color: #0891b2; }
+    .btn-scan.active { background: #0891b2; color: #ffffff; box-shadow: 0 0 0 2px #0f172a; }
+    .beam-tools { display: inline-flex; flex-wrap: wrap; gap: inherit; max-width: 100%; }
+    #beam-bridge[hidden] { display: none; }
+    #beam-dot::before {
+      content: '';
+      width: .62em;
+      height: .62em;
+      margin-right: .35em;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    #beam-dot.active { background: #0e7490; }
+    .btn-clear-cut { background: #f97316; color: #ffffff; border-color: #ea580c; }
+    .btn-clear-all { background: #ef4444; color: #ffffff; border-color: #dc2626; }
+    .btn-save { background: #10b981; color: #ffffff; border-color: #059669; }
+
+    #guideBar {
+      flex: none;
+      display: grid;
+      align-content: safe center;
+      block-size: calc(var(--guide-lines, 1) * 1.3em + 11px);
+      overflow: auto;
+      position: relative;
+      background: #1e293b;
+      color: #38bdf8;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      padding: 5px 10px;
+      text-align: center;
+      border-bottom: 1px solid #334155;
+      z-index: 40;
+    }
+
+    #guideBar.locked-banner {
+      background: #451a03;
+      color: #fde68a;
+    }
+
+    #imageInput {
+      display: none;
+    }
+
+    #stage {
+      flex: 1;
+      position: relative;
+      background: #ffffff;
+      overflow: hidden;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    #bgLayer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    #studio-items {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #studio-item-outline {
+      position: absolute;
+      top: 0;
+      left: 0;
+      transform-origin: 0 0;
+      outline: 2px dashed #0891b2;
+      outline-offset: 3px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    #stage:not([data-item-mode]) #studio-item-outline, #stage[data-cut-mode] #studio-item-outline {
+      visibility: hidden;
+    }
+
+    #stage[data-item-mode="move"] #whiteboard { cursor: grab; }
+    #stage[data-item-mode="move"] #whiteboard:active { cursor: grabbing; }
+    #item-select { max-width: 8em; }
+    #item-exit { touch-action: manipulation; }
+    #finishCutBtn { min-inline-size: 154px; }
+    #stage[data-cut-mode] #lassoCanvas { cursor: crosshair; }
+    #item-size { width: 70px; }
+    #cut-actions {
+      position: absolute;
+      z-index: 11;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      max-width: calc(100% - 16px);
+    }
+    #cut-actions[hidden], #cut-actions button[hidden] { display: none; }
+
+    #whiteboard {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      background: transparent;
+      z-index: 2;
+    }
+
+    #beam-preview, #beam-line-preview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .beam-anchor {
+      position: absolute;
+      z-index: 4;
+      width: 15px;
+      height: 15px;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 0 0 2px #0f172a;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    #beam-actions {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      z-index: 5;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      max-width: calc(100% - 16px);
+    }
+
+    #beam-actions button { min-height: 36px; box-shadow: 0 2px 5px #0f172a66; }
+    #beam-preview[hidden], #beam-line-preview[hidden], #beam-actions[hidden], #beam-add[hidden] { display: none; }
+
+    #object-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1400px;
+      pointer-events: none;
+      z-index: 3;
+      background: transparent;
+    }
+
+    #extrusionGroup {
+      position: relative;
+      display: none;
+      transform-style: preserve-3d;
+      transform: scale(1) rotateX(0deg) rotateY(0deg) translateZ(0px);
+      will-change: transform;
+      background: transparent;
+    }
+
+    .slice-canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: transparent;
+      pointer-events: none;
+    }
+
+    #lassoCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      touch-action: none;
+      z-index: 10;
+      background: transparent;
+    }
+
+    @media (max-width: 760px) {
+      #guideBar { --guide-lines: 2; }
+    }
+
+    @media (max-width: 340px) {
+      #guideBar { --guide-lines: 3; }
+    }
+
+    @media (max-height: 450px), (max-width: 480px) {
+      .toolbar {
+        --tool-gap:3px;
+        max-block-size:55vh;
+        overflow-y:auto;
+        overscroll-behavior:contain;
+        padding:3px 5px;
+      }
+      .toolbar button { min-height:26px; padding:2px 5px; font-size:11px; }
+      .toolbar .color-btn { width:24px; height:24px; min-height:24px; padding:0; }
+      #guideBar { font-size:11px; padding:2px 4px; block-size:calc(var(--guide-lines, 1) * 1.3em + 5px); }
+      .studio-tool-row, .studio-tool-panel { justify-content:flex-start; }
+      .toolbar .tool-group { padding:1px 3px; gap:3px; white-space:nowrap; }
+      .toolbar input[type="range"] { width:44px!important; }
+    }
+
+    @media (max-height: 170px) {
+      .toolbar { max-block-size:45vh; }
+      #guideBar { --guide-lines:2; }
+    }
+  </style>
+  <link rel="stylesheet" href="parent-guide.css?v322">
+  <style>
+    #studio-demo-controls{display:inline-flex;align-items:center;gap:3px}
+    #studio-demo-controls[hidden],#studio-demo-controls button[hidden]{display:none!important}
+    #studio-demo-topic{max-width:126px;min-height:24px;border:1px solid #8bad9d;border-radius:6px;background:#f7fff9;color:#173e35;font:600 11px system-ui}
+    #studio-demo-start{background:#ffe795;color:#3b2b03}
+    #studio-demo-layer{position:fixed;inset:0;z-index:50}
+    #studio-demo-layer[data-ready]{background:#fff}
+    #studio-demo-frame{width:100%;height:100%;border:0;display:block;opacity:0}
+    #studio-demo-layer[data-ready] #studio-demo-frame{opacity:1}
+    #studio-demo-stop{position:absolute;inset:0;z-index:2;width:100%;height:100%;border:0;background:transparent;cursor:pointer;touch-action:manipulation}
+    #studio-demo-stop:focus-visible{outline:3px solid #276a57;outline-offset:-4px}
+    .studio-demo-export{position:absolute;inset:9% 10%;margin:auto;max-width:80%;max-height:75%;z-index:14;border:4px solid #fff4b7;box-shadow:0 5px 20px #10292385;border-radius:11px;pointer-events:none}
+    #studio-demo-stop span{position:absolute;bottom:54px;left:8px;padding:6px 9px;border:1px solid #9e7b36;border-radius:10px;background:#ffe795;color:#3b2b03;font:800 11px system-ui}
+  </style>
+<link rel="stylesheet" href="toggle-states.css?v332">
+</head>
+<body>
+
+  <div class="toolbar" id="toolbar">
+    <div class="studio-tool-row">
+      <label id="studio-tool-picker-wrap" hidden><span>Tools</span><select id="studio-tool-picker" aria-label="Creative Studio tools"><option value="beam">Light Beams</option><option value="turn">Move &amp; Turn</option></select></label>
+      <button type="button" class="color-btn active" style="background:#111111;" data-color="#111111" data-name="Black" aria-label="Black"></button>
+      <button type="button" class="color-btn" style="background:#ef4444;" data-color="#ef4444" data-name="Red" aria-label="Red"></button>
+      <button type="button" class="color-btn" style="background:#3b82f6;" data-color="#3b82f6" data-name="Blue" aria-label="Blue"></button>
+      <button type="button" class="color-btn" style="background:#22c55e;" data-color="#22c55e" data-name="Green" aria-label="Green"></button>
+      <button type="button" class="color-btn" style="background:#eab308;" data-color="#eab308" data-name="Yellow" aria-label="Yellow"></button>
+      <button type="button" class="color-btn" style="background:#a855f7;" data-color="#a855f7" data-name="Purple" aria-label="Purple"></button>
+      <button type="button" class="color-btn" style="background:#ffffff;" data-color="#ffffff" data-name="White" aria-label="White"></button>
+      <button type="button" id="rainbowBtn" class="rainbow-btn"><span>Rainbow</span></button>
+
+      <button type="button" id="undoBtn" class="btn btn-undo" disabled>Undo</button>
+      <button type="button" id="redoBtn" class="btn btn-redo" disabled>Redo</button>
+
+      <div class="tool-group">
+        <label for="brushSize">Brush:</label>
+        <input type="range" id="brushSize" min="2" max="40" value="10" style="width:54px;">
+        <span id="sizeVal">10</span>
+      </div>
+
+      <div class="tool-group">
+        <span>BG:</span>
+        <button type="button" id="bgWhiteBtn" class="btn bg-btn-white bg-selected" style="padding:3px 7px;">White</button>
+        <button type="button" id="bgBlackBtn" class="btn bg-btn-black" style="padding:3px 7px;">Black</button>
+        <button type="button" id="bgGridBtn" class="btn bg-btn-grid" style="padding:3px 7px;">Grid</button>
+      </div>
+
+      <button type="button" id="doneBtn" class="btn btn-done">Done</button>
+
+      <button type="button" id="eraserBtn" class="btn">Eraser</button>
+      <button type="button" id="clearAllBtn" class="btn btn-clear-all">Clear All</button>
+      <button type="button" id="saveBtn" class="btn btn-save">Save PNG</button>
+      <div id="studio-demo-controls">
+        <select id="studio-demo-topic" aria-label="Creative Studio demo topic">
+          <option value="all">Full tour</option>
+          <option value="draw">Draw &amp; erase</option>
+          <option value="cut">Photo, cut &amp; turn</option>
+          <option value="beam">Light Beam</option>
+        </select>
+        <button type="button" id="studio-demo-start" class="btn" aria-label="Demo" aria-pressed="false">Demo</button>
+        <button type="button" id="studio-new" class="btn">New</button>
+      </div>
+    </div>
+    <div class="studio-tool-panels">
+      <div class="studio-tool-panel" id="studio-beam-tools">
+        <div class="beam-tools" role="group" aria-label="Beam tools">
+          <button type="button" id="scannerBtn" class="btn btn-scan" aria-pressed="false" title="Draw a glowing stroke">Biometric Beam</button>
+          <button type="button" id="beam-bridge" class="btn btn-scan" title="Connect two fingers with light" hidden>Two-Finger Beam</button>
+          <button type="button" id="beam-dot" class="btn btn-scan" aria-pressed="false" title="Place a dot to hold one end of the beam">Beam Dot</button>
+          <button type="button" id="beam-line" class="btn btn-scan" aria-pressed="false" title="Draw two paths to spread light between them">Beam Line</button>
+        </div>
+      </div>
+      <div class="studio-tool-panel" id="studio-turn-tools" data-inactive inert>
+        <div class="tool-group">
+          <label for="rotY">Spin Y:</label>
+          <input type="range" id="rotY" min="-360" max="360" value="0" style="width:68px;">
+          <span id="yVal">0°</span>
+        </div>
+
+        <div class="tool-group">
+          <label for="rotX">Tilt X:</label>
+          <input type="range" id="rotX" min="-360" max="360" value="0" style="width:68px;">
+          <span id="xVal">0°</span>
+          <button type="button" id="centerBtn" class="btn" style="padding:3px 6px; font-size:11px;">0°</button>
+        </div>
+
+        <input type="file" id="imageInput" accept="image/*" multiple>
+        <button type="button" id="addPhotoBtn" class="btn btn-photo">+ Photo</button>
+        <button type="button" id="dotCutBtn" class="btn btn-cut" aria-pressed="false">Dot Cut</button>
+        <button type="button" id="rectCutBtn" class="btn btn-cut" aria-pressed="false">Rectangle Cut</button>
+        <button type="button" id="freeCutBtn" class="btn btn-cut" aria-pressed="false">Free Select</button>
+        <div class="tool-group" role="group" aria-label="Confirm or start another selection">
+          <button type="button" id="finishCutBtn" class="btn btn-finish" disabled>Confirm Selection</button>
+          <button type="button" id="nextAreaBtn" class="btn" disabled>Next Area</button>
+        </div>
+        <div class="tool-group" role="group" aria-label="Photo and cutout tools">
+          <button type="button" id="item-move" class="btn" aria-pressed="false" disabled>Select / Move</button>
+          <select id="item-select" aria-label="Choose a photo or cutout" disabled><option value="">Item</option></select>
+          <button type="button" id="item-exit" class="btn" aria-label="Exit selection" title="Leave the selection and keep the artwork" disabled>Exit</button>
+          <label for="item-size">Size</label>
+          <input type="range" id="item-size" min="10" max="300" value="100" disabled>
+          <output id="item-size-value" for="item-size">100%</output>
+        </div>
+
+        <button type="button" id="clearCutBtn" class="btn btn-clear-cut">Clear Cut</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="guideBar">Draw, or choose a tool from Light Beams.</div>
+
+  <div id="stage">
+    <canvas id="bgLayer"></canvas>
+    <canvas id="studio-items" aria-hidden="true"></canvas>
+    <canvas id="whiteboard"></canvas>
+    <div id="studio-item-outline" aria-hidden="true" hidden></div>
+    <div id="object-stage">
+      <div id="extrusionGroup"></div>
+    </div>
+    <canvas id="lassoCanvas"></canvas>
+    <div id="cut-actions" role="group" aria-label="Cut selection" hidden>
+      <button type="button" id="keepCutBtn" class="btn btn-cut" hidden>Keep Outline</button>
+      <button type="button" id="cancelCutBtn" class="btn">Cancel</button>
+    </div>
+    <canvas id="beam-preview" aria-hidden="true" hidden></canvas>
+    <canvas id="beam-line-preview" aria-hidden="true" hidden></canvas>
+    <div id="beam-anchors" aria-hidden="true"></div>
+    <div id="beam-actions" role="group" aria-label="Beam Dot options" hidden>
+      <button type="button" id="beam-add" class="btn btn-scan" aria-pressed="false">Add Dot</button>
+    </div>
+  </div>
+
+
+  <script src="studio-objects.js?v342"></script>
+  <script src="demo-motion.js?v323"></script>
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      const toolPicker = document.getElementById('studio-tool-picker');
+      let studioCategory = 'beam';
+      const beamToolsActive = () => studioCategory === 'beam';
+      const scannerActive = () => beamToolsActive() && isScannerMode;
+      const bgLayer = document.getElementById('bgLayer');
+      const bgCtx = bgLayer.getContext('2d');
+      const canvas = document.getElementById('whiteboard');
+      const ctx = canvas.getContext('2d');
+      const studioItems = new window.SaNaStudioObjects(
+        document.getElementById('studio-items'), document.getElementById('studio-item-outline')
+      );
+      const allCutouts = window.SaNaStudioObjects.ALL_CUTOUTS;
+      const allArtwork = window.SaNaStudioObjects.ALL_ARTWORK;
+      const itemMove = document.getElementById('item-move');
+      const itemSelect = document.getElementById('item-select');
+      const itemExit = document.getElementById('item-exit');
+      const itemSize = document.getElementById('item-size');
+      const itemSizeValue = document.getElementById('item-size-value');
+      let moveMode = false;
+      let itemDrag = null;
+      const extrusionGroup = document.getElementById('extrusionGroup');
+      const lassoCanvas = document.getElementById('lassoCanvas');
+      const lassoCtx = lassoCanvas.getContext('2d');
+      const guideBar = document.getElementById('guideBar');
+      const doneBtn = document.getElementById('doneBtn');
+      const drawingControls = document.querySelectorAll(
+        '.color-btn, #rainbowBtn, #brushSize, #bgWhiteBtn, #bgBlackBtn, #bgGridBtn, #addPhotoBtn, ' +
+        '#scannerBtn, #beam-bridge, #beam-dot, #beam-line, #eraserBtn, #clearCutBtn, #clearAllBtn'
+      );
+      const scannerBtn = document.getElementById('scannerBtn');
+      const beamBridgeBtn = document.getElementById('beam-bridge');
+      const beamDotBtn = document.getElementById('beam-dot');
+      const beamLineBtn = document.getElementById('beam-line');
+      const beamAddBtn = document.getElementById('beam-add');
+      const beamActions = document.getElementById('beam-actions');
+      const beamPreview = document.getElementById('beam-preview');
+      const linePreview = document.getElementById('beam-line-preview');
+      const beamAnchors = document.getElementById('beam-anchors');
+      const beamCtx = beamPreview.getContext('2d');
+      const lineCtx = linePreview.getContext('2d');
+      const beamDots = [];
+      let beamMode = null;
+      let beamReference = null;
+      let beamLineStyle = null;
+      let beamFrame = null;
+      let addingBeamDot = false;
+      let beamDrag = null;
+
+      const activePointers = new Map();
+      let strokeDirty = false;
+      let isDoneLocked = false;
+
+      // Gesture tracking for Done 3D spin/tilt/forward-back
+      const inspectPointers = new Map();
+      let prevTwoFingerDist = null;
+      let prevTwoFingerAngle = null;
+      let zDepthPx = 0;
+      let currentFitScale = 0.88;
+      let inspectYaw = 0;
+      let inspectPitch = 0;
+
+      let currentColor = '#111111';
+      let currentColorName = 'Black';
+      let brushSize = 10;
+      let isEraser = false;
+      let isScannerMode = false;
+      let isRainbowMode = false;
+      let bgMode = 'white';
+      let cutMode = null;
+      let draftDrag = null;
+      let lastConfirmedMode = null;
+      const cutDrafts = [];
+      const cutRedo = [];
+      let hasCutout = false;
+      let isBoardWrappedFor3D = false;
+      let rainbowHue = 0;
+
+      let logicalWidth = 300;
+      let logicalHeight = 300;
+      let lassoPoints = [];
+
+      const historyStack = [];
+      let historyIndex = -1;
+      let historyRestore = 0;
+      const lassoRedo = [];
+      const MAX_HISTORY = 30;
+
+      const undoBtn = document.getElementById('undoBtn');
+      const redoBtn = document.getElementById('redoBtn');
+      const rotY = document.getElementById('rotY');
+      const rotX = document.getElementById('rotX');
+      const yVal = document.getElementById('yVal');
+      const xVal = document.getElementById('xVal');
+
+      function setGuide(msg) {
+        if (guideBar.textContent !== msg) guideBar.textContent = msg;
+      }
+
+      function wrapAngle(deg) {
+        if (deg >= -360 && deg <= 360) return deg;
+        return ((deg + 360) % 720 + 720) % 720 - 360;
+      }
+
+      function computeFitScale(yDeg, xDeg, zPx) {
+        const yawRad = (yDeg * Math.PI) / 180;
+        const pitchRad = (xDeg * Math.PI) / 180;
+        const absCosY = Math.abs(Math.cos(yawRad));
+        const absCosX = Math.abs(Math.cos(pitchRad));
+        const absSinY = Math.abs(Math.sin(yawRad));
+        const absSinX = Math.abs(Math.sin(pitchRad));
+
+        const projW = Math.max(0.45, absCosY + absSinX * absSinY * 0.45);
+        const projH = Math.max(0.45, absCosX + absSinY * absSinX * 0.45);
+        const maxProj = Math.max(projW, projH);
+
+        const persp = 1400;
+        const clampedZ = Math.max(-120, Math.min(140, zPx));
+        const zFactor = Math.max(0.65, Math.min(1.15, persp / (persp - clampedZ)));
+
+        return Math.max(0.42, Math.min(0.92, (0.88 * zFactor) / maxProj));
+      }
+
+      function syncHistoryButtons() {
+        undoBtn.textContent = cutMode === 'dots' && lassoPoints.length ? 'Undo dot' : cutMode ? 'Undo cut' : 'Undo';
+        redoBtn.textContent = cutMode === 'dots' && lassoRedo.length ? 'Redo dot' : cutMode ? 'Redo cut' : 'Redo';
+        undoBtn.disabled = isDoneLocked || (cutMode ? !lassoPoints.length && !cutDrafts.length : historyIndex <= 0);
+        redoBtn.disabled = isDoneLocked || (cutMode ? !lassoRedo.length && !cutRedo.length : historyIndex >= historyStack.length - 1);
+      }
+
+      function captureSnapshot() {
+        const boardSnap = document.createElement('canvas');
+        boardSnap.width = canvas.width;
+        boardSnap.height = canvas.height;
+        if (canvas.width > 0 && canvas.height > 0) {
+          boardSnap.getContext('2d').drawImage(canvas, 0, 0);
+        }
+
+        const cutW = extrusionGroup.style.width ? Math.round(parseFloat(extrusionGroup.style.width)) : 0;
+        const cutH = extrusionGroup.style.height ? Math.round(parseFloat(extrusionGroup.style.height)) : 0;
+        let cutDataUrl = '';
+        const firstSlice = extrusionGroup.querySelector('canvas:last-child');
+        if (firstSlice && firstSlice.width > 0 && firstSlice.height > 0) {
+          const tmp = document.createElement('canvas');
+          tmp.width = firstSlice.width;
+          tmp.height = firstSlice.height;
+          tmp.getContext('2d').drawImage(firstSlice, 0, 0);
+          cutDataUrl = tmp.toDataURL();
+        }
+
+        const usesItemAngles = studioItems.items.length > 0;
+        const entry = {
+          boardDataUrl: boardSnap.toDataURL(),
+          bgMode,
+          objects: studioItems.items,
+          cutoutGroup: studioItems.savedGroup,
+          boardWidth: logicalWidth,
+          boardHeight: logicalHeight,
+          hasCutout,
+          isBoardWrappedFor3D,
+          cutW,
+          cutH,
+          cutDataUrl,
+          rotY: usesItemAngles ? 0 : rotY.valueAsNumber,
+          rotX: usesItemAngles ? 0 : rotX.valueAsNumber,
+          zDepthPx: usesItemAngles ? 0 : zDepthPx
+        };
+
+        const previous = historyStack[historyIndex];
+        if (previous && Object.keys(entry).every(key => entry[key] === previous[key])) return;
+        historyRestore++;
+        if (historyIndex < historyStack.length - 1) {
+          historyStack.splice(historyIndex + 1);
+        }
+        historyStack.push(entry);
+        if (historyStack.length > MAX_HISTORY) {
+          historyStack.shift();
+        } else {
+          historyIndex++;
+        }
+        syncHistoryButtons();
+      }
+
+      async function restoreSnapshot(entry) {
+        if (!entry) return;
+        const request = ++historyRestore;
+        const board = new Image();
+        board.src = entry.boardDataUrl;
+        const cut = entry.hasCutout && entry.cutDataUrl ? new Image() : null;
+        if (cut) cut.src = entry.cutDataUrl;
+        try {
+          await Promise.all([board.decode(), cut?.decode()]);
+        } catch {
+          if (request === historyRestore) setGuide('Could not restore that step.');
+          return;
+        }
+        if (request !== historyRestore) return;
+        cancelBeamDrag();
+        clearBeamDots();
+        beamReference = null;
+        if (beamMode) openBeamMode(beamMode);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        fitImage(board, ctx, canvas.width, canvas.height);
+        ctx.restore();
+
+        hasCutout = Boolean(cut);
+        isBoardWrappedFor3D = Boolean(cut && entry.isBoardWrappedFor3D);
+        if (cut) {
+          buildExtrusionSlicesFromImage(cut, entry.cutW, entry.cutH);
+          extrusionGroup.style.display = 'block';
+        } else {
+          extrusionGroup.replaceChildren();
+          extrusionGroup.style.display = 'none';
+        }
+        rotY.value = entry.rotY;
+        rotX.value = entry.rotX;
+        zDepthPx = entry.zDepthPx || 0;
+        studioItems.restore(entry.objects, studioItems.selected, entry.boardWidth, entry.boardHeight, entry.cutoutGroup, canvas);
+        updateItemTools();
+        if (studioItems.items.length || studioItems.active) loadItemAngles();
+        if (bgMode !== entry.bgMode) setBgMode(entry.bgMode, false);
+        apply3D(false);
+        syncHistoryButtons();
+      }
+
+      function drawBackground() {
+        const dpr = window.devicePixelRatio || 1;
+        bgLayer.width = Math.round(logicalWidth * dpr);
+        bgLayer.height = Math.round(logicalHeight * dpr);
+        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        if (bgMode === 'black') {
+          bgCtx.fillStyle = '#090d16';
+          bgCtx.fillRect(0, 0, logicalWidth, logicalHeight);
+        } else if (bgMode === 'grid') {
+          bgCtx.fillStyle = '#ffffff';
+          bgCtx.fillRect(0, 0, logicalWidth, logicalHeight);
+          bgCtx.strokeStyle = '#cbd5e1';
+          bgCtx.lineWidth = 1;
+          const step = 24;
+          for (let x = 0; x <= logicalWidth; x += step) {
+            bgCtx.beginPath();
+            bgCtx.moveTo(x, 0);
+            bgCtx.lineTo(x, logicalHeight);
+            bgCtx.stroke();
+          }
+          for (let y = 0; y <= logicalHeight; y += step) {
+            bgCtx.beginPath();
+            bgCtx.moveTo(0, y);
+            bgCtx.lineTo(logicalWidth, y);
+            bgCtx.stroke();
+          }
+        } else {
+          bgCtx.fillStyle = '#ffffff';
+          bgCtx.fillRect(0, 0, logicalWidth, logicalHeight);
+        }
+      }
+
+      function fitImage(image, target, width, height) {
+        const scale = Math.min(width / image.width, height / image.height);
+        const w = image.width * scale, h = image.height * scale;
+        const x = (width - w) / 2, y = (height - h) / 2;
+        target.drawImage(image, x, y, w, h);
+        return { x, y, scale };
+      }
+      function initCanvases() {
+        const tempBoard = document.createElement('canvas');
+        tempBoard.width = canvas.width;
+        tempBoard.height = canvas.height;
+        if (canvas.width > 0 && canvas.height > 0) {
+          tempBoard.getContext('2d').drawImage(canvas, 0, 0);
+        }
+
+        const previousWidth = logicalWidth, previousHeight = logicalHeight;
+        cancelBeamDrag();
+        logicalWidth = Math.max(stage.clientWidth || window.innerWidth, 100);
+        logicalHeight = Math.max(stage.clientHeight || (window.innerHeight - 150), 100);
+        const dpr = window.devicePixelRatio || 1;
+
+        linePreview.width = beamPreview.width = Math.round(logicalWidth * dpr);
+        linePreview.height = beamPreview.height = Math.round(logicalHeight * dpr);
+        for (const target of [beamCtx, lineCtx]) target.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const scale = Math.min(logicalWidth / previousWidth, logicalHeight / previousHeight);
+        const left = (logicalWidth - previousWidth * scale) / 2;
+        const top = (logicalHeight - previousHeight * scale) / 2;
+        for (const point of [...beamDots, ...(beamReference || []), ...lassoPoints,
+          ...lassoRedo, ...cutDrafts.flat(), ...cutRedo.flat()]) {
+          point.x = left + point.x * scale;
+          point.y = top + point.y * scale;
+          if ('distance' in point) point.distance *= scale;
+        }
+        updateBeamMarkers();
+
+        canvas.width = Math.round(logicalWidth * dpr);
+        canvas.height = Math.round(logicalHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        lassoCanvas.width = Math.round(logicalWidth * dpr);
+        lassoCanvas.height = Math.round(logicalHeight * dpr);
+        lassoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        drawBackground();
+        studioItems.resize(logicalWidth, logicalHeight, dpr);
+
+        if (tempBoard.width > 0 && tempBoard.height > 0) {
+          fitImage(tempBoard, ctx, logicalWidth, logicalHeight);
+        }
+        renderDots();
+        if (historyStack.length === 0) {
+          captureSnapshot();
+        }
+      }
+
+      window.addEventListener('resize', () => {
+        draftDrag = null;
+        initCanvases();
+        if (cutMode) refreshCutUi();
+      });
+      initCanvases();
+
+      function getCoords(e, el) {
+        const r = el.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      }
+
+      // DONE TOGGLE: LOCKS EDITING & FITS SCREEN CLEANLY
+      function setDoneMode(active) {
+        if (cutMode) return;
+        if (active) closeBeamDot();
+        isDoneLocked = active;
+        updateItemTools();
+        doneBtn.textContent = active ? 'Edit' : 'Done';
+        doneBtn.title = active ? 'Return to drawing' : 'Lock drawing and inspect';
+        refreshCutUi();
+        syncHistoryButtons();
+        doneBtn.classList.toggle('is-done', isDoneLocked);
+        guideBar.classList.toggle('locked-banner', isDoneLocked);
+        inspectPointers.clear();
+        prevTwoFingerDist = null;
+        prevTwoFingerAngle = null;
+
+        if (isDoneLocked) {
+          stopDotCut();
+          if (beamToolsActive()) {
+            setGuide('Drawing locked. Tap Edit to draw again, or choose Move & Turn to turn your drawing.');
+            return;
+          }
+          ensure3DTargetReady();
+          apply3D(false);
+          if (studioItems.groupSelected) {
+            setGuide('Drag anywhere on the drawing board to turn the selection. Tap Exit to finish.');
+          } else {
+            setGuide(studioItems.items.length
+              ? 'Tap an item to choose it. Drag to spin or tilt it, or tap Edit to move it.'
+              : 'Drawing locked. Drag to turn it, or tap Edit to draw again.');
+          }
+        } else {
+          restoreEditableBoard();
+          setGuide(beamToolsActive() ? 'Editing is open. Draw or choose a beam tool.' : 'Editing is open. Draw, cut, or tap Done to lock.');
+        }
+      }
+
+      doneBtn.addEventListener('click', () => {
+        setDoneMode(!isDoneLocked);
+      });
+
+      // Manual finger spin/tilt/forward-back when Done is active
+      stage.addEventListener('pointerdown', (e) => {
+        if (!isDoneLocked || beamToolsActive() || e.button !== 0) return;
+        if (inspectPointers.size === 0) {
+          if (studioItems.items.length || studioItems.groupSelected) {
+            const item = pickStudioItem(getCoords(e, canvas));
+            if (!item) {
+              clearStudioSelection('Tap a photo or confirmed piece to turn it. Use Edit to outline a drawing.');
+              return;
+            }
+            selectStudioItem(item.id);
+          } else {
+            ensure3DTargetReady();
+          }
+          inspectYaw = rotY.valueAsNumber;
+          inspectPitch = rotX.valueAsNumber;
+        }
+        try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+        inspectPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (inspectPointers.size === 2) {
+          const [a, b] = Array.from(inspectPointers.values());
+          prevTwoFingerDist = Math.hypot(b.x - a.x, b.y - a.y);
+          prevTwoFingerAngle = Math.atan2(b.y - a.y, b.x - a.x);
+        }
+      });
+
+      stage.addEventListener('pointermove', (e) => {
+        if (!isDoneLocked || !inspectPointers.has(e.pointerId)) return;
+        const prev = inspectPointers.get(e.pointerId);
+        const curr = { x: e.clientX, y: e.clientY };
+        inspectPointers.set(e.pointerId, curr);
+
+        let moved3D = false;
+
+        if (inspectPointers.size === 1) {
+          const dx = curr.x - prev.x;
+          const dy = curr.y - prev.y;
+          if (dx !== 0 || dy !== 0) {
+            inspectYaw = wrapAngle(inspectYaw + dx * 0.75);
+            inspectPitch = wrapAngle(inspectPitch - dy * 0.75);
+            moved3D = true;
+          }
+        } else if (inspectPointers.size >= 2) {
+          const [a, b] = Array.from(inspectPointers.values());
+          const dist = Math.hypot(b.x - a.x, b.y - a.y);
+          const ang = Math.atan2(b.y - a.y, b.x - a.x);
+
+          if (prevTwoFingerDist !== null) {
+            const deltaDist = dist - prevTwoFingerDist;
+            if (Math.abs(deltaDist) > 0.5) {
+              zDepthPx = Math.max(-120, Math.min(140, zDepthPx + deltaDist * 0.5));
+              inspectPitch = wrapAngle(inspectPitch - deltaDist * 0.25);
+              moved3D = true;
+            }
+          }
+          if (prevTwoFingerAngle !== null) {
+            let deltaDeg = ((ang - prevTwoFingerAngle) * 180) / Math.PI;
+            if (deltaDeg > 180) deltaDeg -= 360;
+            if (deltaDeg < -180) deltaDeg += 360;
+            if (Math.abs(deltaDeg) > 0.4) {
+              inspectYaw = wrapAngle(inspectYaw + deltaDeg * 1.2);
+              moved3D = true;
+            }
+          }
+          prevTwoFingerDist = dist;
+          prevTwoFingerAngle = ang;
+        }
+
+        if (moved3D) {
+          ensure3DTargetReady();
+          rotY.value = Math.round(inspectYaw);
+          rotX.value = Math.round(inspectPitch);
+          apply3D(false);
+          setGuide(`Spin Y: ${rotY.value}° | Tilt X: ${rotX.value}° | Fit: ${Math.round(currentFitScale * 100)}%`);
+        }
+      });
+
+      function endInspectPointer(e) {
+        if (!isDoneLocked || !inspectPointers.delete(e.pointerId)) return;
+        if (inspectPointers.size < 2) {
+          prevTwoFingerDist = null;
+          prevTwoFingerAngle = null;
+        }
+        try { if (stage.hasPointerCapture(e.pointerId)) stage.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (inspectPointers.size === 0) {
+          captureSnapshot();
+        }
+      }
+
+      stage.addEventListener('pointerup', endInspectPointer);
+      stage.addEventListener('pointercancel', endInspectPointer);
+      stage.addEventListener('lostpointercapture', endInspectPointer);
+
+      // MULTI-TOUCH DRAWING (DISABLED WHEN DONE IS ACTIVE)
+      canvas.addEventListener('pointerdown', (e) => {
+        if (isDoneLocked || cutMode) return;
+        const pt = getCoords(e, canvas);
+        if (!beamToolsActive() && moveMode && (studioItems.items.length || studioItems.groupSelected)) {
+          if (itemDrag || e.button !== 0) return;
+          const item = pickStudioItem(pt);
+          if (!item) {
+            clearStudioSelection('Tap another piece to select it, or use a selection tool to outline a drawing.');
+            return;
+          }
+          selectStudioItem(item.id);
+          itemDrag = { id: e.pointerId, itemId: item.id, x: pt.x - item.x, y: pt.y - item.y };
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+        if (!beamDrag && e.button === 0 && (e.ctrlKey || e.metaKey) &&
+            e.pointerType === 'mouse' && scannerActive() && !isEraser && !activePointers.size) {
+          clearBeamDots();
+          openBeamMode('dots');
+        }
+        if (beamToolsActive() && beamMode) {
+          if (e.button !== 0 || beamDrag) return;
+          const point = boundBeamPoint(pt);
+          if (beamMode === 'line') {
+            beamDrag = { id: e.pointerId, path: [{ ...point, distance: 0 }] };
+            beamLineStyle = { color: currentColor, rainbow: isRainbowMode, width: brushSize };
+          } else {
+            const dot = (!beamDots.length || addingBeamDot) ? addBeamDot(point) : null;
+            beamDrag = { id: e.pointerId, point, dot, addOnly: addingBeamDot, traced: false };
+          }
+          try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        activePointers.set(e.pointerId, pt);
+        strokeDirty = true;
+        drawStroke(pt.x, pt.y, pt.x, pt.y);
+        drawScannerBridge();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (itemDrag?.id === e.pointerId) {
+          if (studioItems.selected !== itemDrag.itemId) return;
+          const point = boundBeamPoint(getCoords(e, canvas));
+          changeStudioItem({
+            x: Math.max(0, Math.min(logicalWidth, point.x - itemDrag.x)),
+            y: Math.max(0, Math.min(logicalHeight, point.y - itemDrag.y))
+          });
+          return;
+        }
+        if (beamDrag?.id === e.pointerId) {
+          moveBeamDrag(boundBeamPoint(getCoords(e, canvas)));
+          return;
+        }
+        if (isDoneLocked || cutMode || !activePointers.has(e.pointerId)) return;
+        const prev = activePointers.get(e.pointerId);
+        const curr = getCoords(e, canvas);
+        drawStroke(prev.x, prev.y, curr.x, curr.y);
+        activePointers.set(e.pointerId, curr);
+        drawScannerBridge();
+      });
+
+      function endPointer(e) {
+        finishItemDrag(e);
+        endBeamDrag(e);
+        activePointers.delete(e.pointerId);
+        try {
+          if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+        if (activePointers.size === 0 && strokeDirty) {
+          strokeDirty = false;
+          captureSnapshot();
+        }
+      }
+
+      canvas.addEventListener('pointerup', endPointer);
+      canvas.addEventListener('pointercancel', endPointer);
+      canvas.addEventListener('lostpointercapture', e => {
+        finishItemDrag(e);
+        endBeamDrag(e);
+      });
+
+      function finishItemDrag(event) {
+        if (itemDrag?.id !== event.pointerId) return;
+        itemDrag = null;
+        captureSnapshot();
+      }
+
+      function drawRainbowSplashSegment(x1, y1, x2, y2, target) {
+        const dist = Math.hypot(x2 - x1, y2 - y1);
+        const steps = Math.max(Math.ceil(dist / 3), 1);
+
+        target.save();
+        target.lineCap = 'round';
+        target.lineJoin = 'round';
+        target.lineWidth = brushSize * 1.45;
+        target.globalAlpha = 0.24;
+        const grad = target.createLinearGradient(x1, y1, x2, y2);
+        grad.addColorStop(0, `hsl(${rainbowHue % 360}, 95%, 52%)`);
+        grad.addColorStop(0.5, `hsl(${(rainbowHue + 90) % 360}, 95%, 52%)`);
+        grad.addColorStop(1, `hsl(${(rainbowHue + 180) % 360}, 95%, 52%)`);
+        target.strokeStyle = grad;
+        if (scannerActive()) {
+          target.shadowColor = `hsl(${rainbowHue % 360}, 95%, 55%)`;
+          target.shadowBlur = 12;
+        }
+        target.beginPath();
+        target.moveTo(x1, y1);
+        target.lineTo(x2, y2);
+        target.stroke();
+        target.restore();
+
+        for (let i = 0; i < steps; i++) {
+          const t0 = i / steps;
+          const t1 = (i + 1) / steps;
+          const sx1 = x1 + (x2 - x1) * t0;
+          const sy1 = y1 + (y2 - y1) * t0;
+          const sx2 = x1 + (x2 - x1) * t1;
+          const sy2 = y1 + (y2 - y1) * t1;
+
+          rainbowHue = (rainbowHue + 5) % 360;
+          const segColor = `hsl(${rainbowHue}, 95%, 50%)`;
+          target.save();
+          target.beginPath();
+          target.moveTo(sx1, sy1);
+          target.lineTo(sx2, sy2);
+          target.lineCap = 'round';
+          target.lineJoin = 'round';
+          target.lineWidth = brushSize;
+          target.strokeStyle = segColor;
+          if (scannerActive()) {
+            target.shadowColor = segColor;
+            target.shadowBlur = 12;
+          }
+          target.stroke();
+          target.restore();
+        }
+      }
+
+      function drawStroke(x1, y1, x2, y2, target = ctx) {
+        if (isEraser) {
+          target.save();
+          target.globalCompositeOperation = 'destination-out';
+          target.beginPath();
+          target.moveTo(x1, y1);
+          target.lineTo(x2, y2);
+          target.lineCap = 'round';
+          target.lineJoin = 'round';
+          target.lineWidth = brushSize * 1.4;
+          target.stroke();
+          target.restore();
+          return;
+        }
+
+        if (isRainbowMode) {
+          drawRainbowSplashSegment(x1, y1, x2, y2, target);
+          return;
+        }
+
+        target.save();
+        target.beginPath();
+        target.moveTo(x1, y1);
+        target.lineTo(x2, y2);
+        target.lineCap = 'round';
+        target.lineJoin = 'round';
+        target.lineWidth = brushSize;
+        target.strokeStyle = currentColor;
+
+        if (scannerActive()) {
+          target.shadowColor = currentColor === '#111111' ? '#06b6d4' : currentColor;
+          target.shadowBlur = 14;
+        }
+        target.stroke();
+        target.restore();
+      }
+
+      function drawScannerBridge() {
+        if (!scannerActive() || isEraser || activePointers.size < 2) return;
+        const [start, end] = activePointers.values();
+        paintScannerBridge(ctx, start, end);
+      }
+
+      function paintScannerBridge(target, start, end, hue = rainbowHue, color = currentColor, rainbow = isRainbowMode) {
+        target.save();
+        target.beginPath();
+        target.moveTo(start.x, start.y);
+        target.lineTo(end.x, end.y);
+        target.strokeStyle = rainbow
+          ? `hsla(${hue % 360}, 95%, 52%, 0.4)`
+          : (color === '#ffffff' ? 'rgba(255,255,255,0.4)' : `${color}55`);
+        target.lineWidth = 2;
+        target.stroke();
+        target.restore();
+      }
+
+      function boundBeamPoint(point, padding = 0) {
+        return {
+          x: Math.max(padding, Math.min(logicalWidth - padding, point.x)),
+          y: Math.max(padding, Math.min(logicalHeight - padding, point.y))
+        };
+      }
+
+      function traceBeam(from, to) {
+        const dx = to.x - from.x, dy = to.y - from.y;
+        drawStroke(from.x, from.y, to.x, to.y, beamCtx);
+        // Fill gaps between pointer events using the motion the player actually made.
+        const steps = Math.max(1, Math.min(48, Math.ceil(Math.hypot(dx, dy) / 5)));
+        for (let step = 1; step <= steps; step++) {
+          const tip = { x: from.x + dx * step / steps, y: from.y + dy * step / steps };
+          for (const dot of beamDots) paintScannerBridge(beamCtx, dot, tip);
+        }
+      }
+
+      function updateBeamMarkers() {
+        for (const { x, y, marker } of beamDots) {
+          marker.style.left = x + 'px';
+          marker.style.top = y + 'px';
+        }
+      }
+
+      function addBeamDot(point) {
+        const color = isRainbowMode ? `hsl(${rainbowHue}, 95%, 52%)` : currentColor;
+        const marker = document.createElement('span');
+        marker.className = 'beam-anchor';
+        marker.style.backgroundColor = color;
+        beamAnchors.append(marker);
+        const dot = { ...point, color, radius: Math.max(4, brushSize / 2), marker };
+        beamDots.push(dot);
+        updateBeamMarkers();
+        return dot;
+      }
+
+      function stampBeamDot(dot) {
+        ctx.fillStyle = dot.color;
+        ctx.beginPath();
+        ctx.arc(dot.x, dot.y, dot.radius, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+
+      function clearBeamDots() {
+        beamDots.length = 0;
+        beamAnchors.replaceChildren();
+        setAddingBeamDot(false);
+      }
+
+      function setAddingBeamDot(adding) {
+        addingBeamDot = adding;
+        beamAddBtn.classList.toggle('active', adding);
+        beamAddBtn.setAttribute('aria-pressed', String(adding));
+        if (beamMode === 'dots') {
+          setGuide(adding ? 'Tap where you want another dot.'
+            : beamDots.length ? 'Trace your shape around the dot. Lift to keep the beam.'
+            : 'Tap anywhere to place a new dot.');
+        }
+      }
+
+      function openBeamMode(mode) {
+        cancelBeamDrag();
+        beamMode = mode;
+        const dots = mode === 'dots', line = mode === 'line';
+        beamPreview.hidden = beamAnchors.hidden = !dots;
+        linePreview.hidden = !line;
+        beamActions.hidden = !dots || !beamDots.length;
+        beamDotBtn.classList.toggle('active', dots);
+        beamDotBtn.setAttribute('aria-pressed', String(dots));
+        beamLineBtn.classList.toggle('active', line);
+        beamLineBtn.setAttribute('aria-pressed', String(line));
+        setAddingBeamDot(false);
+        if (line) {
+          setGuide(beamReference ? 'Draw the second path. Lift to keep the beam.'
+            : 'Drag to draw the first path. Lift to keep it.');
+        } else if (!dots) {
+          setGuide('Choose Beam Dot or Beam Line, or drag to draw a glow.');
+        }
+      }
+
+      function closeBeamDot() {
+        if (!beamMode && !beamDots.length && !beamReference) return;
+        const focused = beamActions.contains(document.activeElement);
+        const tool = beamMode === 'line' ? beamLineBtn : beamDotBtn;
+        openBeamMode(null);
+        clearBeamDots();
+        beamReference = null;
+        if (focused) tool.focus({ preventScroll: true });
+      }
+
+      function addBeamPathPoint(path, point) {
+        const last = path[path.length - 1];
+        const step = Math.hypot(point.x - last.x, point.y - last.y);
+        if (step >= 1) path.push({ ...point, distance: last.distance + step });
+      }
+
+      function pointOnBeamPath(path, distance) {
+        let low = 0, high = path.length - 1;
+        while (high - low > 1) {
+          const middle = Math.floor((low + high) / 2);
+          if (path[middle].distance < distance) low = middle;
+          else high = middle;
+        }
+        const first = path[low], last = path[high];
+        const fraction = first === last ? 0 : (distance - first.distance) / (last.distance - first.distance);
+        return { x: first.x + (last.x - first.x) * fraction, y: first.y + (last.y - first.y) * fraction };
+      }
+
+      function paintBeamPath(path) {
+        if (!path || path.length < 2) return;
+        lineCtx.save();
+        lineCtx.lineCap = 'round';
+        lineCtx.lineJoin = 'round';
+        lineCtx.lineWidth = beamLineStyle.width;
+        if (beamLineStyle.rainbow) {
+          for (let i = 1; i < path.length; i++) {
+            const from = path[i - 1], to = path[i];
+            const length = to.distance - from.distance;
+            const steps = Math.max(1, Math.ceil(length / 5));
+            let previous = from;
+            for (let step = 1; step <= steps; step++) {
+              const progress = step / steps;
+              const next = { x: from.x + (to.x - from.x) * progress, y: from.y + (to.y - from.y) * progress };
+              const hue = (from.distance + length * progress) * 1.7 % 360;
+              lineCtx.strokeStyle = `hsl(${hue}, 95%, 52%)`;
+              lineCtx.beginPath();
+              lineCtx.moveTo(previous.x, previous.y);
+              lineCtx.lineTo(next.x, next.y);
+              lineCtx.stroke();
+              previous = next;
+            }
+          }
+        } else {
+          lineCtx.strokeStyle = beamLineStyle.color;
+          lineCtx.shadowColor = beamLineStyle.color === '#111111' ? '#06b6d4' : beamLineStyle.color;
+          lineCtx.shadowBlur = 14;
+          lineCtx.beginPath();
+          lineCtx.moveTo(path[0].x, path[0].y);
+          for (const point of path) lineCtx.lineTo(point.x, point.y);
+          lineCtx.stroke();
+        }
+        lineCtx.restore();
+      }
+
+      function renderLineBeam() {
+        lineCtx.clearRect(0, 0, logicalWidth, logicalHeight);
+        const start = beamReference;
+        const end = beamDrag?.path;
+        if (start?.length > 1 && end?.length > 1) {
+          const first = start[0], last = start[start.length - 1], tip = end[end.length - 1];
+          // Pair the closest endpoints so opposite drawing directions still make a ribbon.
+          const direct = Math.hypot(first.x - end[0].x, first.y - end[0].y) + Math.hypot(last.x - tip.x, last.y - tip.y);
+          const reverse = Math.hypot(last.x - end[0].x, last.y - end[0].y) + Math.hypot(first.x - tip.x, first.y - tip.y);
+          const steps = Math.min(240, Math.max(1, Math.ceil(Math.max(last.distance, tip.distance) / 5)));
+          for (let i = 0; i <= steps; i++) {
+            const progress = i / steps;
+            const from = pointOnBeamPath(start, (reverse < direct ? 1 - progress : progress) * last.distance);
+            const to = pointOnBeamPath(end, progress * tip.distance);
+            paintScannerBridge(lineCtx, from, to, progress * tip.distance * 1.7, beamLineStyle.color, beamLineStyle.rainbow);
+          }
+        }
+        paintBeamPath(end);
+      }
+
+      function scheduleLineBeam() {
+        if (beamFrame !== null) return;
+        beamFrame = requestAnimationFrame(() => {
+          beamFrame = null;
+          if (beamMode === 'line') renderLineBeam();
+        });
+      }
+
+      function moveBeamDrag(point) {
+        if (beamDrag.path) {
+          addBeamPathPoint(beamDrag.path, point);
+          scheduleLineBeam();
+        } else if (!beamDrag.addOnly &&
+                   Math.hypot(point.x - beamDrag.point.x, point.y - beamDrag.point.y) >= 2) {
+          traceBeam(beamDrag.point, point);
+          beamDrag.point = point;
+          beamDrag.traced = true;
+        }
+      }
+
+      function cancelBeamDrag() {
+        if (!beamDrag) return;
+        if (beamDrag.dot) {
+          beamDots.splice(beamDots.indexOf(beamDrag.dot), 1);
+          beamDrag.dot.marker.remove();
+        }
+        beamDrag = null;
+        cancelAnimationFrame(beamFrame);
+        beamFrame = null;
+        lineCtx.clearRect(0, 0, logicalWidth, logicalHeight);
+        beamCtx.clearRect(0, 0, logicalWidth, logicalHeight);
+      }
+
+      function commitBeamDrag() {
+        const { path, dot, traced, addOnly, point } = beamDrag;
+        if (path) {
+          if (path[path.length - 1].distance >= 3) {
+            renderLineBeam();
+            ctx.drawImage(linePreview, 0, 0, logicalWidth, logicalHeight);
+            beamReference = beamReference ? null : path;
+            captureSnapshot();
+          }
+        } else if (traced) {
+          ctx.drawImage(beamPreview, 0, 0, logicalWidth, logicalHeight);
+          if (dot) stampBeamDot(dot);
+          clearBeamDots();
+          captureSnapshot();
+        } else {
+          // A tap with no travel can choose a fresh center before any trail is drawn.
+          if (!dot) clearBeamDots();
+          stampBeamDot(dot || addBeamDot(point));
+          captureSnapshot();
+        }
+        // The seeded dot has been committed or is waiting for a new trace.
+        beamDrag.dot = null;
+        openBeamMode(beamMode);
+        if (addOnly) beamDotBtn.focus({ preventScroll: true });
+      }
+
+      function endBeamDrag(event) {
+        if (beamDrag?.id !== event.pointerId) return;
+        if (event.type !== 'pointerup') {
+          cancelBeamDrag();
+          return;
+        }
+        moveBeamDrag(boundBeamPoint(getCoords(event, canvas)));
+        commitBeamDrag();
+      }
+
+      function buildExtrusionSlicesFromCanvas(sourceEl, w, h, drawFn) {
+        const dpr = window.devicePixelRatio || 1;
+        const LAYERS = 14;
+        const STEP = 1.4;
+        extrusionGroup.innerHTML = '';
+        extrusionGroup.style.width = `${w}px`;
+        extrusionGroup.style.height = `${h}px`;
+
+        const base = document.createElement('canvas');
+        base.width = Math.round(w * dpr);
+        base.height = Math.round(h * dpr);
+        const bCtx = base.getContext('2d');
+        bCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (drawFn) {
+          drawFn(bCtx, w, h);
+        } else if (sourceEl) {
+          bCtx.drawImage(sourceEl, 0, 0, w, h);
+        }
+
+        for (let i = 0; i < LAYERS; i++) {
+          const sCanvas = document.createElement('canvas');
+          sCanvas.className = 'slice-canvas';
+          sCanvas.width = base.width;
+          sCanvas.height = base.height;
+          sCanvas.style.width = `${w}px`;
+          sCanvas.style.height = `${h}px`;
+          const sCtx = sCanvas.getContext('2d');
+          sCtx.drawImage(base, 0, 0);
+
+          if (i < LAYERS - 1) {
+            sCtx.globalCompositeOperation = 'source-atop';
+            sCtx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+            sCtx.fillRect(0, 0, sCanvas.width, sCanvas.height);
+          }
+
+          const z = (i - LAYERS / 2) * STEP;
+          sCanvas.style.transform = `translateZ(${z}px)`;
+          extrusionGroup.appendChild(sCanvas);
+        }
+      }
+
+      function buildExtrusionSlicesFromImage(img, w, h) {
+        buildExtrusionSlicesFromCanvas(null, w, h, (bCtx, dw, dh) => {
+          bCtx.drawImage(img, 0, 0, dw, dh);
+        });
+      }
+
+      function ensure3DTargetReady() {
+        if (studioItems.items.length || studioItems.groupSelected) return true;
+        if (hasCutout && extrusionGroup.style.display !== 'none') return true;
+
+        const w = Math.max(Math.round(logicalWidth), 100);
+        const h = Math.max(Math.round(logicalHeight), 100);
+        if (w <= 0 || h <= 0) return false;
+
+        buildExtrusionSlicesFromCanvas(null, w, h, (bCtx, dw, dh) => {
+          bCtx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, dw, dh);
+        });
+
+        ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+        hasCutout = true;
+        isBoardWrappedFor3D = true;
+        extrusionGroup.style.display = 'block';
+        return true;
+      }
+
+      function restoreEditableBoard() {
+        if (!isBoardWrappedFor3D) return;
+        const top = extrusionGroup.querySelector('canvas:last-child');
+        if (top) {
+          const drawing = document.createElement('canvas');
+          drawing.width = canvas.width;
+          drawing.height = canvas.height;
+          fitImage(top, drawing.getContext('2d'), drawing.width, drawing.height);
+          drawing.getContext('2d').drawImage(canvas, 0, 0);
+          ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+          ctx.drawImage(drawing, 0, 0, logicalWidth, logicalHeight);
+        }
+        extrusionGroup.replaceChildren();
+        extrusionGroup.style.display = 'none';
+        hasCutout = false;
+        isBoardWrappedFor3D = false;
+        rotY.value = 0;
+        rotX.value = 0;
+        zDepthPx = 0;
+        apply3D(false);
+      }
+
+      const centerBtn = document.getElementById('centerBtn');
+
+      function apply3D(autoWrapIfNeeded = false) {
+        const y = rotY.valueAsNumber;
+        const x = rotX.valueAsNumber;
+        yVal.textContent = `${y > 0 ? '+' : ''}${y}°`;
+        xVal.textContent = `${x > 0 ? '+' : ''}${x}°`;
+
+        if (studioItems.active) {
+          changeStudioItem({ yaw: y, pitch: x, depth: zDepthPx });
+          currentFitScale = studioItems.active.scale;
+          return;
+        }
+        if (studioItems.items.length) return;
+
+        if (autoWrapIfNeeded && (y !== 0 || x !== 0 || zDepthPx !== 0)) {
+          ensure3DTargetReady();
+        }
+        currentFitScale = (isDoneLocked || y !== 0 || x !== 0 || zDepthPx !== 0)
+          ? computeFitScale(y, x, zDepthPx)
+          : 1;
+        // Move along the viewing axis after rotation to keep the on-screen pivot fixed.
+        extrusionGroup.style.transform = `translateZ(${zDepthPx}px) scale(${currentFitScale.toFixed(3)}) rotateX(${x}deg) rotateY(${y}deg)`;
+      }
+
+      for (const slider of [rotY, rotX]) {
+        slider.addEventListener('input', () => {
+          if (slider.disabled) {
+            loadItemAngles();
+            return;
+          }
+          apply3D(true);
+          setGuide(`Spin Y: ${rotY.value}° | Tilt X: ${rotX.value}°`);
+        });
+        slider.addEventListener('change', () => {
+          if (!slider.disabled) captureSnapshot();
+        });
+      }
+
+      centerBtn.addEventListener('click', () => {
+        rotY.value = 0;
+        rotX.value = 0;
+        zDepthPx = 0;
+        apply3D(false);
+        captureSnapshot();
+        setGuide('3D angles & depth centered');
+      });
+
+      undoBtn.addEventListener('click', () => {
+        if (cutMode) { stepDot(false); return; }
+        if (historyIndex > 0) {
+          historyIndex--;
+          restoreSnapshot(historyStack[historyIndex]);
+          setGuide('Undid last action');
+        }
+      });
+
+      redoBtn.addEventListener('click', () => {
+        if (cutMode) { stepDot(true); return; }
+        if (historyIndex < historyStack.length - 1) {
+          historyIndex++;
+          restoreSnapshot(historyStack[historyIndex]);
+          setGuide('Redid action');
+        }
+      });
+
+      const bgWhiteBtn = document.getElementById('bgWhiteBtn');
+      const bgBlackBtn = document.getElementById('bgBlackBtn');
+      const bgGridBtn = document.getElementById('bgGridBtn');
+
+      function setBgMode(mode, record = true) {
+        bgMode = mode;
+        bgWhiteBtn.classList.toggle('bg-selected', mode === 'white');
+        bgBlackBtn.classList.toggle('bg-selected', mode === 'black');
+        bgGridBtn.classList.toggle('bg-selected', mode === 'grid');
+        drawBackground();
+        renderDots();
+        setGuide(`Background: ${mode.toUpperCase()}`);
+        if (record) captureSnapshot();
+      }
+
+      bgWhiteBtn.addEventListener('click', () => setBgMode('white'));
+      bgBlackBtn.addEventListener('click', () => setBgMode('black'));
+      bgGridBtn.addEventListener('click', () => setBgMode('grid'));
+
+      const addPhotoBtn = document.getElementById('addPhotoBtn');
+      const imageInput = document.getElementById('imageInput');
+      const dotCutBtn = document.getElementById('dotCutBtn');
+      const rectCutBtn = document.getElementById('rectCutBtn');
+      const freeCutBtn = document.getElementById('freeCutBtn');
+      const nextAreaBtn = document.getElementById('nextAreaBtn');
+      const cutTools = [[dotCutBtn, 'dots'], [rectCutBtn, 'rectangle'], [freeCutBtn, 'free']];
+      const cutActions = document.getElementById('cut-actions');
+      const finishCutBtn = document.getElementById('finishCutBtn');
+      const keepCutBtn = document.getElementById('keepCutBtn');
+      const cancelCutBtn = document.getElementById('cancelCutBtn');
+      const clearCutBtn = document.getElementById('clearCutBtn');
+      const clearAllBtn = document.getElementById('clearAllBtn');
+      let photoRequest = 0;
+
+      function updateItemTools() {
+        const { active, items } = studioItems;
+        const expected = items.map(item => String(item.id)).join(',');
+        if (itemSelect.dataset.items !== expected) {
+          const placeholder = new Option('Item', '');
+          placeholder.disabled = items.length > 0;
+          itemSelect.replaceChildren(placeholder, new Option('All Artwork', allArtwork));
+          if (studioItems.hasCutouts) itemSelect.add(new Option('All Cutouts', allCutouts));
+          itemSelect.append(...items.map(item => new Option(item.kind + ' ' + item.id, item.id)));
+          itemSelect.dataset.items = expected;
+        }
+        const selecting = Boolean(cutMode);
+        const waitingForItem = items.length > 0 && !active;
+        itemSelect.disabled = selecting;
+        itemSelect.value = active?.id ?? '';
+        itemExit.disabled = selecting || !active;
+        itemMove.disabled = selecting || isDoneLocked || !(items.length || active);
+        itemSize.disabled = selecting || isDoneLocked || !active;
+        for (const control of [rotY, rotX, centerBtn]) control.disabled = selecting || waitingForItem;
+        clearCutBtn.disabled = selecting || isDoneLocked || waitingForItem || studioItems.groupSelected;
+        itemSize.value = Math.round((active?.scale ?? 1) * 100);
+        itemSizeValue.textContent = itemSize.value + '%';
+        const moving = !beamToolsActive() && moveMode && !isDoneLocked && Boolean(items.length || active);
+        itemMove.classList.toggle('active', moving);
+        itemMove.setAttribute('aria-pressed', String(moving));
+        if (!beamToolsActive() && (items.length || active) && (moveMode || isDoneLocked)) stage.dataset.itemMode = isDoneLocked ? 'inspect' : 'move';
+        else stage.removeAttribute('data-item-mode');
+        clearCutBtn.textContent = items.length ? 'Remove Item' : 'Clear Cut';
+      }
+
+      function loadItemAngles() {
+        const { active } = studioItems;
+        rotY.value = active?.yaw ?? 0;
+        rotX.value = active?.pitch ?? 0;
+        zDepthPx = active?.depth ?? 0;
+        apply3D(false);
+      }
+
+      function changeStudioItem(properties) {
+        const count = studioItems.items.length;
+        studioItems.change(properties);
+        if (studioItems.items.length !== count) updateItemTools();
+      }
+
+      function pickStudioItem(point) {
+        if (studioItems.groupSelected) return studioItems.active;
+        const dpr = canvas.width / logicalWidth;
+        // The child's unconfirmed ink sits above the photo and item layers.
+        if (ctx.getImageData(Math.floor(point.x * dpr), Math.floor(point.y * dpr), 1, 1).data[3] > 4) return null;
+        return studioItems.hit(point);
+      }
+
+      function selectStudioItem(id) {
+        if (studioItems.selected !== id) {
+          if (itemDrag) finishItemDrag({ pointerId: itemDrag.id });
+          if (inspectPointers.size) {
+            inspectPointers.clear();
+            prevTwoFingerDist = prevTwoFingerAngle = null;
+            captureSnapshot();
+          }
+        }
+        const includeInk = id === allArtwork && studioItems.selected !== id;
+        if (includeInk) restoreEditableBoard();
+        studioItems.select(id, includeInk ? canvas : null);
+        loadItemAngles();
+        updateItemTools();
+      }
+
+      function clearStudioSelection(hint) {
+        if (studioItems.active) selectStudioItem(null);
+        setGuide(hint || (isDoneLocked || moveMode
+          ? 'Selection cleared. Tap another piece or choose it from the list.'
+          : 'Selection cleared. Use Select / Move or the item list to choose another piece.'));
+      }
+
+      itemExit.addEventListener('click', () => {
+        if (!itemExit.disabled) clearStudioSelection();
+      });
+      itemExit.addEventListener('pointerup', event => {
+        // A touch release can arrive without a compatibility click after a board gesture.
+        if (itemExit.disabled || !event.isPrimary || event.button !== 0 ||
+            (event.pointerType !== 'touch' && event.pointerType !== 'pen')) return;
+        if (itemExit.contains(document.elementFromPoint(event.clientX, event.clientY))) clearStudioSelection();
+      });
+
+      function turnOffMove() {
+        moveMode = false;
+        if (studioItems.selected === allArtwork) selectStudioItem(null);
+        else updateItemTools();
+      }
+
+      itemSelect.addEventListener('change', () => {
+        const value = itemSelect.value;
+        selectStudioItem(value === allCutouts || value === allArtwork ? value : Number(value) || null);
+        if (!studioItems.active) {
+          if (value === allArtwork) setGuide('Add a photo or draw something, then choose All Artwork.');
+          return;
+        }
+        if (!isDoneLocked) {
+          closeBeamDot();
+          stopDotCut();
+          moveMode = true;
+          updateItemTools();
+        }
+        if (studioItems.groupSelected) {
+          setGuide(isDoneLocked ? 'Drag anywhere on the drawing board to turn the selection.'
+            : 'Drag anywhere on the drawing board to move the selection. Use Size, Spin Y or Tilt X to change it.');
+        } else if (!isDoneLocked) {
+          setGuide('Drag the selected item to move it. Use Size, Spin Y or Tilt X to change it.');
+        }
+      });
+
+      itemMove.addEventListener('click', () => {
+        closeBeamDot();
+        stopDotCut();
+        moveMode = !moveMode;
+        if (!moveMode && studioItems.selected === allArtwork) selectStudioItem(null);
+        else updateItemTools();
+        setGuide(moveMode ? 'Tap an item to choose it. Hold and drag to move it.'
+          : 'Drawing is ready. Tap Select / Move to reposition photos or confirmed pieces.');
+      });
+
+      itemSize.addEventListener('input', () => {
+        if (itemSize.disabled) {
+          updateItemTools();
+          return;
+        }
+        changeStudioItem({ scale: itemSize.valueAsNumber / 100 });
+        itemSizeValue.textContent = itemSize.value + '%';
+      });
+      itemSize.addEventListener('change', () => {
+        if (!itemSize.disabled) captureSnapshot();
+      });
+
+      addPhotoBtn.addEventListener('click', () => {
+        if (isDoneLocked) return;
+        imageInput.click();
+      });
+
+      imageInput.addEventListener('change', async () => {
+        const files = Array.from(imageInput.files);
+        imageInput.value = '';
+        if (!files.length) return;
+        const request = photoRequest;
+        const results = await Promise.allSettled(files.map(async file => {
+          const url = URL.createObjectURL(file);
+          try {
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            return image;
+          } finally {
+            URL.revokeObjectURL(url);
+          }
+        }));
+        if (request !== photoRequest) return;
+        const images = results.filter(result => result.status === 'fulfilled').map(result => result.value);
+        if (!images.length) {
+          setGuide('That image could not be opened.');
+          return;
+        }
+        if (isDoneLocked) setDoneMode(false);
+        for (const image of images) placePhoto(image, false);
+        captureSnapshot();
+        if (images.length < files.length) setGuide('Added the photos that could be opened.');
+      });
+
+      function placePhoto(image, record = true) {
+        closeBeamDot();
+        restoreEditableBoard();
+        const box = studioItems.addPhoto(image);
+        moveMode = true;
+        selectStudioItem(studioItems.selected);
+        if (record) captureSnapshot();
+        setGuide(cutMode ? 'Photo added. Finish outlining areas and tap Confirm Selection.'
+          : 'Photo added. Drag it to move it, or use Size, Spin Y and Tilt X.');
+        return box;
+      }
+
+      function startCut(mode) {
+        if (isDoneLocked || cutMode === mode) return;
+        closeBeamDot();
+        restoreEditableBoard();
+        if (lassoPoints.length >= 3) cutDrafts.push(lassoPoints);
+        lassoPoints = [];
+        lassoRedo.length = cutRedo.length = 0;
+        draftDrag = null;
+        cutMode = mode;
+        stage.dataset.cutMode = mode;
+        lassoCanvas.style.display = 'block';
+        refreshCutUi();
+        const hints = {
+          dots: 'Tap points around an area. Use Keep Outline to add another, or tap Confirm Selection.',
+          rectangle: 'Drag rectangles over photos or drawings. Tap Confirm Selection when ready.',
+          free: 'Drag a freehand outline around a photo or drawing. Lift to keep the outline, then confirm.'
+        };
+        setGuide(hints[mode]);
+      }
+
+      function stopDotCut() {
+        cutMode = draftDrag = null;
+        lassoPoints = [];
+        lassoRedo.length = cutDrafts.length = cutRedo.length = 0;
+        delete stage.dataset.cutMode;
+        lassoCanvas.style.display = 'none';
+        refreshCutUi();
+      }
+
+      for (const [button, mode] of cutTools) button.addEventListener('click', () => startCut(mode));
+      nextAreaBtn.addEventListener('click', () => startCut(lastConfirmedMode));
+      cancelCutBtn.addEventListener('click', () => {
+        stopDotCut();
+        setGuide('Selection canceled.');
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (cutMode) {
+          cancelCutBtn.click();
+        } else if (beamToolsActive() && beamMode) {
+          if (addingBeamDot && beamDots.length) setAddingBeamDot(false);
+          else {
+            closeBeamDot();
+            setGuide('Beam tool closed.');
+          }
+        } else if (studioItems.active) {
+          clearStudioSelection();
+        }
+      });
+
+      function refreshCutUi() {
+        const selecting = Boolean(cutMode);
+        for (const control of drawingControls) control.disabled = isDoneLocked || selecting;
+        doneBtn.disabled = selecting;
+        for (const [button, mode] of cutTools) {
+          button.classList.toggle('active', cutMode === mode);
+          button.setAttribute('aria-pressed', String(cutMode === mode));
+          button.disabled = isDoneLocked;
+        }
+        const total = cutDrafts.length + Number(lassoPoints.length >= 3);
+        cutActions.hidden = !selecting;
+        keepCutBtn.hidden = cutMode !== 'dots' || lassoPoints.length < 3;
+        finishCutBtn.disabled = !total || Boolean(draftDrag) || !selecting || isDoneLocked;
+        finishCutBtn.textContent = total > 1 ? 'Confirm Selection (' + total + ')' : 'Confirm Selection';
+        nextAreaBtn.disabled = selecting || isDoneLocked || !lastConfirmedMode;
+        updateItemTools();
+        syncHistoryButtons();
+        renderDots();
+      }
+
+      function stepDot(forward) {
+        if (forward) {
+          if (lassoRedo.length) lassoPoints.push(lassoRedo.pop());
+          else if (cutRedo.length) cutDrafts.push(cutRedo.pop());
+        } else if (lassoPoints.length) {
+          lassoRedo.push(lassoPoints.pop());
+        } else if (cutDrafts.length) {
+          cutRedo.push(cutDrafts.pop());
+        }
+        refreshCutUi();
+      }
+
+      function keepOutline() {
+        if (lassoPoints.length < 3) return;
+        cutDrafts.push(lassoPoints);
+        lassoPoints = [];
+        lassoRedo.length = cutRedo.length = 0;
+        refreshCutUi();
+        setGuide('Outline ready. Select another area or tap Confirm Selection.');
+      }
+
+      keepCutBtn.addEventListener('click', keepOutline);
+      finishCutBtn.addEventListener('click', () => {
+        if (finishCutBtn.disabled) return;
+        const polygons = [...cutDrafts];
+        if (lassoPoints.length >= 3) polygons.push(lassoPoints);
+        const count = studioItems.confirmCuts(polygons, canvas, ctx);
+        if (!count) {
+          setGuide('No photo or drawing inside those selections. Try another area.');
+          return;
+        }
+        lastConfirmedMode = cutMode;
+        stopDotCut();
+        moveMode = true;
+        selectStudioItem(studioItems.selected);
+        captureSnapshot();
+        const saved = count === 1 ? '1 piece saved.' : count + ' pieces saved.';
+        const skipped = polygons.length > count ? ' Empty or fully overlapping areas were skipped.' : '';
+        setGuide(saved + skipped + ' Tap a piece to edit it, or tap Next Area to select more.');
+      });
+
+      function rectangle(from, to) {
+        return [from, { x: to.x, y: from.y }, to, { x: from.x, y: to.y }];
+      }
+
+      lassoCanvas.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !cutMode || draftDrag) return;
+        const point = boundBeamPoint(getCoords(event, lassoCanvas));
+        if (cutMode === 'dots') {
+          addCutPoint(point);
+          return;
+        }
+        draftDrag = { id: event.pointerId, from: point, to: point, path: [point] };
+        try { lassoCanvas.setPointerCapture(event.pointerId); } catch (_) {}
+        refreshCutUi();
+      });
+
+      function trackSelection(event) {
+        const point = boundBeamPoint(getCoords(event, lassoCanvas));
+        draftDrag.to = point;
+        if (cutMode === 'free') {
+          const last = draftDrag.path.at(-1);
+          if (Math.hypot(last.x - point.x, last.y - point.y) >= 2) draftDrag.path.push(point);
+        }
+      }
+
+      function dragOutline() {
+        return cutMode === 'rectangle' ? rectangle(draftDrag.from, draftDrag.to) : draftDrag.path;
+      }
+
+      lassoCanvas.addEventListener('pointermove', event => {
+        if (draftDrag?.id !== event.pointerId) return;
+        trackSelection(event);
+        renderDots();
+      });
+
+      function endSelection(event) {
+        if (draftDrag?.id !== event.pointerId) return;
+        if (event.type === 'pointerup') {
+          trackSelection(event);
+          const points = dragOutline();
+          const xs = points.map(point => point.x), ys = points.map(point => point.y);
+          if (points.length >= 3 && Math.max(...xs) - Math.min(...xs) >= 4 &&
+              Math.max(...ys) - Math.min(...ys) >= 4) {
+            cutDrafts.push(points);
+            cutRedo.length = 0;
+            setGuide('Area ready. Outline another or tap Confirm Selection to unlock the editing controls.');
+          }
+        }
+        draftDrag = null;
+        refreshCutUi();
+      }
+
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        lassoCanvas.addEventListener(type, endSelection);
+      }
+
+      function addCutPoint(point) {
+        if (isDoneLocked || cutMode !== 'dots') return;
+        if (lassoPoints.length >= 3 && Math.hypot(point.x - lassoPoints[0].x, point.y - lassoPoints[0].y) <= 12) {
+          keepOutline();
+          return;
+        }
+        lassoPoints.push(point);
+        lassoRedo.length = cutRedo.length = 0;
+        refreshCutUi();
+        if (lassoPoints.length >= 3) setGuide('Use Keep Outline to add another area, or tap Confirm Selection.');
+      }
+
+      function drawSelection(points, close) {
+        lassoCtx.beginPath();
+        lassoCtx.moveTo(points[0].x, points[0].y);
+        for (const point of points.slice(1)) lassoCtx.lineTo(point.x, point.y);
+        if (close) {
+          lassoCtx.closePath();
+          lassoCtx.fillStyle = '#22d3ee33';
+          lassoCtx.fill();
+        }
+        lassoCtx.setLineDash([6, 6]);
+        lassoCtx.lineWidth = 2.5;
+        lassoCtx.strokeStyle = bgMode === 'black' ? '#f8fafc' : '#0f6177';
+        lassoCtx.stroke();
+      }
+
+      function numberSelection(point, number) {
+        lassoCtx.save();
+        const x = Math.max(12, Math.min(logicalWidth - 12, point.x));
+        const y = Math.max(12, Math.min(logicalHeight - 12, point.y));
+        lassoCtx.beginPath();
+        lassoCtx.arc(x, y, 11, 0, Math.PI * 2);
+        lassoCtx.fillStyle = '#0f6177';
+        lassoCtx.fill();
+        lassoCtx.fillStyle = '#fff';
+        lassoCtx.textAlign = 'center';
+        lassoCtx.textBaseline = 'middle';
+        lassoCtx.font = 'bold 12px system-ui, sans-serif';
+        lassoCtx.fillText(String(number), x, y);
+        lassoCtx.restore();
+      }
+
+      function renderDots() {
+        lassoCtx.clearRect(0, 0, logicalWidth, logicalHeight);
+        lassoCtx.save();
+        for (const [index, points] of cutDrafts.entries()) {
+          drawSelection(points, true);
+          numberSelection(points[0], index + 1);
+        }
+        if (draftDrag) drawSelection(dragOutline(), cutMode === 'rectangle');
+        if (lassoPoints.length) drawSelection(lassoPoints, false);
+        lassoCtx.setLineDash([]);
+        for (const [index, point] of lassoPoints.entries()) {
+          lassoCtx.beginPath();
+          lassoCtx.arc(point.x, point.y, index === 0 ? 9 : 6, 0, Math.PI * 2);
+          lassoCtx.fillStyle = index === 0 ? '#22c55e' : '#ef4444';
+          lassoCtx.fill();
+          lassoCtx.lineWidth = 2;
+          lassoCtx.strokeStyle = '#fff';
+          lassoCtx.stroke();
+        }
+        lassoCtx.restore();
+      }
+
+      function clearCutoutOnly() {
+        if (studioItems.groupSelected) return;
+        if (studioItems.active) {
+          studioItems.removeActive();
+          selectStudioItem(studioItems.selected);
+          captureSnapshot();
+          setGuide('Selected item removed. Other photos and cutouts are still on the board.');
+        } else if (hasCutout) {
+          restoreEditableBoard();
+          captureSnapshot();
+          setGuide('Returned the drawing to the board.');
+        }
+      }
+
+      function clearEverything() {
+        photoRequest++;
+        lastConfirmedMode = null;
+        closeBeamDot();
+        if (isDoneLocked) setDoneMode(false);
+        stopDotCut();
+        studioItems.clear();
+        turnOffMove();
+        extrusionGroup.replaceChildren();
+        extrusionGroup.style.display = 'none';
+        hasCutout = isBoardWrappedFor3D = false;
+        rotY.value = rotX.value = zDepthPx = 0;
+        apply3D(false);
+        ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+        captureSnapshot();
+        setGuide('Board and items cleared.');
+      }
+
+      clearCutBtn.addEventListener('click', clearCutoutOnly);
+      clearAllBtn.addEventListener('click', clearEverything);
+      refreshCutUi();
+
+      const colorBtns = document.querySelectorAll('.color-btn');
+      const rainbowBtn = document.getElementById('rainbowBtn');
+      const eraserBtn = document.getElementById('eraserBtn');
+      const brushSizeInput = document.getElementById('brushSize');
+      const sizeVal = document.getElementById('sizeVal');
+      const saveBtn = document.getElementById('saveBtn');
+
+      function clearBrushHighlights() {
+        colorBtns.forEach((b) => b.classList.remove('active'));
+        rainbowBtn.classList.remove('active');
+        eraserBtn.classList.remove('active');
+      }
+
+      colorBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (isDoneLocked) setDoneMode(false);
+          turnOffMove();
+          stopDotCut();
+          isEraser = false;
+          isRainbowMode = false;
+          clearBrushHighlights();
+          btn.classList.add('active');
+          currentColor = btn.dataset.color;
+          currentColorName = btn.dataset.name || 'Color';
+          if (!beamToolsActive() || !beamMode) setGuide(scannerActive() ? `Biometric Beam: ${currentColorName}` : `Brush: ${currentColorName}`);
+        });
+      });
+
+      rainbowBtn.addEventListener('click', () => {
+        if (isDoneLocked) setDoneMode(false);
+        turnOffMove();
+        stopDotCut();
+        isEraser = false;
+        isRainbowMode = true;
+        clearBrushHighlights();
+        rainbowBtn.classList.add('active');
+        if (!beamToolsActive() || !beamMode) setGuide(scannerActive() ? 'Biometric Beam: Rainbow Gradient Splash' : 'Rainbow Gradient Splash ON');
+      });
+
+      function setScannerMode(enabled) {
+        isScannerMode = enabled;
+        scannerBtn.classList.toggle('active', enabled);
+        scannerBtn.setAttribute('aria-pressed', String(enabled));
+        if (!enabled) closeBeamDot();
+      }
+
+      scannerBtn.addEventListener('click', () => {
+        turnOffMove();
+        stopDotCut();
+        setScannerMode(!isScannerMode);
+        setGuide(
+          isScannerMode
+            ? 'Drag to draw a glow. ' + (beamBridgeBtn.hidden ? 'Tap Beam Dot to spread light from a dot.' : 'Tap Two-Finger Beam for a light bridge.')
+            : `Biometric Beam OFF (${isRainbowMode ? 'Rainbow' : currentColorName})`
+        );
+      });
+
+      beamBridgeBtn.addEventListener('click', () => {
+        if (isDoneLocked) {
+          setGuide('Tap Edit to unlock drawing before using Two-Finger Beam.');
+          return;
+        }
+        if (activePointers.size) return;
+        closeBeamDot();
+        turnOffMove();
+        stopDotCut();
+        if (isEraser) eraserBtn.click();
+        setScannerMode(true);
+        setGuide('Put two fingers on the board together. Hold one still and slide the other.');
+      });
+
+      function selectBeamMode(mode) {
+        if (activePointers.size) return;
+        if (isDoneLocked) {
+          setGuide('Tap Edit to unlock drawing before choosing a beam tool.');
+          return;
+        }
+        turnOffMove();
+        stopDotCut();
+        if (isEraser) eraserBtn.click();
+        setScannerMode(true);
+        openBeamMode(beamMode === mode ? null : mode);
+      }
+      beamDotBtn.addEventListener('click', () => selectBeamMode('dots'));
+      beamLineBtn.addEventListener('click', () => selectBeamMode('line'));
+      beamAddBtn.addEventListener('click', () => {
+        if (!beamDrag) setAddingBeamDot(!addingBeamDot);
+      });
+      const beamArrowDirections = { ArrowUp: [0, -10], ArrowRight: [10, 0], ArrowDown: [0, 10], ArrowLeft: [-10, 0] };
+      beamDotBtn.addEventListener('keydown', e => {
+        const direction = beamArrowDirections[e.key];
+        if (!direction || beamMode !== 'dots' || !beamDots.length || addingBeamDot) return;
+        if (beamDrag && beamDrag.id !== 'keyboard') return;
+        e.preventDefault();
+        beamDrag ??= { id: 'keyboard', point: beamDots[0], traced: false };
+        const { x, y } = beamDrag.point;
+        moveBeamDrag(boundBeamPoint({ x: x + direction[0], y: y + direction[1] }));
+      });
+      beamDotBtn.addEventListener('keyup', e => {
+        if (beamArrowDirections[e.key] && beamDrag?.id === 'keyboard') commitBeamDrag();
+      });
+      beamDotBtn.addEventListener('blur', () => {
+        if (beamDrag?.id === 'keyboard') cancelBeamDrag();
+      });
+
+      eraserBtn.addEventListener('click', () => {
+        closeBeamDot();
+        if (isDoneLocked) setDoneMode(false);
+        turnOffMove();
+        stopDotCut();
+        isEraser = !isEraser;
+        isRainbowMode = false;
+        clearBrushHighlights();
+        if (isEraser) {
+          eraserBtn.classList.add('active');
+          setGuide('Eraser ON');
+        } else {
+          colorBtns[0].classList.add('active');
+          currentColor = colorBtns[0].dataset.color;
+          currentColorName = colorBtns[0].dataset.name;
+          setGuide(`Brush: ${currentColorName}`);
+        }
+      });
+
+      brushSizeInput.addEventListener('input', (e) => {
+        brushSize = parseInt(e.target.value, 10) || 10;
+        sizeVal.textContent = brushSize;
+        if (!beamToolsActive() || !beamMode) setGuide(`Brush size: ${brushSize}px`);
+      });
+
+      // Save exact fitted screen view (including Done 3D spin/tilt/depth)
+      saveBtn.addEventListener('click', () => {
+        try {
+          const dpr = window.devicePixelRatio || 1;
+          const out = document.createElement('canvas');
+          out.width = canvas.width;
+          out.height = canvas.height;
+          const oCtx = out.getContext('2d');
+          oCtx.drawImage(bgLayer, 0, 0);
+          oCtx.drawImage(studioItems.canvas, 0, 0);
+          oCtx.drawImage(canvas, 0, 0);
+
+          if (hasCutout) {
+            const topSlice = extrusionGroup.querySelector('canvas:last-child');
+            if (topSlice && topSlice.width > 0 && topSlice.height > 0) {
+              const w = parseFloat(extrusionGroup.style.width) || 0;
+              const h = parseFloat(extrusionGroup.style.height) || 0;
+              const yawDeg = parseInt(rotY.value, 10) || 0;
+              const pitchDeg = parseInt(rotX.value, 10) || 0;
+              const yawRad = (yawDeg * Math.PI) / 180;
+              const pitchRad = (pitchDeg * Math.PI) / 180;
+              const fit = (isDoneLocked || yawDeg !== 0 || pitchDeg !== 0 || zDepthPx !== 0)
+                ? computeFitScale(yawDeg, pitchDeg, zDepthPx)
+                : 1;
+              const scaleX = Math.max(0.18, Math.abs(Math.cos(yawRad))) * fit;
+              const scaleY = Math.max(0.25, Math.abs(Math.cos(pitchRad))) * fit;
+              const skewX = Math.sin(yawRad) * Math.sin(pitchRad) * 0.25;
+
+              const steps = 8;
+              for (let s = 0; s < steps; s++) {
+                const t = s / steps;
+                const ox = Math.sin(yawRad) * (t - 0.5) * 14 * dpr;
+                const oy = -Math.sin(pitchRad) * (t - 0.5) * 14 * dpr;
+                oCtx.save();
+                oCtx.translate((logicalWidth / 2) * dpr + ox, (logicalHeight / 2) * dpr + oy);
+                oCtx.transform(scaleX, skewX, 0, scaleY, 0, 0);
+                oCtx.globalAlpha = s === steps - 1 ? 1 : 0.28;
+                oCtx.drawImage(topSlice, (-w * dpr) / 2, (-h * dpr) / 2, w * dpr, h * dpr);
+                oCtx.restore();
+              }
+            }
+          }
+
+          const link = document.createElement('a');
+          link.download = isDoneLocked ? 'done-3d-view.png' : 'paint-cutout.png';
+          link.href = out.toDataURL('image/png');
+          if (demoSample) {
+            const preview=document.createElement('img');
+            preview.className='studio-demo-export';
+            preview.alt='Preview of the exported Studio PNG';
+            preview.src=link.href;
+            stage.append(preview);
+            setTimeout(()=>preview.remove(),2300);
+            setGuide('This is the sample PNG.');
+            return;
+          }
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setGuide('Saved fitted screen view as PNG');
+        } catch (_) {
+          setGuide('Save blocked by browser');
+        }
+      });
+
+      const demoButton = document.getElementById('studio-demo-start');
+      const demoTopic = document.getElementById('studio-demo-topic');
+      const demoControls = document.getElementById('studio-demo-controls');
+      const toolbar = document.getElementById('toolbar');
+      const sampleFrame = window.frameElement;
+      const demoSample = sampleFrame?.id === 'studio-demo-frame'
+        ? new URLSearchParams(location.search).get('sana-demo') : null;
+      const newButton=document.getElementById('studio-new');
+      const embedded=sampleFrame?.id==='white-board-studio';
+      document.getElementById('studio-tool-picker-wrap').hidden=embedded;
+      const toolPanels = {
+        beam: document.getElementById('studio-beam-tools'),
+        turn: document.getElementById('studio-turn-tools')
+      };
+
+      function setToolCategory(category) {
+        if (!Object.hasOwn(toolPanels, category) || studioCategory === category) return studioCategory;
+        if (activePointers.size || beamDrag || itemDrag || inspectPointers.size || draftDrag) return studioCategory;
+        if (cutMode && (cutDrafts.length || lassoPoints.length)) {
+          setGuide('Confirm Selection or Cancel before choosing Light Beams.');
+          return studioCategory;
+        }
+        if (cutMode) stopDotCut();
+        studioCategory = category;
+        stage.dataset.tools = category;
+        for (const [name, panel] of Object.entries(toolPanels)) {
+          panel.inert = name !== category;
+          panel.toggleAttribute('data-inactive', panel.inert);
+        }
+        toolPicker.value = category;
+        updateItemTools();
+        if (beamToolsActive()) {
+          if (isDoneLocked) setGuide('Drawing locked. Tap Edit to use Light Beams.');
+          else if (beamMode === 'dots') setAddingBeamDot(addingBeamDot);
+          else if (beamMode === 'line') setGuide(beamReference
+            ? 'Draw the second path. Lift to keep the beam.' : 'Drag to draw the first path. Lift to keep it.');
+          else setGuide(scannerActive() ? 'Drag to draw a glow.' : 'Draw, or choose a tool from Light Beams.');
+        } else {
+          setGuide(isDoneLocked ? 'Drag to turn your drawing, or tap an item to turn it.'
+            : 'Add a photo or outline an area. Select a piece to move, size, spin, or tilt it.');
+        }
+        return studioCategory;
+      }
+
+      toolPicker.addEventListener('change', () => {
+        toolPicker.value = setToolCategory(toolPicker.value);
+      });
+      window.SaNaStudioTools = { setCategory: setToolCategory, getCategory: () => studioCategory };
+      beamBridgeBtn.hidden = !(navigator.maxTouchPoints >= 2 || demoSample);
+      demoControls.hidden=embedded;
+      newButton.addEventListener('click',clearEverything);
+      let demoLayer = null;
+      let demoFinished=null;
+
+      function stopStudioDemo() {
+        if (!demoLayer) return;
+        const focused = demoLayer.contains(document.activeElement);
+        demoLayer.remove();
+        demoLayer = null;
+        toolbar.inert = stage.inert = false;
+        demoButton.setAttribute('aria-pressed','false');
+        if (focused&&!embedded) demoButton.focus({preventScroll:true});
+        const finished=demoFinished;
+        demoFinished=null;
+        finished?.();
+      }
+
+      function toggleStudioDemo(onFinished, topic=demoTopic.value) {
+        if (demoLayer) {stopStudioDemo();return;}
+        demoFinished=typeof onFinished==='function'?onFinished:null;
+        const url = new URL(location.href);
+        url.searchParams.set('sana-demo',topic);
+        const frame = document.createElement('iframe');
+        frame.id = 'studio-demo-frame';
+        frame.title = 'Creative Studio practice demonstration';
+        frame.src = url.href;
+        const stop = document.createElement('button');
+        stop.type = 'button';
+        stop.id = 'studio-demo-stop';
+        stop.setAttribute('aria-label','Stop Demo');
+        const cue=document.createElement('span');
+        cue.textContent='Tap anywhere to stop';
+        stop.append(cue);
+        stop.addEventListener('click',stopStudioDemo);
+        demoLayer = document.createElement('div');
+        demoLayer.id = 'studio-demo-layer';
+        demoLayer.append(frame,stop);
+        demoButton.setAttribute('aria-pressed','true');
+        toolbar.inert = stage.inert = true;
+        document.body.append(demoLayer);
+        stop.focus({preventScroll:true});
+      }
+
+      if (demoSample) {
+        demoControls.hidden = true;
+        toolbar.inert = stage.inert = true;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (window.parent.SaNaStudioDemo?.reveal(sampleFrame)) void playStudioSample(demoSample);
+        }));
+      } else {
+        window.SaNaStudioDemo = {
+          toggle:toggleStudioDemo,
+          stop:stopStudioDemo,
+          active:()=>!!demoLayer,
+          newBoard:clearEverything,
+          reveal(frame) {
+            if(!frame||frame.parentElement!==demoLayer)return false;
+            demoLayer.setAttribute('data-ready','');
+            return true;
+          },
+          finish(frame) {
+            if (frame && frame.parentElement === demoLayer) stopStudioDemo();
+          }
+        };
+        demoButton.addEventListener('click',toggleStudioDemo);
+        document.body.addEventListener('sana-guide-open',stopStudioDemo);
+        window.addEventListener('resize',stopStudioDemo);
+        window.addEventListener('pagehide',stopStudioDemo);
+      }
+      document.addEventListener('keydown',event => {
+        if (event.key !== 'Escape') return;
+        if (demoSample) window.parent.SaNaStudioDemo.stop();
+        else if (demoLayer) stopStudioDemo();
+      });
+
+      // The temporary studio has its own canvas and undo history. Its demo uses
+      // the same drawing, cutting, photo placement and rotation code as play.
+      async function playStudioSample(topic) {
+        const motion = window.SaNaDemoMotion.start('studio');
+        const center = node => {
+          node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          return window.SaNaDemoMotion.center(node);
+        };
+        window.addEventListener('pagehide',motion.stop,{once:true});
+        const phase = (key,caption) => {
+          stage.dataset.studioDemoPhase = key;
+          setGuide('Demo: ' + caption);
+        };
+        const screen = ({x,y}) => {
+          const box = canvas.getBoundingClientRect();
+          return {x:box.left+x,y:box.top+y};
+        };
+        const at = (x,y) => ({x:x*logicalWidth,y:y*logicalHeight});
+        async function use(button,key,caption) {
+          motion.point(center(button));
+          phase(key,caption);
+          if (!await motion.pause(650)) return false;
+          motion.press(center(button));
+          button.click();
+          phase(key,caption);
+          return motion.pause(520);
+        }
+        async function mark(points,key,caption) {
+          phase(key,caption);
+          motion.point(screen(points[0]));
+          if (!await motion.pause(350)) return false;
+          let last=points[0];
+          for (const end of points.slice(1)) {
+            const start=last;
+            if (!await motion.animate(350,t => {
+              const from=last;
+              const {x,y}=start;
+              const next={x:x+(end.x-x)*t,y:y+(end.y-y)*t};
+              drawStroke(from.x,from.y,next.x,next.y);
+              last=next;
+              motion.point(screen(next));
+            })) return false;
+          }
+          captureSnapshot();
+          return motion.pause(400);
+        }
+        async function setAngle(slider,target,key,caption,unit='°') {
+          phase(key,caption);
+          const value=slider.valueAsNumber;
+          slider.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          const {left,top,width,height}=slider.getBoundingClientRect();
+          const min=Number(slider.min),max=Number(slider.max);
+          await motion.animate(800,progress => {
+            slider.value=Math.round(value+(target-value)*progress);
+            slider.dispatchEvent(new Event('input'));
+            setGuide('Demo: '+caption+' '+slider.value+unit);
+            motion.point({x:left+width*(slider.valueAsNumber-min)/(max-min),y:top+height/2});
+          });
+          slider.dispatchEvent(new Event('change'));
+          return motion.pause(520);
+        }
+
+        async function playTopic(topic) {
+          if (topic === 'cut' || topic === 'beam') {
+            const turning = topic === 'cut';
+            motion.press(center(toolPicker));
+            phase(turning ? 'tools-turn' : 'tools-beam',
+              turning ? 'Choose Move & Turn from Tools.' : 'Choose Light Beams from Tools.');
+            if (!await motion.pause(700)) return;
+            toolPicker.value = turning ? 'turn' : 'beam';
+            toolPicker.dispatchEvent(new Event('change'));
+            if (!await motion.pause(550)) return;
+          }
+          if (topic==='cut') {
+            motion.point(center(addPhotoBtn));
+            phase('photo','Use + Photo to pick an image. Here is a sample from SaNa.');
+            if (!await motion.pause(1150)) return;
+            const image=new Image();
+            image.src='sana-puppy-v199-192.png';
+            await image.decode();
+            placePhoto(image);
+            const demoPointer=(element,type,point)=>element.dispatchEvent(new PointerEvent(type,{
+              pointerId: 7, pointerType: 'mouse', button: 0, clientX: point.x, clientY: point.y, bubbles: true
+            }));
+            async function demoDrag(element, from, to, key, caption) {
+              const eventAt=(type,point)=>demoPointer(element,type,point);
+              const start=screen(from), end=screen(to);
+              motion.press(start);
+              phase(key,caption);
+              eventAt('pointerdown',start);
+              const finished=await motion.animate(850,t=>{
+                const point={x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t};
+                motion.point(point);
+                eventAt('pointermove',point);
+              });
+              eventAt(finished?'pointerup':'pointercancel',end);
+              return finished && await motion.pause(400);
+            }
+            if (!await setAngle(itemSize,44,'size','Use Size to make the photo smaller.','%')) return;
+            if (!await demoDrag(canvas,at(.5,.5),at(.24,.5),'move-photo','Hold and drag the first photo to the left.')) return;
+            const first=studioItems.active;
+            phase('second-photo','Add another photo while the first is still selected.');
+            motion.press(center(addPhotoBtn));
+            if (!await motion.pause(720)) return;
+            const secondImage=new Image();
+            secondImage.src='sese-enhanced-v89.png';
+            await secondImage.decode();
+            const next=placePhoto(secondImage);
+            if (!await setAngle(itemSize,44,'size-second','Give the second photo its own size.','%')) return;
+            if (!await demoDrag(canvas,{x:next.x+next.w/2,y:next.y+next.h/2},at(.76,.5),'move-second','Move the second photo. The first one stays where you put it.')) return;
+            const second=studioItems.active;
+            if (!await use(dotCutBtn,'dot-cut','Choose Dot Cut and tap points around part of the first photo.')) return;
+            const area=item=>{
+              const w=item.width*item.scale*.38,h=item.height*item.scale*.38;
+              return [{x:item.x-w,y:item.y-h},{x:item.x+w,y:item.y-h},{x:item.x+w,y:item.y+h},{x:item.x-w,y:item.y+h}];
+            };
+            for(const point of area(first)){
+              motion.press(screen(point));
+              addCutPoint(point);
+              if (!await motion.pause(380)) return;
+            }
+            if (!await use(undoBtn,'undo-dot','Undo removes the last point.')) return;
+            if (!await use(redoBtn,'redo-dot','Redo puts the point back.')) return;
+            if (!await use(keepCutBtn,'keep-outline','Keep this outline to select another area before confirming.')) return;
+            if (!await use(rectCutBtn,'rectangle-cut','Choose Rectangle Cut for the second photo.')) return;
+            const [start,,end]=area(second);
+            if (!await demoDrag(lassoCanvas,start,end,'rectangle-drag','Drag a rectangle around part of the second photo.')) return;
+            if (!await use(finishCutBtn,'finish-cut','Tap Confirm Selection to save both photo areas as separate pieces.')) return;
+            if (!await use(colorBtns[1],'draft-color','Choose a brush color to make your own drawing.')) return;
+            if (!await mark([at(.44,.82),at(.49,.76),at(.55,.84)],'draft','Draw your own mark on the board.')) return;
+            if (!await use(nextAreaBtn,'next-area','Tap Next Area to select more. Your earlier pieces stay.')) return;
+            if (!await use(freeCutBtn,'free-select','Choose Free Select to draw an outline by hand.')) return;
+            const outline=[at(.40,.86),at(.42,.74),at(.51,.70),at(.59,.79),at(.58,.91),at(.40,.86)].map(screen);
+            phase('outline-draft','Drag around your drawing and lift to keep the outline.');
+            motion.press(outline[0]);
+            demoPointer(lassoCanvas,'pointerdown',outline[0]);
+            for (const point of outline.slice(1)) {
+              motion.point(point);
+              demoPointer(lassoCanvas,'pointermove',point);
+              if (!await motion.pause(185)) return;
+            }
+            demoPointer(lassoCanvas,'pointerup',outline.at(-1));
+            if (!await use(finishCutBtn,'finish-draft','Confirm the drawing. It is now its own editable piece.')) return;
+            const drawing = studioItems.active;
+            if (!await use(itemExit,'clear-selection','Tap Exit to clear the selection. The artwork stays where it is.')) return;
+            const drawingCenter = screen(drawing);
+            phase('select-again','Tap the drawing again to choose it before turning it.');
+            motion.press(drawingCenter);
+            demoPointer(canvas,'pointerdown',drawingCenter);
+            demoPointer(canvas,'pointerup',drawingCenter);
+            if (!await motion.pause(500)) return;
+            if (!await setAngle(rotY,55,'spin','Drag Spin Y to turn this drawing on its own.')) return;
+            if (!await setAngle(rotX,25,'tilt','Drag Tilt X to tip up or down.')) return;
+            if (!await use(doneBtn,'done','Tap Done to lock the board for finger gestures.')) return;
+            const otherCut=studioItems.items.filter(item=>item.kind==='Cutout')[0];
+            const from=screen(otherCut || at(.45,.45));
+            const gesture=(type,x,y)=>stage.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:x,clientY:y,bubbles:true}));
+            motion.point(from);
+            gesture('pointerdown',from.x,from.y);
+            phase('drag-tilt','Drag the other cutout to turn it on its own.');
+            if (!await motion.animate(950,t=>{
+              const x=from.x+logicalWidth*.22*t,y=from.y+logicalHeight*.2*t;
+              gesture('pointermove',x,y);motion.point({x,y});
+              setGuide('Demo: Drag to spin and tilt. '+rotY.value+'° / '+rotX.value+'°');
+            })) return;
+            gesture('pointerup',from.x,from.y);
+            const left=screen(studioItems.active || at(.37,.55)),right=screen(at(.62,.52));
+            motion.point(left);
+            const moveRight=motion.addPointer(right);
+            const touch=(type,id,p)=>stage.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:'touch',clientX:p.x,clientY:p.y,bubbles:true}));
+            touch('pointerdown',2,left);touch('pointerdown',3,right);
+            phase('twist-depth','Twist or spread two fingers to adjust spin and depth.');
+            await motion.animate(1100,t=>{
+              const next={x:right.x+logicalWidth*.13*t,y:right.y-logicalHeight*.19*t};
+              touch('pointermove',3,next);moveRight(next);
+            });
+            touch('pointerup',2,left);touch('pointerup',3,right);moveRight({x:-80,y:-80});
+            if (!await use(centerBtn,'center','Tap 0° to center both angles and depth.')) return;
+            if (!await use(doneBtn,'edit','Tap Edit to unlock drawing.')) return;
+            const individual = studioItems.selected;
+            phase('all-cutouts','Choose All Cutouts in the item list.');
+            motion.press(center(itemSelect));
+            itemSelect.value = allCutouts;
+            itemSelect.dispatchEvent(new Event('change'));
+            if (!await motion.pause(700)) return;
+            if (!await setAngle(rotY,28,'group-spin','Spin all the cutouts around their shared center.')) return;
+            if (!await setAngle(rotX,-19,'group-tilt','Tilt the cutouts together.')) return;
+            if (!await demoDrag(canvas,at(.08,.88),at(.15,.79),
+              'group-move','Hold anywhere on the drawing board and drag to move all the cutouts.')) return;
+            phase('all-artwork','Choose All Artwork to include the photos and drawings.');
+            motion.press(center(itemSelect));
+            itemSelect.value = allArtwork;
+            itemSelect.dispatchEvent(new Event('change'));
+            if (!await motion.pause(700)) return;
+            if (!await setAngle(rotY,-20,'whole-board-spin','Spin the entire artwork together.')) return;
+            itemSelect.value = individual;
+            itemSelect.dispatchEvent(new Event('change'));
+            if (!await use(saveBtn,'save','Save PNG exports the sample. Look at the picture.')) return;
+            if (!await motion.pause(1900)) return;
+            if (!await use(clearCutBtn,'clear-cut','Remove Item clears the selected piece.')) return;
+          } else if (topic==='beam') {
+            if (!await use(bgBlackBtn,'background','Choose Black to see the glow clearly.')) return;
+            if (!await use(rainbowBtn,'rainbow','Choose Rainbow for a changing glow color.')) return;
+            if (!await use(scannerBtn,'beam','Turn on Biometric Beam to draw a glow.')) return;
+            if (!await mark([at(.22,.22),at(.42,.28)],'one-glow','Drag with one finger or the mouse to draw a glow.')) return;
+            if (!await use(beamBridgeBtn,'beam-bridge','On a touchscreen, tap Two-Finger Beam to use both fingers.')) return;
+            const first=at(.34,.5),second=at(.64,.52);
+            let last=second;
+            motion.point(screen(first));
+            const moveSecond=motion.addPointer(screen(second));
+            activePointers.set(1,first);
+            drawStroke(first.x,first.y,first.x+.5,first.y+.5);
+            phase('two-touches','Hold one finger and move a second finger to draw the light bridge.');
+            if (!await motion.animate(1650,t=>{
+              const next=at(.64+.12*t,.52+.18*t);
+              moveSecond(screen(next));
+              activePointers.set(2,next);
+              drawStroke(last.x,last.y,next.x,next.y);
+              drawScannerBridge();
+              last=next;
+            })) return;
+            activePointers.clear();
+            moveSecond({x:-80,y:-80});
+            if (!await use(clearAllBtn,'beam-clear','Clear the practice marks to see the moving beam.')) return;
+            if (!await use(beamDotBtn,'beam-dot','Tap Beam Dot, then choose the first dot yourself.')) return;
+            const beamEvent = (type, point, pointerType, ctrlKey = false) => {
+              const { x, y } = screen(point);
+              canvas.dispatchEvent(new PointerEvent(type, {
+                pointerId: 7, pointerType, isPrimary: true, ctrlKey, clientX: x, clientY: y, bubbles: true
+              }));
+            };
+            async function tapBeam(point, key, caption, pointerType = 'touch', ctrlKey = false) {
+              motion.point(screen(point));
+              phase(key, caption);
+              if (!await motion.pause(650)) return false;
+              motion.press(screen(point));
+              beamEvent('pointerdown', point, pointerType, ctrlKey);
+              beamEvent('pointerup', point, pointerType, ctrlKey);
+              return motion.pause(400);
+            }
+            async function traceSample(pointAt, key, caption, pointerType = 'touch') {
+              const start = pointAt(0);
+              motion.point(screen(start));
+              beamEvent('pointerdown', start, pointerType);
+              phase(key, caption);
+              const finished = await motion.animate(1300, progress => {
+                const point = pointAt(progress);
+                beamEvent('pointermove', point, pointerType);
+                motion.point(screen(point));
+              });
+              beamEvent(finished ? 'pointerup' : 'pointercancel', pointAt(1), pointerType);
+              return finished && await motion.pause(450);
+            }
+            const dot = at(.27,.38);
+            if (!await tapBeam(dot, 'beam-first-dot', 'Tap anywhere on the board to place your starting dot.')) return;
+            const circleRadius = Math.min(logicalWidth, logicalHeight) * .14;
+            const circle = t => ({
+              x: dot.x + Math.cos(t * 2 * Math.PI) * circleRadius,
+              y: dot.y + Math.sin(t * 2 * Math.PI) * circleRadius
+            });
+            if (!await traceSample(circle, 'beam-circle', 'Trace your own circle. Lift to keep the light you drew.')) return;
+            if (!await tapBeam(at(.16,.69), 'beam-second-dot', 'Tap a new spot to start a separate beam.')) return;
+            if (!await use(beamAddBtn,'beam-add-dot','Tap Add Dot, then choose another spot.')) return;
+            if (!await tapBeam(at(.25,.72), 'beam-new-anchor', 'Tap here to place another dot.')) return;
+            const sweep = t => at(.16 + .26 * t, .78 - Math.sin(t * Math.PI) * .08);
+            if (!await traceSample(sweep, 'beam-multiple', 'Drag to spread light from both dots together.')) return;
+            if (!await use(beamLineBtn,'beam-line','Switch to Beam Line. Your dots and trails stay on the board.')) return;
+            const firstPath = t => at(.53 + .35 * t, .26 + Math.sin(t * Math.PI * 2) * .07);
+            const secondPath = t => at(.53 + .35 * t, .69 + Math.sin(t * Math.PI * 2) * .1);
+            if (!await traceSample(firstPath, 'beam-reference-path', 'Draw the first line. You can finish the second one later.')) return;
+            if (!await use(beamDotBtn,'beam-alternate-dot','Return to Beam Dot to start a new selection. Your earlier trails stay.')) return;
+            if (!await tapBeam(at(.26,.61), 'beam-alternate-anchor', 'Choose a new starting dot.')) return;
+            if (!await traceSample(t => at(.1 + .25 * t, .49 + t * .025), 'beam-alternate-trail', 'Draw a separate trail before finishing the line.')) return;
+            if (!await use(beamLineBtn,'beam-alternate-line','Return to Beam Line to finish the ribbon.')) return;
+            if (!await traceSample(secondPath, 'beam-paired-path', 'Draw the second path to spread light. Lift to keep the ribbon.')) return;
+            if (!await traceSample(t => at(.59 + .23 * t, .77 + .06 * t), 'beam-independent-line-first', 'Start drawing again. This is the first path of a new beam.')) return;
+            if (!await traceSample(t => at(.59 + .23 * t, .86 + .06 * t), 'beam-independent-line-second', 'Draw the second path for a separate ribbon.')) return;
+            if (!await use(doneBtn,'beam-done','Tap Done to keep the finished beams and lock the drawing.')) return;
+            if (!await use(doneBtn,'beam-edit','Tap Edit to draw again.')) return;
+
+            if (!await use(clearAllBtn,'beam-laptop-clear','Clear the practice marks to see the laptop gesture.')) return;
+            if (!await tapBeam(at(.26,.57), 'beam-ctrl', 'On a laptop, hold Ctrl and click where you want the dot.', 'mouse', true)) return;
+            const mousePath = t => at(.49 + .31 * t, .29 + .36 * t * t);
+            if (!await traceSample(mousePath, 'beam-mouse', 'Drag to trace your own shape. Release the mouse button to keep it.', 'mouse')) return;
+            if (!await use(scannerBtn,'beam-off','Tap Biometric Beam again to turn off the light.')) return;
+            if (!await use(bgWhiteBtn,'white','White returns to the plain background.')) return;
+          } else {
+            if (!await use(bgGridBtn,'background','Choose Grid to guide your strokes.')) return;
+            if (!await use(colorBtns[1],'solid','Tap a color dot for a solid line.')) return;
+            if (!await mark([at(.27,.26),at(.47,.26)],'solid-line','Drag to draw a solid line.')) return;
+            if (!await use(rainbowBtn,'rainbow','Choose Rainbow to change color as you draw.')) return;
+            motion.point(center(brushSizeInput));
+            phase('brush','Move the Brush slider to make a wider line.');
+            if (!await motion.pause(680)) return;
+            brushSizeInput.value=25;
+            brushSizeInput.dispatchEvent(new Event('input'));
+            if (!await mark([at(.28,.59),at(.41,.38),at(.54,.61),at(.69,.4)],'draw','Drag across the board to draw.')) return;
+            if (!await use(eraserBtn,'eraser','Tap Eraser to remove a portion of the line.')) return;
+            if (!await mark([at(.44,.52),at(.52,.48),at(.59,.47)],'erase','Drag the eraser across the colored line.')) return;
+            if (!await use(undoBtn,'undo','Undo brings back what you erased.')) return;
+            if (!await use(redoBtn,'redo','Redo reapplies the eraser stroke.')) return;
+          }
+          if (!await use(clearAllBtn,'clear-all','Clear All resets the sample board and cutout.')) return;
+        }
+        try {
+          for(const sample of topic==='all'?['draw','cut','beam']:[topic]){
+            await playTopic(sample);
+            if(motion.signal.aborted)return;
+          }
+          phase('ready','Your own artwork is ready to edit.');
+          await motion.pause(1200);
+        } finally {
+          motion.stop();
+          window.parent.SaNaStudioDemo?.finish(sampleFrame);
+        }
+      }
+
+    })();
+  </script>
+  <script src="parent-guide.js?v344"></script>
+</body>
+</html>
