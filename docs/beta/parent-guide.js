@@ -8,6 +8,9 @@
   const root = app || document.body;
   const preview = (selector, options = {}) => ({selector, ...options});
   const options = selector => preview(selector, {options: true});
+  const studioTours = app
+    ? [preview('#show-me',{parent:true}),preview('[data-studio-tour]',{parent:true,hidden:true})]
+    : [options('#studio-demo-topic'),'#studio-demo-start'];
   const sample = (selector, limit = 3) => preview(selector, {limit});
   const required = selector => preview(selector, {hidden: true});
   const art = selector => preview(selector, {art: true, limit: 1});
@@ -117,7 +120,9 @@
         ['Make a light bridge on a touchscreen', required('#beam-bridge'), 'Tap Two-Finger Beam. Put two fingers on the board together, hold one still, and move the other.'],
         ['Spread light from a dot', '#beam-dot', 'Tap where you want a dot. Trace a line, curve, or circle by hand and lift to keep the beam. Tap a different spot to start a new dot.'],
         ['Spread light between two paths', '#beam-line', 'Draw a first path and lift. Draw a second path to connect them with light. Lift to keep the ribbon, then draw again to start a fresh pair.'],
-        ['Watch a practice demo', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Choose Full tour or a topic, then tap Demo. Tap anywhere to return to your artwork.']
+        ['Watch a practice demo', studioTours, app
+          ? 'Tap Demo beside New and choose Full tour or a topic. Tap anywhere to return to your artwork.'
+          : 'Choose Full tour or a topic, then tap Demo. Tap anywhere to return to your artwork.']
       ],
       tools: [
         ['Solid colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose one of the color dots for a solid stroke. Rainbow changes the color along the stroke. Choose a color again to return to solid ink.'],
@@ -147,7 +152,7 @@
         ['Clear Cut', '#clearCutBtn', 'Remove Item clears the selected photo or piece. Undo brings it back.'],
         ['Clear All', '#clearAllBtn', 'Clear the board and all items, and reset the angles. Undo returns to the previous history entry.'],
         ['Save PNG', '#saveBtn', 'Export the board with all photos and cutouts at their displayed sizes, positions and angles.'],
-        ['Demo topics', [options('#studio-demo-topic'),'#studio-demo-start',preview('#show-me',{parent:true})], 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows photos and a hand-drawn mark, the selection tools, and how to turn an individual piece, all cutouts or the whole artwork. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, making independent beams by lifting, switching between beam tools, and Done and Edit.'],
+        ['Demo topics', studioTours, 'Draw & erase shows background, brush, eraser and history. Photo, cut & turn shows photos and a hand-drawn mark, the selection tools, and how to turn an individual piece, all cutouts or the whole artwork. Light Beam shows a glowing stroke, the Two-Finger Beam gesture, a hand-traced circle, multiple dots, making independent beams by lifting, switching between beam tools, and Done and Edit.'],
         ['New in Creative Studio', ['#studio-new',preview('#again',{parent:true})], 'New clears the board and all items. Use Undo to bring back the previous work.'],
         ['Back to White Board', {selector:'#white-board-studio-toggle',parent:true}, 'Tap Creative Studio again in the White Board toolbar to return.']
       ]

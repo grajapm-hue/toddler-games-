@@ -2299,7 +2299,7 @@
       });
       window.SaNaStudioTools = { setCategory: setToolCategory, getCategory: () => studioCategory };
       beamBridgeBtn.hidden = !(navigator.maxTouchPoints >= 2 || demoSample);
-      demoButton.hidden=newButton.hidden=embedded;
+      demoControls.hidden=embedded;
       newButton.addEventListener('click',clearEverything);
       let demoLayer = null;
       let demoFinished=null;
@@ -2317,11 +2317,11 @@
         finished?.();
       }
 
-      function toggleStudioDemo(onFinished) {
+      function toggleStudioDemo(onFinished, topic=demoTopic.value) {
         if (demoLayer) {stopStudioDemo();return;}
         demoFinished=typeof onFinished==='function'?onFinished:null;
         const url = new URL(location.href);
-        url.searchParams.set('sana-demo',demoTopic.value);
+        url.searchParams.set('sana-demo',topic);
         const frame = document.createElement('iframe');
         frame.id = 'studio-demo-frame';
         frame.title = 'Creative Studio practice demonstration';
@@ -2694,6 +2694,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v343"></script>
+  <script src="parent-guide.js?v344"></script>
 </body>
 </html>

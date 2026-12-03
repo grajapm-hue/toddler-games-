@@ -504,6 +504,60 @@
   let selectedGuide='',previousBrushPaintMode=false,rainbowBrush=false;
   const rainbowButton=$('white-board-rainbow');
   const studioButton=$('white-board-studio-toggle'),boardDemoButton=$('show-me');
+  const studioTourMenu=$('studio-tour-menu');
+  function closeStudioTours(){
+    if(studioTourMenu.hidden)return;
+    studioTourMenu.hidden=true;
+    boardDemoButton.setAttribute('aria-expanded','false');
+  }
+  function toggleStudioTours(){
+    if(!studioTourMenu.hidden){closeStudioTours();return;}
+    if(!studioFrame.contentWindow?.SaNaStudioDemo)return;
+    const rect=boardDemoButton.getBoundingClientRect();
+    studioTourMenu.hidden=false;
+    const below=innerHeight-rect.bottom-8,above=rect.top-8;
+    const opensUp=below<studioTourMenu.scrollHeight&&above>below;
+    studioTourMenu.style.maxHeight=Math.max(0,opensUp?above:below)+'px';
+    studioTourMenu.style.left=Math.max(8,rect.right-studioTourMenu.offsetWidth)+'px';
+    studioTourMenu.style.top=opensUp?'auto':rect.bottom+4+'px';
+    studioTourMenu.style.bottom=opensUp?innerHeight-rect.top+4+'px':'auto';
+    boardDemoButton.setAttribute('aria-expanded','true');
+    studioTourMenu.firstElementChild.focus({preventScroll:true});
+  }
+  studioTourMenu.addEventListener('click',event=>{
+    const choice=event.target.closest('[data-studio-tour]');
+    const studio=studioFrame.contentWindow?.SaNaStudioDemo;
+    if(!choice||!studio||studioTourMenu.hidden)return;
+    closeStudioTours();
+    studio.toggle(()=>{
+      boardDemoButton.setAttribute('aria-pressed','false');
+      if(app.hasAttribute('data-creative-studio'))boardDemoButton.focus({preventScroll:true});
+    },choice.dataset.studioTour);
+    boardDemoButton.setAttribute('aria-pressed',String(studio.active()));
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!studioTourMenu.contains(event.target)&&!boardDemoButton.contains(event.target))closeStudioTours();
+  },true);
+  document.addEventListener('focusin',event=>{
+    if(!studioTourMenu.contains(event.target)&&event.target!==boardDemoButton)closeStudioTours();
+  });
+  document.addEventListener('keydown',event=>{
+    if(studioTourMenu.hidden||event.key!=='Escape')return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeStudioTours();
+    boardDemoButton.focus({preventScroll:true});
+  });
+  studioTourMenu.addEventListener('keydown',event=>{
+    if(event.key!=='Tab')return;
+    const edge=event.shiftKey?studioTourMenu.firstElementChild:studioTourMenu.lastElementChild;
+    if(event.target!==edge)return;
+    event.preventDefault();
+    closeStudioTours();
+    (event.shiftKey?boardDemoButton:$('again')).focus({preventScroll:true});
+  });
+  window.addEventListener('resize',closeStudioTours);
+  window.visualViewport?.addEventListener('resize',closeStudioTours);
   let boardDemo=null;
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
@@ -520,7 +574,15 @@
   function toggleCreativeStudio(open){
     finishBoardStroke();
     stopBoardDemo();
-    if(!open)studioFrame.contentWindow?.SaNaStudioDemo?.stop();
+    if(!open){
+      closeStudioTours();
+      studioFrame.contentWindow?.SaNaStudioDemo?.stop();
+      boardDemoButton.removeAttribute('aria-controls');
+      boardDemoButton.removeAttribute('aria-expanded');
+    }else{
+      boardDemoButton.setAttribute('aria-controls',studioTourMenu.id);
+      boardDemoButton.setAttribute('aria-expanded','false');
+    }
     if(open){
       let frame=studiosByAge.get(state.age);
       if(!frame){
@@ -534,7 +596,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v343';
+        frame.src='whiteboard-creative-studio.html?v344';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -2176,7 +2238,10 @@
   }
   function connectStudioFeedback(frame){
     // Pointer events stay inside the same-origin Studio document.
-    if(frame.contentDocument)listenForTouchFeedback(frame.contentDocument,frame);
+    const doc=frame.contentDocument;
+    if(!doc)return;
+    listenForTouchFeedback(doc,frame);
+    doc.addEventListener('pointerdown',closeStudioTours,true);
   }
   listenForTouchFeedback(document);
   scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});
@@ -2204,6 +2269,7 @@
     guideTimer=setTimeout(()=>{demoResume=null;resolve(token===demoGeneration);},ms);
   });
   function stopDemo(){
+    closeStudioTours();
     picturePuzzle.stopDemo();
     cookies.stopDemo();
     stopBoardDemo();
@@ -2439,17 +2505,8 @@
     else resetRound();
   });
   $('show-me').addEventListener('click',event=>{
-    if(app.hasAttribute('data-creative-studio')){
-      const button=event.currentTarget;
-      const studio=studioFrame.contentWindow?.SaNaStudioDemo;
-      if(studio){
-        button.setAttribute('aria-pressed','true');
-        studio.toggle(()=>{
-          button.setAttribute('aria-pressed','false');
-          if(app.hasAttribute('data-creative-studio'))button.focus({preventScroll:true});
-        });
-      }
-    }else if(window.SaNaTour?.isSample)void showMe();
+    if(app.hasAttribute('data-creative-studio'))toggleStudioTours();
+    else if(window.SaNaTour?.isSample)void showMe();
     else window.SaNaTour?.launch(event.currentTarget);
   });
   document.querySelectorAll('[data-activity]').forEach(button=>button.addEventListener('click',()=>{tone(500);startActivity(button.dataset.activity);}));
