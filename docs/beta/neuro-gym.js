@@ -298,6 +298,18 @@
     ['Pond Friends','frog','duck','octopus','apple','scoop','robot','train','construction','Sea Turtle'],
     ['Toy Workshop','robot','train','construction','octopus','duck','frog','scoop','apple','blue-train','dump-truck']
   ];
+  const glossyBlocks = window.SaNaGlossyBlocks.core;
+  const shapeCategories = ['mixed','numbers','letters','animals','fruits','vegetables','utensils','transports'];
+  const shapePairThemes = glossyBlocks.categories.filter(({id}) => shapeCategories.includes(id))
+    .map(({name,id}) => [name,id]);
+  const shapePairBase = 5;
+
+  function glossyPairTile(item) {
+    const image = svg('svg',{viewBox:'0 0 180 180',class:'neuro-glossy-art','aria-hidden':'true',focusable:'false'});
+    image.innerHTML = glossyBlocks.tile(item,'neuro-pairs');
+    return image;
+  }
+
   const ladderColors = palette.slice(1).filter(([name]) => ['Blue','Gold','Red','Green'].includes(name));
   const pictureVariants = {
     'blue-train':['train','Blue Train'],
@@ -328,7 +340,7 @@
   const clamp = (n,low,high) => Math.max(low,Math.min(n,high));
   const modes = [
     ['trace','Carved Trails'], ['together','Parallel Trails'], ['opposite','Opposite Trails'],
-    ['match','Picture Pairs'], ['ladder','Color Ladder']
+    ['match','Picture Pairs'], ['shapes','Shape Pairs'], ['ladder','Color Ladder']
   ];
   const drawingTools = [
     ['biometric','Biometric Beam Scan','Drag the scan ring to leave a glowing trail.','You drew a glowing scan trail!'],
@@ -377,6 +389,7 @@
     const steps = room.querySelector('.neuro-steps');
     const renderer = window.SaNaStudioBeams;
     const contacts = new Map(), history = [], freeHistory = [], selectedExercises = new Map();
+    const shapeOffsets = new Map();
     const probeSvg = svg('svg',{width:0,height:0,'aria-hidden':'true',class:'neuro-path-probe'});
     const probe = svg('path',{});
     probeSvg.append(probe);
@@ -443,7 +456,9 @@
     let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null, exerciseRound = null, currentExercises = [];
     $('mode').replaceChildren(...modes.map(([value,label]) => new Option(label,value)));
     const tracing = () => ['trace','together','opposite'].includes(mode);
-    const tapping = () => mode === 'match' || mode === 'ladder';
+    const tapping = () => mode === 'match' || mode === 'shapes' || mode === 'ladder';
+    const shapeRoundKey = () => age+':'+exercise;
+    const pairWord = () => mode === 'shapes' ? 'item' : 'picture';
 
     function hint(words) {
       showHint(words);
@@ -471,6 +486,7 @@
         ]);
       }
       if (mode === 'match') return matchingThemes;
+      if (mode === 'shapes') return shapePairThemes;
       if (mode === 'ladder') return [['Level 1'],['Level 2'],['Level 3']];
       return [];
     }
@@ -486,7 +502,7 @@
       title.textContent = label;
       if (tracing()) {
         const trail = trailForAge(path);
-        const preview = svg('svg',{viewBox:viewBoxFor(trailFrame(trail.bounds,5)),'aria-hidden':'true'});
+        const preview = svg('svg',{viewBox:viewBoxFor(trailFrame(trail.bounds,5)),class:'neuro-trail-preview','aria-hidden':'true'});
         preview.append(svg('path',{d:trail.path}));
         button.append(preview);
       } else if (mode === 'match') {
@@ -495,6 +511,8 @@
         picture.setAttribute('aria-hidden','true');
         decorate(picture,'opposite',entry[1],0);
         button.append(picture);
+      } else if (mode === 'shapes') {
+        button.append(glossyPairTile(glossyBlocks.items(entry[1],age)[0]));
       } else {
         const colors = document.createElement('i');
         colors.className = 'neuro-thumb-colors';
@@ -800,8 +818,8 @@
         hint(finished === 2 ? 'Both trails reached Finish!' : finished ? 'One star lit up! Try the other side.' :
           mode === 'opposite' ? 'Trace from Start to Finish in opposite directions.' : 'Follow each carved trail from Start to Finish.');
       }
-      else if (mode === 'match') hint(pairGame.done ? 'All pictures matched!' : 'Find the same picture on both sides. Tap the pair!');
       else if (mode === 'ladder') hint(pairGame.done ? 'You climbed the whole Color Ladder!' : 'Match the two colors shown on the next rung.');
+      else if (tapping()) hint(pairGame.done ? 'All '+pairWord()+'s matched!' : 'Find the same '+pairWord()+' on both sides. Tap the pair!');
       else hint('Draw with both hands. Set either board to spin or tilt it.');
     }
 
@@ -931,12 +949,17 @@
       setExercise(clamp(index,0,Math.max(0,currentExercises.length-1)),resetCreation,savedRound);
     }
 
-    function start(nextAge) {
+    function start(nextAge,nextPairSet = false) {
       nextAge = [2,3,4,5].includes(nextAge) ? nextAge : 2;
       const ageChanged = nextAge !== age, restarting = !room.hidden || ageChanged;
       if (ageChanged) exerciseRound = null;
       room.hidden = false;
       age = nextAge;
+      if (nextPairSet && !ageChanged && mode === 'shapes') {
+        const stock = glossyBlocks.items(shapePairThemes[exercise][1],age);
+        const nextOffset = (shapeOffsets.get(shapeRoundKey()) ?? 0)+ageCount(shapePairBase,age);
+        shapeOffsets.set(shapeRoundKey(),nextOffset%stock.length);
+      }
       chooseMode(mode,restarting && mode === 'free');
     }
 
@@ -1094,13 +1117,22 @@
 
 
     function setupPairs() {
-      const [label,...pictures] = matchingThemes[exercise];
-      const isLadder = mode === 'ladder';
+      const [label,...pictures] = currentExercises[exercise];
+      const isLadder = mode === 'ladder', isShapes = mode === 'shapes';
+      const count = ageCount(isShapes ? shapePairBase : 3+exercise,age);
+      const items = new Map();
+      if (isShapes) {
+        const stock = glossyBlocks.items(pictures[0],age), offset = shapeOffsets.get(shapeRoundKey()) ?? 0;
+        for (let i=0;i<Math.min(count,stock.length);i++) {
+          const item = stock[(offset+i)%stock.length];
+          items.set(item.id,item);
+        }
+      }
       const colors = ladderColors.slice(0,isLadder && (exercise > 0 || age > 2) ? 4 : 3);
       if (colors.length === 3) colors[2] = ladderColors[3];
-      const count = ageCount(3+exercise,age);
-      const keys = isLadder ? colors.map(([,value]) => value) : pictures.slice(0,count);
-      const names = isLadder ? Object.fromEntries(colors.map(([name,value]) => [value,name])) : matchLabels;
+      const keys = isLadder ? colors.map(([,value]) => value) : isShapes ? [...items.keys()] : pictures.slice(0,count);
+      const names = isLadder ? Object.fromEntries(colors.map(([name,value]) => [value,name])) :
+        isShapes ? Object.fromEntries([...items].map(([key,item]) => [key,item.name])) : matchLabels;
       const orders = [keys.slice(),keys.map((_,index) => keys[(index+(exercise || 1))%keys.length]).reverse()];
       if (orders[0].some((key,index) => orders[1][index] === key)) orders[1] = keys.slice(1).concat(keys[0]);
       pairGame = {
@@ -1111,7 +1143,7 @@
         ])
       };
       for (const lane of lanes) {
-        lane.targets.setAttribute('aria-label',(lane.index ? 'Right ' : 'Left ') + (isLadder ? 'colors' : label+' pictures'));
+        lane.targets.setAttribute('aria-label',lane.side+' '+(isLadder ? 'colors' : label+' '+pairWord()+'s'));
         lane.targets.replaceChildren(...orders[lane.index].map(key => {
           const button = document.createElement('button');
           button.type = 'button';
@@ -1125,6 +1157,8 @@
             const word = document.createElement('span');
             word.textContent = names[key];
             button.append(swatch,word);
+          } else if (isShapes) {
+            button.append(glossyPairTile(items.get(key)));
           } else {
             const image = document.createElement('span');
             image.className = 'neuro-sprite';
@@ -1191,12 +1225,12 @@
           game.done = game.complete.size === game.keys.length;
         }
         game.choice = [null,null];
-        if (game.done) praise(mode === 'ladder' ? 'Hooray! You climbed the whole Color Ladder!' : 'Hooray! You matched every picture!',true);
+        if (game.done) praise(mode === 'ladder' ? 'Hooray! You climbed the whole Color Ladder!' : 'Hooray! You matched every '+pairWord()+'!',true);
         else {
           feedback();
           praise(mode === 'ladder' ? 'You matched both colors. Try the next rung!' : 'You found the '+game.names[left].toLowerCase()+' pair!');
         }
-      } else if (left && right) hint('Try the matching picture on the other side.');
+      } else if (left && right) hint('Try the matching '+pairWord()+' on the other side.');
       renderPairs();
     }
 
@@ -1262,7 +1296,7 @@
         const key = pairGame.keys.find(key => !pairGame.complete.has(key)) ?? pairGame.keys[0];
         const shown = mode === 'ladder' ? pairGame.rows[Math.min(pairGame.row,pairGame.rows.length-1)] : [key,key];
         const buttons = lanes.map((lane,index) => [...lane.targets.children].find(button => button.dataset.target === shown[index]));
-        hint(mode === 'match' ? 'Demo: tap two matching pictures.' : 'Demo: tap the two colors on the highlighted rung.');
+        hint(mode === 'ladder' ? 'Demo: tap the two colors on the highlighted rung.' : 'Demo: tap two matching '+pairWord()+'s.');
         const rightHand = motion.addPointer(screenCenter(buttons[1]));
         motion.press(screenCenter(buttons[0]));
         if (!await motion.pause(650)) return;

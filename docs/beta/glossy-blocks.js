@@ -66,7 +66,7 @@
     const luminance=color=>{const c=[1,3,5].map(i=>{const v=parseInt(color.slice(i,i+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
     const value=luminance(hex);if((value+.05)/(luminance('#173e35')+.05)>=4.5)return '#173e35';return value<=.179?'#ffffff':'#000000';
   }
-  const core={categories,items,stores,patterns,create,place,rotate,resize,remove,ink,flip,machineFamilies,machineCategoryOptions};
+  const core={categories,items,stores,patterns,create,place,rotate,resize,remove,ink,flip,tile,machineFamilies,machineCategoryOptions};
   const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function art(item,scope){
     if(item.kind==='numbers'||item.kind==='letters')return `<text x="0" y="0" dominant-baseline="central" text-anchor="middle" font-size="94" font-weight="900" fill="${ink(item.color)}">${esc(item.content)}</text>`;

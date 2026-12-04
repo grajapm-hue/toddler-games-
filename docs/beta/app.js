@@ -1336,7 +1336,7 @@
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
   function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
   function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));$('game-mid-controls').insertBefore($('fullscreen'),playSettings);state.activity=id;state.paintMode=paintMode;app.dataset.view=id;$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
-  function resetRound(){
+  function resetRound({nextPairSet=false}={}){
     roundSerial++;
     clearTimeout(slideAdvanceTimer);slideDoorAnimating=false;cancelCountAdvance();$('art-reward').hidden=true;stopBubbles();cancelGesture();clearEffects();state.done=false;state.selected=null;state.strokes=[];
     $('play-levels').hidden=true;$('abacus-stage').hidden=state.activity!=='abacus';
@@ -1380,7 +1380,7 @@
       progress(0,0);
       artGeneration++;
       artState('ready');
-      neuroGym.start(state.age);
+      neuroGym.start(state.age,nextPairSet);
       updateGameNavigation();
       return;
     }
@@ -2556,7 +2556,7 @@
   $('again').addEventListener('click',()=>{
     if(app.hasAttribute('data-creative-studio'))studioFrame.contentWindow?.SaNaStudioDemo?.newBoard?.();
     else if(onWhiteBoard())boardClear.click();
-    else resetRound();
+    else resetRound({nextPairSet:true});
   });
   $('show-me').addEventListener('click',event=>{
     if(state.activity==='neuro')void neuroGym.playDemo();

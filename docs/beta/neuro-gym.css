@@ -145,7 +145,7 @@
   touch-action:pan-x;
   scrollbar-width:thin;
 }
-.neuro-thumb svg path { fill:none; stroke:#2d725c; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
+.neuro-thumb .neuro-trail-preview path { fill:none; stroke:#2d725c; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
 .neuro-thumb :is(.neuro-sprite,.neuro-thumb-colors) { width:27px; height:27px; flex:none; }
 .neuro-thumb-colors { border-radius:5px; background:linear-gradient(160deg,#f65463 30%,#fbe271 31% 62%,#58adf2 63%); }
 .neuro-path-probe { position:absolute; visibility:hidden; pointer-events:none; }
@@ -301,7 +301,7 @@
   background:linear-gradient(#fff6ce,#a6eddf);
 }
 #neuro-room:not([data-mode="free"]) :is(.neuro-brush,.neuro-set,.neuro-turn) { display:none; }
-#neuro-room:is([data-mode="match"],[data-mode="ladder"]) :is(.neuro-color-row,#neuro-undo) { display:none; }
+#neuro-room:is([data-mode="match"],[data-mode="shapes"],[data-mode="ladder"]) :is(.neuro-color-row,#neuro-undo) { display:none; }
 .neuro-divider {
   position:relative;
   min-width:0;
@@ -371,7 +371,7 @@
   box-shadow:0 0 0 1px #fff,0 0 14px currentColor,inset 0 0 7px currentColor;
   pointer-events:none;
 }
-.neuro-board svg path {
+.neuro-board > svg path {
   fill:none;
   stroke-linecap:round;
   stroke-linejoin:round;
@@ -427,6 +427,8 @@
   pointer-events:none;
 }
 .neuro-targets .neuro-sprite { width:100%; height:auto; min-width:0; }
+.neuro-glossy-art { display:block; pointer-events:none; }
+.neuro-targets .neuro-glossy-art { width:100%; max-height:100%; }
 .neuro-targets button[data-matched] { opacity:.48; }
 .neuro-targets button[data-matched]::after {
   content:"✓"; position:absolute; right:3px; bottom:0; color:#087a61; font-weight:900;
@@ -434,6 +436,7 @@
 .neuro-targets button:is([aria-pressed="true"],[data-demo-target]) { outline:3px solid #16bdb2; outline-offset:1px; }
 [data-mode="ladder"] .neuro-targets button {
   border-radius:20%;
+  padding:2px;
   overflow:hidden;
 }
 [data-mode="ladder"] .neuro-targets i {
@@ -446,11 +449,12 @@
 }
 [data-mode="ladder"] .neuro-targets button span {
   position:relative;
-  padding:2px 4px;
-  background:#ffffffec;
-  color:#19264d;
+  padding:.18em .25em;
+  background:#fff;
+  color:#162640;
   border-radius:20px;
-  font:800 clamp(9px,1.8vmin,13px) system-ui,sans-serif;
+  font:850 clamp(14px,calc(var(--target-size,44px)*.25),34px)/1.1 system-ui,sans-serif;
+  white-space:nowrap;
 }
 .neuro-steps {
   display:grid;

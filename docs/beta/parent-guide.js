@@ -115,7 +115,7 @@
       play: [
         ['Follow a carved trail', '.neuro-start-label,.neuro-finish-label', 'Match the Start label to the dot and the Finish label to the star. Follow the groove between them to fill it with color. Across the divider, each finger stays on its starting side until it lifts.'],
         ['Trace together or opposite', options('#neuro-mode'), 'Parallel Trails starts in the same direction. Opposite Trails starts on different ends. Pick Carved Trails to explore shapes, steps and spirals. From age 2 to age 5, each age adds about 20% more tracing distance. Look for long return runs, separate lanes, or open spirals. The grooves get narrower as the trails get longer.'],
-        ['Tap matching pictures and colors', options('#neuro-mode'), 'In Picture Pairs, tap the same picture on both boards. In Color Ladder, use the highlighted middle rung to choose one color on each side. Each age adds roughly 20% more pictures or rungs, rounded to whole items. Tap together with two fingers or one side at a time.'],
+        ['Match pictures, shapes and colors', options('#neuro-mode'), 'Tap the same item on both boards in Picture Pairs or Shape Pairs. Shape Pairs uses the eight Glossy Blocks categories. Tap New for more items in the same category. In Color Ladder, use the highlighted middle rung to pick a color on each side. Each age adds about 20% more items or rungs, rounded to whole numbers. Tap together or one side at a time.'],
         ['Watch the two hands', required('#show-me'), 'Tap Demo to see the current activity. Tap anywhere to return to play. SaNa gives feedback as you finish trails or find matches.']
       ],
       tools: [
