@@ -92,10 +92,99 @@
     ['Spiral Groove','M 80 57 C 81 82 47 89 27 73 C 9 58 16 29 36 21 C 55 12 77 25 75 43 C 75 58 57 68 45 59 C 35 51 41 38 51 39'],
     ['Nested Turns','M 22 83 V 27 Q 22 18 31 18 H 79 Q 87 18 87 26 Q 87 34 79 34 H 43 Q 37 34 37 40 V 74 Q 37 82 45 82 Q 53 82 53 74 V 54 Q 53 48 59 48 H 76 Q 84 48 84 56 Q 84 64 76 64 H 68 V 78']
   ];
+  const carvedBook = [
+    ...Object.values(books).flatMap((book,index) => book.map(([name,left,right]) =>
+      [name,paths[left],paths[right ?? left],true,null,index >= 2])),
+    ...carved.map(([name,path]) => [name,path,path,true,null,true])
+  ];
+  const grooveWidths = [11,9.5,8.2,7];
+
+  // Each recipe holds the wave frequency, the angle in eighth-turns from the path normal,
+  // and the bend amplitudes tuned for ages 3, 4 and 5.
+  const ageBends = {
+    "sail": [1.4, 0, 3.14453, 4.21484, 5.45313],
+    "stripe": [1.4, 0, 1.20313, 2.67969, 4.57813],
+    "rainbow": [1.4, 4, 7.05078, 9.89063, 13.55469],
+    "creek": [1.4, 0, 5.86328, 8.09375, 10.76953],
+    "rocket": [1.4, 0, 0.95313, 2.12109, 3.625],
+    "hill": [2.6, 4, 4.60938, 6.10547, 8.14063],
+    "bowl": [1.4, 0, 3.41406, 4.5625, 5.89453],
+    "bend": [1.4, 0, 1.48828, 3.28516, 5.58984],
+    "sunny": [1.4, 2, 8.29297, 11.41406, 14.77344],
+    "ripple": [2, -1, 11.33203, 13.16406, 13.70313],
+    "swoop": [1.4, 0, 8.64063, 11.58594, 14.99609],
+    "zig": [2, 0, 2.66016, 6.22266, 10.75],
+    "gate": [1.4, 4, 3.55859, 7.89844, 13.87109],
+    "coil": [3.2, -3, 9.5625, 10.19141, 10.80078],
+    "winding": [3.2, 0, 4.42188, 8.70313, 14.94922],
+    "heart": [4.8, 0, 6.40625, 10.39063, 13.5],
+    "cloud": [4, 2, 5.44922, 7.98828, 13.51953],
+    "rectangular": [2, 4, 3.92188, 8.8125, 14.89063],
+    "glider": [2, 4, 4.33984, 8.94141, 14.73828],
+    "flower": [10.5, 0, 3.94141, 4.72656, 11.09766],
+    "octagon": [2, 2, 3.54688, 7.79688, 12.13281],
+    "bubble": [2.6, -1, 10.86328, 12.30469, 13.30469],
+    "steps": [2, -3, 9.15625, 13.6875, 14.38281],
+    "double": [4.8, 0, 4.51563, 7.8125, 12.09375],
+    "quick": [2, 4, 7.95703, 10.49219, 12.58203],
+    "shell": [5.6, 0, 6.32813, 9.61719, 11.95313],
+    "spark": [4, -1, 4.72656, 8.45703, 12.34766],
+    "corners": [2.6, 4, 7.01563, 11.25, 14.84375],
+    "bow": [4, 0, 7.99609, 9.27344, 12.48047],
+    "loop": [4, 4, 8.92578, 10.79297, 14.54297],
+    "updown": [2.6, 1, 7.90234, 9.33984, 10.4375],
+    "kite": [2, 4, 3.20703, 7.41016, 13.46484],
+    "beach": [3.2, -1, 6.31641, 9.60938, 14.85938],
+    "apple": [2, 0, 8.00781, 9.60938, 12.00781],
+    "train": [1.4, 0, 1.02344, 2.28516, 3.90234],
+    "duck": [1.4, -3, 7.44922, 9.40625, 10.69531],
+    "frog": [4, 0, 8.12891, 9.18359, 11.16016],
+    "scoop": [2, -1, 12.46094, 13.69922, 14.70313],
+    "construction": [2, 4, 8.5, 11.53516, 14.92578],
+    "octopus": [4, 1, 7.34375, 9.14844, 14.36719],
+    "robot": [2.6, 0, 4.59375, 8.62891, 12.84766],
+    "Spiral Groove": [4.8, -1, 8.32813, 11.59375, 14.73828],
+    "Nested Turns": [6.5, 1, 3.4375, 6.89844, 14.78906]
+  };
+  const trailBends = new Map([
+    ...Object.entries(paths),
+    ...themes.map(([,key,path]) => [key,path]),
+    ...carved
+  ].map(([name,path]) => [path,ageBends[name]]));
+
+  function roundedPolyline(points) {
+    const first = points[0], last = points.at(-1);
+    const rounded = value => value.toFixed(2);
+    let path = 'M '+rounded(first.x)+' '+rounded(first.y);
+    for (let i=1;i<points.length-1;i++) {
+      const point = points[i], next = points[i+1], end = i === points.length-2 ? last :
+        {x:(point.x+next.x)/2,y:(point.y+next.y)/2};
+      path += ' Q '+[point.x,point.y,end.x,end.y].map(rounded).join(' ');
+    }
+    return path;
+  }
+
+  function trailForAge(probe, original, age) {
+    const [cycles, direction, ...amplitudes] = trailBends.get(original);
+    probe.setAttribute('d',original);
+    const length = probe.getTotalLength(), samples = Math.ceil(length/1.5);
+    const points = Array.from({length:samples+1},(_,i) => probe.getPointAtLength(length*i/samples));
+    const first = points[0], last = points.at(-1);
+    const angle = Math.atan2(last.y-first.y,last.x-first.x)+Math.PI/2+direction*Math.PI/4;
+    const x = Math.cos(angle), y = Math.sin(angle), amplitude = age === 2 ? 0 : amplitudes[age-3];
+    const extent = Math.max(...points.map(p => Math.max(Math.abs(p.x-50),Math.abs(p.y-50))));
+    const fit = extent > 42 ? 38/extent : 1;
+    if (age === 2 && fit === 1) return original;
+    return roundedPolyline(points.map((point,i) => {
+      const t = i/samples, offset = amplitude*Math.sin(Math.PI*t)**2*Math.sin(cycles*2*Math.PI*t);
+      return {x:50+(point.x-50)*fit+offset*x,y:50+(point.y-50)*fit+offset*y};
+    }));
+  }
   const palette = [
     ['Rainbow','rainbow'], ['Mint','#00cbac'], ['Pink','#ed489e'], ['Blue','#3d7ffc'],
     ['Gold','#f5ac14'], ['Purple','#9455f6'], ['Red','#f44358'], ['Green','#2cbc67']
   ];
+  const rainbowSwatch = 'conic-gradient(#ff6684,#ffde65,#2edabb,#6b83ff,#ff6684)';
   const ocean = ['Starfish','Crab','Seahorse','Sea Urchin','Stingray','Pufferfish','Squid','Sea Turtle'];
   const matchingThemes = [
     ['Ocean Friends',...ocean],
@@ -131,7 +220,7 @@
     ['pen','Glow Pen','Drag to draw with the glow pen.','You made a glowing drawing!']
   ];
 
-  function mount({scene, feedback, speak, celebrate, demoState}) {
+  function mount({scene, hint:showHint, feedback, speak, celebrate, demoState}) {
     const room = document.createElement('section');
     room.id = 'neuro-room';
     room.hidden = true;
@@ -143,13 +232,13 @@
           '<button id="neuro-free" type="button" aria-pressed="false" aria-controls="neuro-boards">Free Create</button>' +
         '</div>' +
         '<select id="neuro-mode" aria-label="Activity type"></select>' +
-        '<div class="neuro-pages"><button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise">‹</button>' +
-        '<select id="neuro-exercise" aria-label="Choose an exercise"></select>' +
-        '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise">›</button></div>' +
         '<label id="neuro-paper"><span>Board</span><select id="neuro-background" aria-label="Board background"><option value="white">White</option><option value="dark">Dark</option></select></label>' +
         '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
       '</div>' +
-      '<div class="neuro-message"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#monkey"/></svg><span class="neuro-speaker" aria-hidden="true">SaNa</span><span id="neuro-message" role="status" aria-live="polite" aria-atomic="true"></span></div>' +
+      '<div class="neuro-pages" role="group" aria-label="Choose an exercise">' +
+        '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise">‹</button>' +
+        '<div id="neuro-exercise" role="group" aria-label="Exercise thumbnails"></div>' +
+        '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise">›</button></div>' +
       '<div class="neuro-pair" id="neuro-boards">' +
         '<section class="neuro-lane" data-neuro-lane="left" aria-label="Left hand drawing board"></section>' +
         '<div class="neuro-divider"><div class="neuro-steps" hidden></div></div>' +
@@ -159,14 +248,20 @@
     const $ = id => room.querySelector('#neuro-' + id);
     const picker = $('exercise');
     const pageButtons = picker.parentElement;
+    const companion = document.getElementById('hint').parentElement;
     const steps = room.querySelector('.neuro-steps');
     const renderer = window.SaNaStudioBeams;
     const contacts = new Map(), history = [], freeHistory = [], selectedExercises = new Map();
+    const probeSvg = svg('svg',{width:0,height:0,'aria-hidden':'true',class:'neuro-path-probe'});
+    const probe = svg('path',{});
+    probeSvg.append(probe);
+    room.append(probeSvg);
+    const trailCache = new Map();
     const lanes = [...room.querySelectorAll('.neuro-lane')].map((element, index) => {
       const side = index ? 'Right' : 'Left';
       element.innerHTML =
         '<header class="neuro-lane-tools"><strong class="neuro-hand" role="status"></strong>' +
-          '<label class="neuro-color"><i aria-hidden="true"></i><select aria-label="' + side + ' brush color"></select></label>' +
+          '<div class="neuro-color-row" role="group" aria-label="' + side + ' brush colors"></div>' +
           '<select class="neuro-brush" aria-label="' + side + ' drawing tool"></select>' +
           '<button class="neuro-set" type="button" aria-pressed="false"></button>' +
           '<div class="neuro-turn" role="group" aria-label="' + side + ' spin and tilt controls">' +
@@ -183,56 +278,112 @@
       const markers = svg('svg',{viewBox:'0 0 100 100','aria-hidden':'true'});
       board.insertBefore(guide,ink);
       board.insertBefore(markers,find('targets'));
-      const color = find('color'), chooser = color.querySelector('select');
-      chooser.replaceChildren(...palette.map(([name,value]) => new Option(name,value)));
+      const colorRow = find('color-row');
+      const colorChoices = palette.map(([name,value],i) => {
+        const button = document.createElement('button'), swatch = document.createElement('i');
+        button.type = 'button';
+        button.dataset.color = value;
+        button.setAttribute('aria-pressed',String(i === 0));
+        swatch.className = 'neuro-swatch';
+        swatch.setAttribute('aria-hidden','true');
+        swatch.style.background = value === 'rainbow' ? rainbowSwatch : value;
+        button.append(swatch,document.createTextNode(name));
+        return button;
+      });
+      colorRow.replaceChildren(...colorChoices);
       const brush = find('brush');
       brush.replaceChildren(...drawingTools.map(([value,name]) => new Option(name,value)));
       const lane = {
-        index, side, element, board, ink, sample, guide, markers, color, chooser, badge:find('hand'),
+        index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
         brush, set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
         motif:find('motif'), targets:find('targets'), scanTip:find('scan-tip'),
         progress:0, strokes:[], freeStrokes:[], thankedTools:new Set(),
         activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
       };
       element.style.setProperty('--lane-color', colors[index]);
-      chooser.addEventListener('change',() => {
-        color.style.setProperty('--ink-swatch',chooser.value === 'rainbow' ? 'conic-gradient(#ff6684,#ffde65,#2edabb,#6b83ff,#ff6684)' : chooser.value);
+      colorRow.addEventListener('click',event => {
+        const choice = event.target.closest('button');
+        if (!choice || choice.disabled || lane.paintColor === choice.dataset.color) return;
+        lane.paintColor = choice.dataset.color;
+        for (const button of colorChoices) button.setAttribute('aria-pressed',String(button === choice));
         lane.activeBeam = null;
       });
       return lane;
     });
-    let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null, exerciseRound = null;
+    let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null, exerciseRound = null, currentExercises = [];
     $('mode').replaceChildren(...modes.map(([value,label]) => new Option(label,value)));
     const tracing = () => ['trace','together','opposite'].includes(mode);
     const tapping = () => mode === 'match' || mode === 'ladder';
 
     function hint(words) {
-      $('message').textContent = words;
-      room.removeAttribute('data-praise');
+      showHint(words);
+      companion.removeAttribute('data-neuro-praise');
     }
 
     function praise(words, completed = false) {
       hint(words);
-      room.setAttribute('data-praise','');
+      companion.setAttribute('data-neuro-praise','');
       speak(words);
       if (completed) celebrate();
     }
 
+    function pathForAge(path) {
+      const key = age+':'+path;
+      if (!trailCache.has(key)) trailCache.set(key,trailForAge(probe,path,age));
+      return trailCache.get(key);
+    }
+
     function exercises() {
-      if (mode === 'trace') {
-        return books[age].map(([label,left,right]) => [label,paths[left],paths[right ?? left],true]).concat(
-          age >= 4 ? carved.map(([label,path]) => [label,path,path,true]) : []
-        );
-      }
+      if (mode === 'trace') return carvedBook;
       if (mode === 'together' || mode === 'opposite') {
-        const first = (age - 2) * 2;
-        return [...themes.slice(first),...themes.slice(0,first)].map(([label,key,path]) => [
+        return themes.map(([label,key,path]) => [
           label,path,path,mode === 'opposite',key
         ]);
       }
       if (mode === 'match') return matchingThemes;
       if (mode === 'ladder') return [['Level 1'],['Level 2'],['Level 3']];
       return [];
+    }
+
+    function exerciseThumbnail(entry,index) {
+      const [label,path] = entry;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'brush-thumb neuro-thumb';
+      button.dataset.exercise = index;
+      button.title = label;
+      const title = document.createElement('span');
+      title.textContent = label;
+      if (tracing()) {
+        const preview = svg('svg',{viewBox:'7 7 86 86','aria-hidden':'true'});
+        preview.append(svg('path',{d:pathForAge(path)}));
+        button.append(preview);
+      } else if (mode === 'match') {
+        const picture = document.createElement('i');
+        picture.className = 'neuro-sprite';
+        picture.setAttribute('aria-hidden','true');
+        decorate(picture,'opposite',entry[1],0);
+        button.append(picture);
+      } else {
+        const colors = document.createElement('i');
+        colors.className = 'neuro-thumb-colors';
+        colors.setAttribute('aria-hidden','true');
+        button.append(colors);
+      }
+      button.append(title);
+      return button;
+    }
+
+    function selectThumbnail(index) {
+      for (const [i,button] of [...picker.children].entries()) {
+        button.setAttribute('aria-pressed',String(i === index));
+        button.classList.toggle('current',i === index);
+      }
+      const button = picker.children[index];
+      if (!button) return;
+      const tab = button.getBoundingClientRect(), strip = picker.getBoundingClientRect();
+      if (tab.left < strip.left) picker.scrollLeft -= strip.left-tab.left;
+      else if (tab.right > strip.right) picker.scrollLeft += tab.right-strip.right;
     }
 
     function pointOnBoard(canvas, point) {
@@ -246,7 +397,7 @@
 
     function makeBrush(lane) {
       const hue = lane.index ? 320 : 165;
-      return {startHue:hue,hue,distance:0,rainbow:lane.chooser.value === 'rainbow',color:lane.chooser.value};
+      return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor};
     }
 
     function drawSegment(canvas, from, to, brush, guided) {
@@ -463,7 +614,7 @@
       lane.set.setAttribute('aria-pressed',String(lane.frozen));
       lane.set.textContent = (lane.frozen ? 'Edit ' : 'Set ') + lane.side;
       lane.brush.disabled = lane.frozen;
-      lane.chooser.disabled = frozen;
+      for (const color of lane.colorChoices) color.disabled = frozen;
       lane.spinButton.disabled = lane.tiltButton.disabled = !lane.frozen;
       lane.flat.disabled = !lane.frozen || (!lane.spin && !lane.tilt);
     }
@@ -481,11 +632,10 @@
       stopDemo(false);
       clearContacts();
       exercise = index;
-      const list = exercises();
       selectedExercises.set(age+':'+mode,index);
-      picker.value = String(index);
+      selectThumbnail(index);
       $('previous').disabled = index === 0;
-      $('next').disabled = index >= list.length-1;
+      $('next').disabled = index >= currentExercises.length-1;
       history.length = 0;
       if (resetCreation) freeHistory.length = 0;
       pairGame = null;
@@ -499,10 +649,10 @@
         lane.targets.hidden = !tapping();
         if (resetCreation) resetFree(lane);
         if (tracing()) {
-          const [,left,right,mirror,motif] = list[index];
-          const narrow = mode === 'trace' && index >= books[age].length;
-          buildGuide(lane,lane.index ? right : left,mirror && lane.index === 1,
-            mode === 'opposite' && lane.index === 1,narrow ? 6.4 : age === 2 ? 11 : 9);
+          const [,left,right,mirror,motif,detailed] = currentExercises[index];
+          const width = grooveWidths[age-2]*(detailed ? .75 : 1);
+          buildGuide(lane,pathForAge(lane.index ? right : left),mirror && lane.index === 1,
+            mode === 'opposite' && lane.index === 1,width);
           if (motif) {
             decorate(lane.motif,mode,motif,lane.index);
             lane.motif.hidden = false;
@@ -539,14 +689,16 @@
       $('exercises').setAttribute('aria-pressed',String(!free));
       $('mode').hidden = free;
       if (!free) $('mode').value = mode;
-      const list = exercises();
-      pageButtons.hidden = !list.length;
-      picker.replaceChildren(...list.map(([label],index) => new Option(label,index)));
+      currentExercises = exercises();
+      pageButtons.hidden = !currentExercises.length;
+      picker.replaceChildren(...currentExercises.map(exerciseThumbnail));
+      picker.scrollLeft = 0;
       const index = savedRound?.exercise ?? selectedExercises.get(age+':'+mode) ?? 0;
-      setExercise(clamp(index,0,Math.max(0,list.length-1)),resetCreation,savedRound);
+      setExercise(clamp(index,0,Math.max(0,currentExercises.length-1)),resetCreation,savedRound);
     }
 
     function start(nextAge) {
+      nextAge = [2,3,4,5].includes(nextAge) ? nextAge : 2;
       const ageChanged = nextAge !== age, restarting = !room.hidden || ageChanged;
       if (ageChanged) exerciseRound = null;
       room.hidden = false;
@@ -557,6 +709,7 @@
     function leave() {
       stopDemo(false);
       clearContacts();
+      companion.removeAttribute('data-neuro-praise');
       room.hidden = true;
     }
 
@@ -823,7 +976,10 @@
     $('mode').addEventListener('change',() => chooseMode($('mode').value));
     $('previous').addEventListener('click',() => setExercise(exercise-1));
     $('next').addEventListener('click',() => setExercise(exercise+1));
-    picker.addEventListener('change',() => setExercise(Number(picker.value)));
+    picker.addEventListener('click',event => {
+      const thumbnail = event.target.closest('[data-exercise]');
+      if (thumbnail) setExercise(Number(thumbnail.dataset.exercise));
+    });
     $('undo').addEventListener('click',() => {
       if (contacts.size) return;
       if (mode === 'free') {

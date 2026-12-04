@@ -114,13 +114,13 @@
       intro: 'Trace carved trails, match pictures and colors, or make your own glowing art on two separate boards.',
       play: [
         ['Follow a carved trail', '.neuro-start-label,.neuro-finish-label', 'Touch Start and follow the groove to Finish. The paint fills the groove as your finger or mouse advances. Across the divider, each finger stays on its starting side until it lifts.'],
-        ['Trace together or opposite', options('#neuro-mode'), 'Parallel Trails starts in the same direction. Opposite Trails starts on different ends. Pick Carved Trails to explore more shapes, including spirals at ages 4 and 5.'],
+        ['Trace together or opposite', options('#neuro-mode'), 'Parallel Trails starts in the same direction. Opposite Trails starts on different ends. Pick Carved Trails to explore shapes, steps and spirals. Each age adds more turns and uses a narrower groove than the age before.'],
         ['Tap matching pictures and colors', options('#neuro-mode'), 'In Picture Pairs, tap the same picture on both boards. In Color Ladder, use the highlighted middle rung to choose one color on each side. Tap together with two fingers or one side at a time.'],
         ['Watch the two hands', required('#show-me'), 'Tap Demo to see the current activity. Tap anywhere to return to play. SaNa gives feedback as you finish trails or find matches.']
       ],
       tools: [
-        ['Exercises and Free Create', ['#neuro-exercises','#neuro-free',options('#neuro-exercise')], 'Choose Exercises for trails, pictures and ladders. Choose Free Create for two independent drawing boards. Switching tabs keeps your work.'],
-        ['Choose colors and a board', [options('.neuro-color select'),options('#neuro-background')], 'Choose a Brush color for each side, including Rainbow. White and Dark change the board surface.'],
+        ['Exercise thumbnails and Free Create', ['#neuro-exercises','#neuro-free','.neuro-thumb'], 'Tap an exercise thumbnail to open it. Swipe the row or use the arrows to see more. Free Create opens two independent drawing boards. Switching tabs keeps your work.'],
+        ['Choose colors and a board', ['.neuro-color-row',options('#neuro-background')], 'Tap a named color square on either board. Swipe the color row sideways if needed. Choose plain white or black for the boards.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-brush'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
         ['Undo and New', ['#neuro-undo',required('#again')], 'Undo removes the latest editable drawing stroke. New restarts the activity.']

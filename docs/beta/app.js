@@ -220,7 +220,7 @@
   const glossy=window.SaNaGlossyBlocks.mount({app,scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();scheduleNextRound();},onReset:()=>{clearEffects();state.done=false;}});
   const robots=window.SaNaRobotMachines.mount({scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();},onReset:()=>{clearEffects();state.done=false;}});
   const neuroGym=window.SaNaNeuroGym.mount({
-    scene,speak:sanaSay,feedback:()=>{tone(530);haptic(18,0);},
+    scene,hint:words=>hint(words),speak:sanaSay,feedback:()=>{tone(530);haptic(18,0);},
     celebrate:()=>{tone(523,true);haptic(35,0);applause();showCelebration(false);},
     demoState:active=>$('show-me').setAttribute('aria-pressed',String(active))
   });
@@ -2618,7 +2618,7 @@
     if(demoActive){stopDemo();hint('Your turn! Play the game.');}
     if(active&&!app.classList.contains('immersive'))normalSceneSize();
     cancelGesture();cookies.cancelDrag();finishBoardStroke();app.classList.toggle('immersive',active);
-    (active?app.querySelector('.play-mat'):normalActionBar).append(sessionActions);
+    (active&&state.activity!=='neuro'?app.querySelector('.play-mat'):normalActionBar).append(sessionActions);
     updateWhiteBoard();
     placeArtTools(app,active);
     if(active)app.querySelector('.play-mat').append($('vibration-toggle'));
