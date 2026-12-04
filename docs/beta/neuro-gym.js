@@ -122,16 +122,26 @@
   const clamp = (n,low,high) => Math.max(low,Math.min(n,high));
   const modes = [
     ['trace','Carved Trails'], ['together','Parallel Trails'], ['opposite','Opposite Trails'],
-    ['match','Picture Pairs'], ['ladder','Color Ladder'], ['free','Free Create']
+    ['match','Picture Pairs'], ['ladder','Color Ladder']
+  ];
+  const drawingTools = [
+    ['biometric','Biometric Beam Scan','Drag the scan ring to leave a glowing trail.','You drew a glowing scan trail!'],
+    ['dot','Dot Beam','Touch to place a dot. Keep dragging to fan light out from it.','You spread light from a dot!'],
+    ['line','Line Beam','Draw a line and lift. Draw a second path to spread light between them.','You joined two paths with light!'],
+    ['pen','Glow Pen','Drag to draw with the glow pen.','You made a glowing drawing!']
   ];
 
-  function mount({scene, hint, feedback, celebrate, demoState}) {
+  function mount({scene, feedback, speak, celebrate, demoState}) {
     const room = document.createElement('section');
     room.id = 'neuro-room';
     room.hidden = true;
     room.setAttribute('aria-label','Little Hands Neuro Gym');
     room.innerHTML =
       '<div class="neuro-tools" role="group" aria-label="Neuro Gym tools">' +
+        '<div class="neuro-tabs" role="group" aria-label="Neuro Gym boards">' +
+          '<button id="neuro-exercises" type="button" aria-pressed="true" aria-controls="neuro-boards">Exercises</button>' +
+          '<button id="neuro-free" type="button" aria-pressed="false" aria-controls="neuro-boards">Free Create</button>' +
+        '</div>' +
         '<select id="neuro-mode" aria-label="Activity type"></select>' +
         '<div class="neuro-pages"><button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise">‹</button>' +
         '<select id="neuro-exercise" aria-label="Choose an exercise"></select>' +
@@ -139,7 +149,8 @@
         '<label id="neuro-paper"><span>Board</span><select id="neuro-background" aria-label="Board background"><option value="white">White</option><option value="dark">Dark</option></select></label>' +
         '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
       '</div>' +
-      '<div class="neuro-pair">' +
+      '<div class="neuro-message"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#monkey"/></svg><span class="neuro-speaker" aria-hidden="true">SaNa</span><span id="neuro-message" role="status" aria-live="polite" aria-atomic="true"></span></div>' +
+      '<div class="neuro-pair" id="neuro-boards">' +
         '<section class="neuro-lane" data-neuro-lane="left" aria-label="Left hand drawing board"></section>' +
         '<div class="neuro-divider"><div class="neuro-steps" hidden></div></div>' +
         '<section class="neuro-lane" data-neuro-lane="right" aria-label="Right hand drawing board"></section>' +
@@ -156,10 +167,15 @@
       element.innerHTML =
         '<header class="neuro-lane-tools"><strong class="neuro-hand" role="status"></strong>' +
           '<label class="neuro-color"><i aria-hidden="true"></i><select aria-label="' + side + ' brush color"></select></label>' +
-          '<select class="neuro-brush" aria-label="' + side + ' drawing tool"><option value="pen">Glow Pen</option><option value="dot">Dot Beam</option><option value="line">Line Beam</option></select>' +
+          '<select class="neuro-brush" aria-label="' + side + ' drawing tool"></select>' +
           '<button class="neuro-set" type="button" aria-pressed="false"></button>' +
-          '<button class="neuro-flat" type="button" aria-label="Reset ' + side.toLowerCase() + ' spin and tilt">0°</button></header>' +
+          '<div class="neuro-turn" role="group" aria-label="' + side + ' spin and tilt controls">' +
+            '<button class="neuro-spin" type="button" aria-label="Spin ' + side.toLowerCase() + ' drawing">Spin</button>' +
+            '<button class="neuro-tilt" type="button" aria-label="Tilt ' + side.toLowerCase() + ' drawing">Tilt</button>' +
+            '<button class="neuro-flat" type="button" aria-label="Reset ' + side.toLowerCase() + ' spin and tilt">0°</button>' +
+          '</div></header>' +
         '<div class="neuro-board"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
+          '<span class="neuro-scan-tip" aria-hidden="true" hidden></span>' +
           '<canvas class="neuro-sample" aria-hidden="true"></canvas><div class="neuro-targets" hidden></div></div>';
       const find = name => element.querySelector('.neuro-' + name);
       const board = find('board'), ink = find('ink'), sample = find('sample');
@@ -169,10 +185,14 @@
       board.insertBefore(markers,find('targets'));
       const color = find('color'), chooser = color.querySelector('select');
       chooser.replaceChildren(...palette.map(([name,value]) => new Option(name,value)));
+      const brush = find('brush');
+      brush.replaceChildren(...drawingTools.map(([value,name]) => new Option(name,value)));
       const lane = {
         index, side, element, board, ink, sample, guide, markers, color, chooser, badge:find('hand'),
-        brush:find('brush'), set:find('set'), flat:find('flat'), motif:find('motif'), targets:find('targets'),
-        progress:0, strokes:[], freeStrokes:[], activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
+        brush, set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
+        motif:find('motif'), targets:find('targets'), scanTip:find('scan-tip'),
+        progress:0, strokes:[], freeStrokes:[], thankedTools:new Set(),
+        activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
       };
       element.style.setProperty('--lane-color', colors[index]);
       chooser.addEventListener('change',() => {
@@ -181,10 +201,22 @@
       });
       return lane;
     });
-    let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null;
+    let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null, exerciseRound = null;
     $('mode').replaceChildren(...modes.map(([value,label]) => new Option(label,value)));
     const tracing = () => ['trace','together','opposite'].includes(mode);
     const tapping = () => mode === 'match' || mode === 'ladder';
+
+    function hint(words) {
+      $('message').textContent = words;
+      room.removeAttribute('data-praise');
+    }
+
+    function praise(words, completed = false) {
+      hint(words);
+      room.setAttribute('data-praise','');
+      speak(words);
+      if (completed) celebrate();
+    }
 
     function exercises() {
       if (mode === 'trace') {
@@ -251,13 +283,44 @@
       return {x:point.x * canvas.clientWidth,y:point.y * canvas.clientHeight};
     }
 
+    function paintRadiation(ctx, point, radius, operation) {
+      const {x,y} = point, hue = operation.hue % 360;
+      const tint = alpha => operation.rainbow
+        ? 'hsl('+hue+' 95% 54% / '+alpha+')'
+        : operation.color + Math.round(255*alpha).toString(16).padStart(2,'0');
+      const light = ctx.createRadialGradient(x,y,0,x,y,radius);
+      light.addColorStop(0,tint(.36));
+      light.addColorStop(.52,tint(.14));
+      light.addColorStop(1,tint(0));
+      ctx.fillStyle = light;
+      ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+    }
+
     function paintFreeSegment(canvas,operation,previous,next,index) {
       const from = previous || {x:next.x+.05,y:next.y};
+      const ctx = canvas.getContext('2d');
+      if (operation.tool === 'biometric') {
+        const radius = clamp(canvas.clientWidth*.087,12,29);
+        const distance = Math.hypot(next.x-from.x,next.y-from.y);
+        const samples = Math.max(1,Math.ceil(distance/(radius*.6)));
+        for (let i=1;i<=samples;i++) {
+          paintRadiation(ctx,{x:from.x+(next.x-from.x)*i/samples,y:from.y+(next.y-from.y)*i/samples},radius,operation);
+        }
+      }
       drawSegment(canvas,from,next,operation,false);
       const reference = operation.reference;
-      if (!reference?.length || (operation.tool === 'dot' && index === 0)) return;
-      const anchor = reference[operation.tool === 'dot' ? 0 : Math.min(index,reference.length-1)];
-      if (anchor) renderer.bridge(canvas.getContext('2d'),normalPoint(canvas,anchor),next,operation.hue,operation.color,operation.rainbow);
+      if (!reference?.length) return;
+      if (operation.tool === 'dot') {
+        const origin = normalPoint(canvas,reference[0]);
+        if (!index) { paintRadiation(ctx,origin,15,operation); return; }
+        const samples = Math.max(1,Math.ceil(Math.hypot(next.x-from.x,next.y-from.y)/5));
+        for (let i=1;i<=samples;i++) {
+          renderer.bridge(ctx,origin,{x:from.x+(next.x-from.x)*i/samples,y:from.y+(next.y-from.y)*i/samples},operation.hue,operation.color,operation.rainbow);
+        }
+      } else {
+        const origin = normalPoint(canvas,reference[Math.min(index,reference.length-1)]);
+        renderer.bridge(ctx,origin,next,operation.hue,operation.color,operation.rainbow);
+      }
     }
 
     function redraw(lane) {
@@ -349,15 +412,20 @@
     }
 
     function instructions() {
-      if (tracing()) hint(mode === 'opposite' ? 'Trace from Start to Finish in opposite directions.' : 'Follow each carved trail from Start to Finish.');
+      if (tracing()) {
+        const finished = lanes.filter(lane => lane.element.hasAttribute('data-complete')).length;
+        hint(finished === 2 ? 'Both trails reached Finish!' : finished ? 'One star lit up! Try the other side.' :
+          mode === 'opposite' ? 'Trace from Start to Finish in opposite directions.' : 'Follow each carved trail from Start to Finish.');
+      }
       else if (mode === 'match') hint(pairGame.done ? 'All pictures matched!' : 'Find the same picture on both sides. Tap the pair!');
       else if (mode === 'ladder') hint(pairGame.done ? 'You climbed the whole Color Ladder!' : 'Match the two colors shown on the next rung.');
-      else hint('Draw on either side. Use Set Left or Set Right to freeze and drag to turn.');
+      else hint('Draw with both hands. Set either board to spin or tilt it.');
     }
 
-    function finishContact(id,contact) {
+    function finishContact(id,contact,comment = false) {
       contacts.delete(id);
       const {lane,stroke} = contact;
+      lane.scanTip.hidden = true;
       if (!stroke) return;
       if (stroke.points) {
         if (stroke.tool === 'line') lane.activeBeam = stroke.reference ? null : stroke.points.filter(Boolean);
@@ -367,6 +435,11 @@
       }
       (stroke.points ? freeHistory : history).push(contact);
       updateUndo();
+      if (comment && stroke.points?.filter(Boolean).length > 1 && !lane.thankedTools.has(stroke.tool) &&
+          (stroke.tool !== 'line' || stroke.reference)) {
+        lane.thankedTools.add(stroke.tool);
+        praise(drawingTools.find(([value]) => value === stroke.tool)[3]);
+      }
     }
 
     function clearContacts(side) {
@@ -384,23 +457,27 @@
     }
 
     function updateTurn(lane) {
-      lane.ink.style.transform = 'perspective(660px) rotateY('+lane.spin+'deg) rotateX('+lane.tilt+'deg)';
-      lane.element.toggleAttribute('data-frozen',lane.frozen);
+      const frozen = mode === 'free' && lane.frozen;
+      lane.ink.style.transform = frozen ? 'perspective(660px) rotateY('+lane.spin+'deg) rotateX('+lane.tilt+'deg)' : '';
+      lane.element.toggleAttribute('data-frozen',frozen);
       lane.set.setAttribute('aria-pressed',String(lane.frozen));
       lane.set.textContent = (lane.frozen ? 'Edit ' : 'Set ') + lane.side;
       lane.brush.disabled = lane.frozen;
+      lane.chooser.disabled = frozen;
+      lane.spinButton.disabled = lane.tiltButton.disabled = !lane.frozen;
       lane.flat.disabled = !lane.frozen || (!lane.spin && !lane.tilt);
     }
 
     function resetFree(lane) {
       lane.freeStrokes.length = 0;
+      lane.thankedTools.clear();
       lane.activeBeam = null;
       lane.spin = lane.tilt = 0;
       lane.frozen = false;
       updateTurn(lane);
     }
 
-    function setExercise(index,resetCreation = false) {
+    function setExercise(index,resetCreation = false,savedRound = null) {
       stopDemo(false);
       clearContacts();
       exercise = index;
@@ -434,25 +511,44 @@
         updateBadge(lane);
       }
       if (tapping()) setupPairs();
+      if (savedRound) {
+        history.push(...savedRound.history);
+        lanes.forEach((lane,i) => {
+          lane.progress = savedRound.lanes[i].progress;
+          lane.strokes.push(...savedRound.lanes[i].strokes);
+          updateBadge(lane);
+        });
+        if (savedRound.pairGame) {
+          pairGame = savedRound.pairGame;
+          renderPairs();
+        }
+      }
       steps.hidden = mode !== 'ladder';
+      lanes.forEach(updateTurn);
       resize();
       lanes.forEach(redraw);
       updateUndo();
       instructions();
     }
 
-    function chooseMode(nextMode,resetCreation = false) {
+    function chooseMode(nextMode,resetCreation = false,savedRound = null) {
       mode = nextMode;
       room.dataset.mode = mode;
-      $('mode').value = mode;
+      const free = mode === 'free';
+      $('free').setAttribute('aria-pressed',String(free));
+      $('exercises').setAttribute('aria-pressed',String(!free));
+      $('mode').hidden = free;
+      if (!free) $('mode').value = mode;
       const list = exercises();
       pageButtons.hidden = !list.length;
       picker.replaceChildren(...list.map(([label],index) => new Option(label,index)));
-      setExercise(clamp(selectedExercises.get(age+':'+mode) ?? 0,0,Math.max(0,list.length-1)),resetCreation);
+      const index = savedRound?.exercise ?? selectedExercises.get(age+':'+mode) ?? 0;
+      setExercise(clamp(index,0,Math.max(0,list.length-1)),resetCreation,savedRound);
     }
 
     function start(nextAge) {
-      const restarting = !room.hidden || nextAge !== age;
+      const ageChanged = nextAge !== age, restarting = !room.hidden || ageChanged;
+      if (ageChanged) exerciseRound = null;
       room.hidden = false;
       age = nextAge;
       chooseMode(mode,restarting && mode === 'free');
@@ -463,6 +559,21 @@
       clearContacts();
       room.hidden = true;
     }
+
+    $('free').addEventListener('click',() => {
+      if (mode === 'free') return;
+      clearContacts();
+      exerciseRound = {
+        mode,exercise,pairGame,history:history.slice(),
+        lanes:lanes.map(lane => ({progress:lane.progress,strokes:lane.strokes.slice()}))
+      };
+      chooseMode('free');
+    });
+    $('exercises').addEventListener('click',() => {
+      if (mode !== 'free') return;
+      chooseMode(exerciseRound?.mode ?? $('mode').value,false,exerciseRound);
+      exerciseRound = null;
+    });
 
     function advanceTrail(contact, point) {
       const {lane,stroke} = contact;
@@ -490,9 +601,8 @@
       updateBadge(lane);
       if (nearest !== end) return;
       if (lanes.every(side => side.progress === side.geometry.length-1)) {
-        hint('Both stars lit up! Try another exercise.');
-        celebrate();
-      } else hint('One star lit up! Try the other side.');
+        praise('Hooray! You reached Finish on both trails!',true);
+      } else praise('You lit the '+lane.side.toLowerCase()+' star. Try the other trail!');
     }
 
     function applyPointer(contact,event) {
@@ -502,6 +612,7 @@
         if (contact.last && stroke?.points) stroke.points.push(null);
         contact.engaged = false;
         contact.last = null;
+        lane.scanTip.hidden = true;
         return;
       }
       const point = {x:event.clientX-box.left,y:event.clientY-box.top};
@@ -509,13 +620,19 @@
       if (previous && Math.hypot(point.x-previous.x,point.y-previous.y) < .75) return;
       if (!stroke) {
         if (previous) {
-          lane.spin = clamp(lane.spin+(point.x-previous.x)*.75,-75,75);
+          lane.spin = (lane.spin+(point.x-previous.x)*.75)%360;
           lane.tilt = clamp(lane.tilt-(point.y-previous.y)*.75,-65,65);
           updateTurn(lane);
         }
       } else if (stroke.points) {
         stroke.points.push({x:point.x/box.width,y:point.y/box.height});
         paintFreeSegment(lane.ink,stroke,previous,point,stroke.points.length-1);
+        if (stroke.tool === 'biometric') {
+          lane.scanTip.style.left = point.x+'px';
+          lane.scanTip.style.top = point.y+'px';
+          lane.scanTip.style.color = stroke.rainbow ? 'hsl('+stroke.hue+' 95% 55%)' : stroke.color;
+          lane.scanTip.hidden = false;
+        }
       } else {
         const samples = previous ? Math.max(1,Math.ceil(Math.hypot(point.x-previous.x,point.y-previous.y)/Math.max(2,Math.min(box.width,box.height)*.018))) : 1;
         for (let i = 1; i <= samples; i++) {
@@ -534,7 +651,16 @@
         if (!lane.frozen) lane.spin = lane.tilt = 0;
         updateTurn(lane);
         updateUndo();
-        hint(lane.frozen ? lane.side+' set. Drag sideways to spin or up and down to tilt.' : lane.side+' ready to draw.');
+        if (lane.frozen && lane.freeStrokes.length) praise('You set the '+lane.side.toLowerCase()+' drawing. Try Spin or Tilt.');
+        else hint(lane.frozen ? lane.side+' board set. Drag to turn it.' : lane.side+' board ready to draw.');
+      });
+      lane.spinButton.addEventListener('click',() => {
+        lane.spin = (lane.spin+45)%360;
+        updateTurn(lane);
+      });
+      lane.tiltButton.addEventListener('click',() => {
+        lane.tilt = lane.tilt >= 45 ? -45 : Math.min(45,lane.tilt+15);
+        updateTurn(lane);
       });
       lane.flat.addEventListener('click',() => {
         lane.spin = lane.tilt = 0;
@@ -542,8 +668,7 @@
       });
       lane.brush.addEventListener('change',() => {
         lane.activeBeam = null;
-        hint(lane.brush.value === 'dot' ? 'Touch to place a dot. Keep dragging to spread light from it.' :
-          lane.brush.value === 'line' ? 'Draw a line and lift. Draw a second path to spread light between them.' : 'Draw freely with the glow pen.');
+        hint(drawingTools.find(([value]) => value === lane.brush.value)[2]);
       });
       lane.board.addEventListener('pointerdown',event => {
         if (demo || tapping() || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
@@ -573,7 +698,7 @@
       for (const type of ['pointerup','pointercancel','lostpointercapture']) {
         lane.board.addEventListener(type,event => {
           const contact = contacts.get(event.pointerId);
-          if (contact?.lane === lane) finishContact(event.pointerId,contact);
+          if (contact?.lane === lane) finishContact(event.pointerId,contact,type === 'pointerup');
         });
       }
       updateTurn(lane);
@@ -680,8 +805,11 @@
           game.done = game.complete.size === game.keys.length;
         }
         game.choice = [null,null];
-        game.done ? celebrate() : feedback();
-        instructions();
+        if (game.done) praise(mode === 'ladder' ? 'Hooray! You climbed the whole Color Ladder!' : 'Hooray! You matched every picture!',true);
+        else {
+          feedback();
+          praise(mode === 'ladder' ? 'You matched both colors. Try the next rung!' : 'You found the '+game.names[left].toLowerCase()+' pair!');
+        }
       } else if (left && right) hint('Try the matching picture on the other side.');
       renderPairs();
     }
@@ -765,8 +893,14 @@
         };
         const position = (lane,index) => pointOnBoard(lane.sample,samplePoints[lane.index][index]);
         const hands = [motion.point,motion.addPointer(screenPoint(lanes[1],position(lanes[1],0)))];
-        const brushes = lanes.map(lane => ({...makeBrush(lane),width:lane.grooveWidth*.72}));
-        hint(guided ? 'Demo: start at both dots, and follow each carved trail.' : 'Demo: hold and drag to make a ribbon on each side.');
+        const brushes = lanes.map(lane => {
+          const anchor = pointOnBoard(lane.sample,{x:50,y:56});
+          return {
+            ...makeBrush(lane),width:lane.grooveWidth*.72,tool:lane.index ? 'dot' : 'biometric',
+            reference:lane.index ? [{x:anchor.x/lane.sample.clientWidth,y:anchor.y/lane.sample.clientHeight}] : null
+          };
+        });
+        hint(guided ? 'Demo: start at both dots and follow the trails.' : 'Demo: scan a glow on the left and fan light from a dot on the right.');
         motion.press(screenPoint(lanes[0],position(lanes[0],0)));
         if (!await motion.pause(500)) return;
         const drawn = [0,0];
@@ -775,11 +909,8 @@
             const i = lane.index, last = Math.round(progress*(samplePoints[i].length-1));
             for (let j = drawn[i]+1; j <= last; j++) {
               const end = position(lane,j);
-              drawSegment(lane.sample,position(lane,j-1),end,brushes[i],guided);
-              if (!guided) {
-                const anchor = i ? {x:50,y:42+30*j/(samplePoints[i].length-1)} : {x:50,y:56};
-                renderer.bridge(lane.sample.getContext('2d'),pointOnBoard(lane.sample,anchor),end,brushes[i].hue,brushes[i].color,brushes[i].rainbow);
-              }
+              if (guided) drawSegment(lane.sample,position(lane,j-1),end,brushes[i],true);
+              else paintFreeSegment(lane.sample,brushes[i],position(lane,j-1),end,j);
             }
             drawn[i] = last;
             hands[i](screenPoint(lane,position(lane,last)));
@@ -792,7 +923,7 @@
             hands[i](screenCenter(lane.set));
           });
           if (!await motion.pause(650)) return;
-          hint('Demo: drag sideways to spin or up and down to tilt.');
+          hint('Demo: drag to turn, or use Spin and Tilt on each side.');
           if (!await motion.animate(850,progress => lanes.forEach((lane,i) => {
             const x = i ? -1 : 1, p = progress*25;
             lane.sample.style.transform = 'perspective(660px) rotateY('+p*x+'deg) rotateX('+p+'deg)';

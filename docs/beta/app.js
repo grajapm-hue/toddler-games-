@@ -220,8 +220,8 @@
   const glossy=window.SaNaGlossyBlocks.mount({app,scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();scheduleNextRound();},onReset:()=>{clearEffects();state.done=false;}});
   const robots=window.SaNaRobotMachines.mount({scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();},onReset:()=>{clearEffects();state.done=false;}});
   const neuroGym=window.SaNaNeuroGym.mount({
-    scene,hint:words=>hint(words),feedback:()=>{tone(530);haptic(18,0);},
-    celebrate:()=>{tone(660);haptic(35,0);},
+    scene,speak:sanaSay,feedback:()=>{tone(530);haptic(18,0);},
+    celebrate:()=>{tone(523,true);haptic(35,0);applause();showCelebration(false);},
     demoState:active=>$('show-me').setAttribute('aria-pressed',String(active))
   });
   for(const row of app.querySelectorAll('.robot-toolbar,.glossy-build-heading')){
@@ -367,8 +367,11 @@
     $('progress').innerHTML=Array.from({length:total},(_,i)=>`<i class="${i<done?'done':''}"></i>`).join('');
   }
   function celebrate(text){
-    state.done=true;hint(text);tone(523,true);clearTimeout(rewardTimer);
-    $('celebrate').hidden=false;$('art-reward').hidden=false;
+    state.done=true;hint(text);tone(523,true);showCelebration();
+  }
+  function showCelebration(showReward=true){
+    clearTimeout(rewardTimer);
+    $('celebrate').hidden=false;$('art-reward').hidden=!showReward;
     rewardTimer=setTimeout(()=>{$('celebrate').hidden=true;},1400);
   }
   function applause(){
