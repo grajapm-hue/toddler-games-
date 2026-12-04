@@ -153,14 +153,17 @@
   position:relative;
   display:grid;
   flex:1 1 0;
-  grid-template-columns:minmax(0,1fr) clamp(16px,4.2%,72px) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) clamp(8px,1.2%,19px) minmax(0,1fr);
   min-height:0;
   overflow:hidden;
   background:var(--paper);
 }
-[data-mode="ladder"] .neuro-pair { grid-template-columns:minmax(0,1fr) clamp(30px,5%,76px) minmax(0,1fr); }
+[data-mode="ladder"] .neuro-pair { grid-template-columns:minmax(0,1fr) clamp(21px,3.8%,48px) minmax(0,1fr); }
 .neuro-lane {
-  --track-shade:#296581;
+  --track-light:#49dfdf;
+  --track-mid:#157ea5;
+  --track-deep:#235fbd;
+  --track-edge:#51d8f6;
   position:relative;
   display:flex;
   flex-direction:column;
@@ -206,7 +209,12 @@
   visibility:hidden;
 }
 .neuro-callouts [data-positioned] { visibility:visible; }
-.neuro-lane[data-neuro-lane="right"] { --track-shade:#744d91; }
+.neuro-lane[data-neuro-lane="right"] {
+  --track-light:#ffade7;
+  --track-mid:#ad4eae;
+  --track-deep:#7149c6;
+  --track-edge:#ef8be3;
+}
 .neuro-lane-tools {
   z-index:1;
   justify-content:safe center;
@@ -368,15 +376,14 @@
   stroke-linecap:round;
   stroke-linejoin:round;
 }
-.neuro-route-shadow { stroke:#1933644d; }
-.neuro-route-rim { stroke:#ffffffea; }
-.neuro-route-wall { stroke:var(--track-shade); }
-.neuro-route-inset { stroke:#111f40; }
-.neuro-route { stroke:color-mix(in srgb,var(--track-shade) 55%,#a4d5e8); }
-.neuro-dashes { stroke:#f5fcfe; stroke-width:.78; stroke-dasharray:1.9 2.25; opacity:.72; }
-#neuro-room[data-paper="dark"] .neuro-route-rim { stroke:color-mix(in srgb,var(--lane-color) 45%,#294866); }
-#neuro-room[data-paper="dark"] .neuro-route-inset { stroke:#030b1d; }
-#neuro-room[data-paper="dark"] .neuro-route { stroke:color-mix(in srgb,var(--lane-color) 35%,#263d59); }
+.neuro-route-shadow { stroke:#19336458; }
+.neuro-route-rim { stroke:var(--track-edge); }
+.neuro-route-wall { stroke:color-mix(in srgb,var(--track-edge) 58%,white); }
+.neuro-route-inset { stroke:#0b1737; }
+.neuro-paint-light { stop-color:var(--track-light); }
+.neuro-paint-mid { stop-color:var(--track-mid); }
+.neuro-paint-deep { stop-color:var(--track-deep); }
+.neuro-dashes { stroke:#f5fcfe; stroke-width:.66; stroke-dasharray:1.75 2.12; opacity:.88; }
 .neuro-start { fill:#fff0a0; stroke:#a45710; stroke-width:1; }
 .neuro-waypoint { fill:#fff8bb; stroke:#e7ad42; stroke-width:.65; }
 .neuro-finish { fill:#f9ad46; stroke:#794519; stroke-width:.8; }

@@ -98,134 +98,178 @@
       [name,paths[left],paths[right ?? left],true,null,index >= 2])),
     ...carved.map(([name,path]) => [name,path,path,true,null,true])
   ];
-  const grooveWidths = [11,8.6,7.1,5.8];
+  const grooveWidths = [10,6.8,5.7,4.8];
   const ageGrowth = age => 1.2**(age-2);
   const ageCount = (base,age) => Math.max(base+age-2,Math.round(base*ageGrowth(age)));
 
-  // Each recipe uses a returning arc or a wave shaped around the original trail.
-  // The last three values are calibrated for 1.2×, 1.44× and 1.728× the age-2 route length.
-  // Return recipes specify cutback, radius, side and tail lengths. Wave recipes specify
-  // frequency, direction in eighth-turns and amplitudes.
-  const trailRecipes = {
-    "sail": ['wave', 3.8, 3, 6.65009, 10.31158, 14.02985],
-    "stripe": ['return', 14, 5.5, 1, 12.11014, 30.44907, 52.46384],
-    "rainbow": ['wave', 3.8, -2, 8.83087, 13.06549, 17.64923],
-    "creek": ['wave', 3, -2, 8.24677, 12.74078, 16.93268],
-    "rocket": ['return', 8, 5.5, 1, 2.82486, 17.2261, 34.50424],
-    "hill": ['wave', 3.8, -2, 7.62848, 12.05841, 16.74713],
-    "bowl": ['wave', 3, -3, 8.37311, 13.414, 18.27301],
-    "bend": ['return', 8, 7.5, 1, 2.83493, 24.79599, 51.13449],
-    "sunny": ['wave', 3.8, -2, 9.16412, 13.92548, 19.00787],
-    "ripple": ['wave', 6.2, 2, 5.25726, 8.50006, 11.87714],
-    "swoop": ['wave', 6.2, -2, 5.98114, 9.05853, 12.35565],
-    "zig": ['wave', 7, 2, 6.77277, 10.22491, 13.87543],
-    "gate": ['wave', 11, 4, 4.30756, 6.80817, 9.33868],
-    "coil": ['wave', 9, -3, 6.18378, 9.56146, 13.14789],
-    "winding": ['wave', 8, 3, 7.8598, 12.39105, 17.12921],
-    "heart": ['wave', 7, -3, 7.68951, 12.56866, 17.54852],
-    "cloud": ['wave', 4.6, 0, 8.367, 13.13812, 18.21564],
-    "rectangular": ['wave', 14, 1, 4.62128, 7.26105, 10.02655],
-    "glider": ['wave', 8, 2, 7.02118, 10.22369, 13.59161],
-    "flower": ['wave', 9, 4, 7.89215, 12.43317, 17.11395],
-    "octagon": ['wave', 10, -3, 5.62653, 8.62885, 11.82953],
-    "bubble": ['wave', 10, 4, 5.83954, 8.98285, 12.31293],
-    "steps": ['wave', 3.8, 0, 7.68707, 12.68158, 17.96173],
-    "double": ['wave', 10, 4, 6.71112, 10.40741, 14.18304],
-    "quick": ['wave', 4.6, -1, 8.52448, 13.62579, 18.95599],
-    "shell": ['wave', 14, 3, 6.13434, 9.36737, 12.8067],
-    "spark": ['wave', 8, -3, 8.12225, 12.32941, 16.83319],
-    "corners": ['wave', 10, 0, 8.6142, 12.34406, 16.34003],
-    "bow": ['wave', 7, 3, 8.28827, 12.90985, 17.72247],
-    "loop": ['wave', 14, 1, 5.21759, 8.05756, 11.0495],
-    "updown": ['wave', 7, 2, 6.4267, 9.81232, 13.42621],
-    "kite": ['wave', 6.2, 3, 8.2724, 12.43011, 16.83929],
-    "beach": ['wave', 5.4, -3, 7.93121, 11.8222, 15.86151],
-    "apple": ['wave', 4.6, -2, 7.1701, 11.64154, 16.27533],
-    "train": ['return', 8, 5.5, -1, 3.82523, 19.4249, 38.14651],
-    "duck": ['wave', 3, -2, 8.73993, 14.05853, 19.08539],
-    "frog": ['wave', 9, -3, 7.10419, 10.81146, 14.74701],
-    "scoop": ['wave', 3.8, -2, 8.06427, 13.12714, 18.46161],
-    "construction": ['wave', 5.4, -1, 8.03802, 12.63763, 17.47589],
-    "octopus": ['wave', 5.4, 2, 8.89252, 14.31793, 19.89166],
-    "robot": ['wave', 11, -2, 4.88434, 7.77618, 10.75958],
-    "Spiral Groove": ['wave', 11, 1, 7.24152, 11.23322, 15.43121],
-    "Nested Turns": ['wave', 16, -1, 6.21002, 9.86359, 13.70148]
+  const diagonal = Math.PI / 7;
+  const vertical = Math.PI / 2;
+  const trailStyles = {
+    sail:['round',-.35], rainbow:['round',0], stripe:['round',-diagonal], creek:['round',.18],
+    rocket:['round',vertical], hill:['zig',.12], bowl:['round',-.2], bend:['step',vertical],
+    sunny:['round',diagonal], ripple:['round',-.12], swoop:['round',-diagonal], zig:['zig',0],
+    gate:['step',vertical], coil:['spiral',-.9], winding:['round',0], heart:['round',.29],
+    cloud:['round',-.25], rectangular:['step',.05], glider:['zig',-.2], flower:['scallop',0],
+    octagon:['step',diagonal], bubble:['spiral',.9], steps:['step',-diagonal], double:['lobes',0],
+    quick:['round',.22], shell:['spiral',-.1], spark:['zig',.12], corners:['step',0],
+    bow:['round',vertical-.2], loop:['lobes',-.22], updown:['round',vertical+.24],
+    kite:['zig',vertical], beach:['round',-.13], apple:['round',.17], train:['step',vertical],
+    duck:['round',diagonal], frog:['zig',vertical-.17], scoop:['round',-.31],
+    construction:['step',.19], octopus:['spiral',1.45], robot:['step',vertical+.12],
+    'Spiral Groove':['spiral',-1.6], 'Nested Turns':['nested',0]
   };
-  const trailBends = new Map([
-    ...Object.entries(paths),
-    ...themes.map(([,key,path]) => [key,path]),
-    ...carved
-  ].map(([name,path]) => [path,trailRecipes[name]]));
+  const styleByPath = new Map([
+    ...Object.entries(paths), ...themes.map(([,key,path]) => [key,path]), ...carved
+  ].map(([name,path]) => [path,trailStyles[name]]));
 
-  function roundedPolyline(points) {
-    const first = points[0], last = points.at(-1);
-    const rounded = value => value.toFixed(2);
-    let path = 'M '+rounded(first.x)+' '+rounded(first.y);
-    for (let i=1;i<points.length-1;i++) {
-      const point = points[i], next = points[i+1], end = i === points.length-2 ? last :
-        {x:(point.x+next.x)/2,y:(point.y+next.y)/2};
-      path += ' Q '+[point.x,point.y,end.x,end.y].map(rounded).join(' ');
+  function returnRuns(style,passes,pitch,run) {
+    const left = -run/2, right = run/2;
+    const commands = [['M',left,0]];
+    for (let lane=0;lane<passes;lane++) {
+      const y = lane*pitch, direction = lane%2 ? -1 : 1;
+      const x = direction === 1 ? right : left;
+      commands.push(['L',x,y]);
+      if (lane === passes-1) break;
+      if (style === 'step') {
+        const radius = pitch*.29, outside = x+direction*radius;
+        commands.push(['Q',outside,y,outside,y+radius],['L',outside,y+pitch-radius],
+          ['Q',outside,y+pitch,x,y+pitch]);
+      } else {
+        const outside = x+direction*pitch*2/3;
+        commands.push(['C',outside,y,outside,y+pitch,x,y+pitch]);
+      }
     }
-    return path;
+    return commands;
   }
 
-  function sampleTrail(probe, original) {
-    const sample = path => {
-      probe.setAttribute('d',path);
-      const length = probe.getTotalLength(), steps = Math.ceil(length/1.5);
-      return {path,length,points:Array.from({length:steps+1},(_,i) => probe.getPointAtLength(length*i/steps))};
-    };
-    const base = sample(original);
-    const extent = Math.max(...base.points.map(p => Math.max(Math.abs(p.x-50),Math.abs(p.y-50))));
-    if (extent <= 42) return base;
-    const fit = 38/extent;
-    return sample(roundedPolyline(base.points.map(point => ({x:50+(point.x-50)*fit,y:50+(point.y-50)*fit}))));
-  }
-
-  function wavePoints(points, cycles, direction, amplitude) {
-    const first = points[0], last = points.at(-1);
-    const angle = Math.atan2(last.y-first.y,last.x-first.x)+Math.PI/2+direction*Math.PI/4;
-    const x = Math.cos(angle), y = Math.sin(angle);
-    return points.map((point,i) => {
-      const t = i/(points.length-1);
-      const offset = amplitude*Math.sin(Math.PI*t)**2*Math.sin(cycles*2*Math.PI*t);
-      return {x:point.x+offset*x,y:point.y+offset*y};
+  function openSpiral(turns) {
+    // Keep an open center and a constant amount of space between complete turns.
+    const end = turns*2*Math.PI, steps = Math.ceil(end*9);
+    return Array.from({length:steps+1},(_,i) => {
+      const angle = end*(1-i/steps), radius = 8+angle*3.2;
+      return [i ? 'L' : 'M',radius*Math.cos(angle),radius*Math.sin(angle)];
     });
   }
 
-  function returnPoints(base, cut, radius, side, tail) {
-    const index = (1-cut/base.length)*(base.points.length-1);
-    const whole = Math.floor(index), part = index-whole;
-    const a = base.points[whole], b = base.points[whole+1];
-    const end = {x:a.x+(b.x-a.x)*part,y:a.y+(b.y-a.y)*part};
-    const distance = Math.hypot(b.x-a.x,b.y-a.y);
-    const x = (b.x-a.x)/distance, y = (b.y-a.y)/distance;
-    const nx = -y*side, ny = x*side;
-    const points = base.points.slice(0,whole+1);
-    if (part > .00001) points.push(end);
-    const arcSteps = Math.ceil(Math.PI*radius/1.25);
-    for (let i=1;i<=arcSteps;i++) {
-      const turn = Math.PI*i/arcSteps;
-      const forward = radius*Math.sin(turn), across = radius*(1-Math.cos(turn));
-      points.push({x:end.x+x*forward+nx*across,y:end.y+y*forward+ny*across});
+  function zigzagRuns(passes) {
+    const points = Array.from({length:passes+1},(_,i) => [(i%2 ? 1 : -1)*24,i*29]);
+    const nearer = (point,neighbor) => point.map((value,i) => value*.84+neighbor[i]*.16);
+    const commands = [['M',...points[0]]];
+    for (let i=1;i<passes;i++) {
+      const point = points[i];
+      commands.push(['L',...nearer(point,points[i-1])],['Q',...point,...nearer(point,points[i+1])]);
     }
-    const finish = points.at(-1), steps = Math.ceil(tail/1.5);
-    for (let i=1;i<=steps;i++) {
-      const along = i*tail/steps;
-      points.push({x:finish.x-x*along,y:finish.y-y*along});
-    }
-    return points;
+    commands.push(['L',...points.at(-1)]);
+    return commands;
   }
 
+  function nestedTurns(passes) {
+    const pitch = 16, far = 29+(passes-1)*pitch;
+    const points = [[0,0]];
+    for (let lane=0;lane<passes;lane++) {
+      const inset = lane*pitch;
+      if (lane%2) points.push([far-inset,inset],[0,inset]);
+      else points.push([far-inset,inset],[far-inset,far]);
+      if (lane === passes-1) break;
+      if (lane%2) points.push([0,inset+pitch]);
+      else points.push([far-inset-pitch,far]);
+    }
+    const stepToward = (point,next) => {
+      const dx = next[0]-point[0], dy = next[1]-point[1];
+      const trim = 5/Math.hypot(dx,dy);
+      return [point[0]+dx*trim,point[1]+dy*trim];
+    };
+    const commands = [['M',...points[0]]];
+    for (let i=1;i<points.length-1;i++) {
+      const point = points[i];
+      commands.push(['L',...stepToward(point,points[i-1])],['Q',...point,...stepToward(point,points[i+1])]);
+    }
+    commands.push(['L',...points.at(-1)]);
+    return commands;
+  }
+
+  function stackedLoops(count) {
+    // An opening on the side of each oval keeps the exit clear of the incoming run.
+    const commands = [['M',24,-19]];
+    for (let i=0;i<count;i++) {
+      const y = i*82;
+      commands.push(['C',10,y-30,-26,y-29,-28,y-6],['C',-30,y+16,-1,y+31,24,y+19]);
+      if (i < count-1) commands.push(['C',46,y+8,46,y+74,24,y+63]);
+    }
+    return commands;
+  }
+
+  function scallopedPeak(humps) {
+    const steps = humps*16;
+    return Array.from({length:steps+1},(_,i) => {
+      const t = i/steps, angle = Math.PI*(1+t);
+      const radius = 31+5.6*Math.sin(t*humps*2*Math.PI)*Math.sin(t*Math.PI);
+      return [i ? 'L' : 'M',radius*Math.cos(angle),1.25*radius*Math.sin(angle)];
+    });
+  }
+
+  function calibratedTrail(probe,commands,angle,target) {
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const points = commands.map(([command,...coordinates]) => {
+      const rotated = [];
+      for (let i=0;i<coordinates.length;i+=2) {
+        const x = coordinates[i], y = coordinates[i+1];
+        rotated.push(x*cos-y*sin,x*sin+y*cos);
+      }
+      return [command,rotated];
+    });
+    const render = (scale,x,y) => points.map(([command,coordinates]) => command+' '+
+      coordinates.map((value,i) => (value*scale+(i%2 ? y : x)).toFixed(3)).join(' ')).join(' ');
+    probe.setAttribute('d',render(1,0,0));
+    const scale = target/probe.getTotalLength(), box = probe.getBBox();
+    return render(scale,50-scale*(box.x+box.width/2),50-scale*(box.y+box.height/2));
+  }
+
+  function olderTrail(probe,style,angle,age,target) {
+    const passes = 2+Math.floor(Math.max(0,target-49)/79);
+    if (style === 'spiral') return calibratedTrail(probe,openSpiral(1.05+(age-2)*.21),angle,target);
+    if (style === 'nested') {
+      return calibratedTrail(probe,nestedTurns(3+Math.floor(Math.max(0,target-265)/135)),angle,target);
+    }
+    if (style === 'lobes') {
+      return calibratedTrail(probe,stackedLoops(target < 282 ? 2 : 3),angle,target);
+    }
+    if (style === 'scallop') return calibratedTrail(probe,scallopedPeak(age+1),angle,target);
+    const pitch = Math.min(24,78/(passes-1),target*.24);
+    const run = (target-1.48*pitch*(passes-1))/passes;
+    const commands = style === 'zig' ? zigzagRuns(Math.max(3,Math.floor(target/71)+1)) :
+      returnRuns(style,passes,pitch,run);
+    return calibratedTrail(probe,commands,angle,target);
+  }
+
+  // Open the ends of the older loops and tight figures, preserving their age-2 distance.
+  const openBaselines = new Map([
+    [paths.heart,'M 29 73 C 8 53 12 20 32 19 C 40 19 46 27 50 34 C 56 24 66 16 76 21 C 96 30 86 63 68 75'],
+    [paths.glider,'M 15 83 L 42 17 Q 45 12 50 18 L 86 55 Q 90 61 84 64 L 54 80'],
+    [paths.bubble,'M 29 80 C 7 60 17 20 48 20 C 83 19 92 61 67 74 Q 62 77 54 77'],
+    [paths.kite,'M 50 16 L 82 41 L 52 74 L 20 41 L 30 32'],
+[paths.spark,'M 50 13 Q 53 13 61 34 L 84 39 Q 88 40 85 44 L 69 60 L 72 77 Q 73 83 67 81 L 50 71 L 32 81 Q 27 83 28 77 L 31 60 L 15 44 Q 12 40 18 39 L 35 36'],
+[paths.beach,'M 18 64 Q 31 31 46 58 T 78 47 L 88 22']
+  ]);
+  const reworkedBaselines = new Set([paths.zig,paths.double,paths.flower,paths.shell,paths.corners,paths.bow,
+    paths.loop,themes[3][2],carved[0][1],carved[1][1]]);
+
   function trailSeries(probe,original) {
-    const base = sampleTrail(probe,original);
-    const [method,...settings] = trailBends.get(original);
-    const parameters = method === 'return' ? 3 : 2;
-    const paths = [base.path,...settings.slice(parameters).map(amount => {
-      const points = method === 'return' ? returnPoints(base,...settings.slice(0,3),amount) :
-        wavePoints(base.points,...settings.slice(0,2),amount);
-      return roundedPolyline(points);
-    })];
+    probe.setAttribute('d',original);
+    const length = probe.getTotalLength();
+    const [style,angle] = styleByPath.get(original);
+    const sketch = openBaselines.get(original);
+    let base = original;
+    if (sketch) {
+      const commands = sketch.split(/ (?=[MLQC])/).map(segment => {
+        const [type,...coordinates] = segment.split(' ');
+        return [type,...coordinates.map(Number)];
+      });
+      base = calibratedTrail(probe,commands,0,length);
+    } else if (reworkedBaselines.has(original)) {
+      base = olderTrail(probe,style,angle,2,length);
+    }
+    const paths = [base,...[3,4,5].map(age => olderTrail(probe,style,angle,age,length*ageGrowth(age)))];
     const boxes = paths.map(path => {
       probe.setAttribute('d',path);
       return probe.getBBox();
@@ -702,15 +746,23 @@
 
     function buildGuide(lane,trail,mirror,reverse,innerWidth) {
       const {path,bounds} = trail;
-      const route = svg('path',{d:path,class:'neuro-route','stroke-width':innerWidth});
+      const paint = 'neuro-track-paint-'+lane.index;
+      const defs = svg('defs',{});
+      const gradient = svg('linearGradient',{id:paint,gradientUnits:'userSpaceOnUse',
+        x1:bounds.x,y1:bounds.y,x2:bounds.x+bounds.width,y2:bounds.y+bounds.height});
+      for (const [offset,tone] of [['0%','light'],['55%','mid'],['100%','deep']]) {
+        gradient.append(svg('stop',{offset,class:'neuro-paint-'+tone}));
+      }
+      defs.append(gradient);
+      const route = svg('path',{d:path,class:'neuro-route','stroke-width':innerWidth,stroke:'url(#'+paint+')'});
       const group = svg('g',{transform:mirror ? 'translate(100 0) scale(-1 1)' : ''});
       const relief = Math.max(.56,innerWidth/grooveWidths[0]);
       lane.relief = relief;
-      for (const [style,extra,dy] of [['shadow',5,1.5],['rim',4,.75],['wall',2.2,-.55],['inset',.8,-.25]]) {
+      for (const [style,extra,dy] of [['shadow',3.6,.65],['rim',3.2,0],['wall',2,-.38],['inset',.95,.22]]) {
         group.append(svg('path',{d:path,class:'neuro-route-'+style,'stroke-width':innerWidth+relief*extra,transform:'translate(0 '+relief*dy+')'}));
       }
       group.append(route,svg('path',{d:path,class:'neuro-dashes'}));
-      lane.guide.replaceChildren(group);
+      lane.guide.replaceChildren(defs,group);
       lane.frame = trailFrame(bounds,grooveWidths[0]/2+5,mirror);
       const viewBox = viewBoxFor(lane.frame);
       lane.guide.setAttribute('viewBox',viewBox);
