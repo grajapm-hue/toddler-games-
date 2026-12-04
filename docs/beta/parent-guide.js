@@ -111,16 +111,19 @@
     },
     neuro: {
       title: 'Little Hands Neuro Gym',
-      intro: 'Follow two bright paths from their dots to their stars. Choose an age to open eight different exercises.',
+      intro: 'Trace carved trails, match pictures and colors, or make your own glowing art on two separate boards.',
       play: [
-        ['Follow the left and right trails', '[data-neuro-lane] .neuro-hand', 'Start on either side at its warm yellow dot. On a touchscreen use one finger per side, or trace one side at a time with a finger or mouse.'],
-        ['Keep a hand on each side', '[data-neuro-lane] .neuro-hand', 'The wide space and vertical line divide the paths. Each finger draws on the side where it started. Lift and start again at the moving dot if you need to.'],
-        ['Watch the two hands', required('#show-me'), 'Tap Demo to see both paths traced here. Tap anywhere to return to your drawing.']
+        ['Follow a carved trail', '.neuro-start-label,.neuro-finish-label', 'Touch Start and follow the groove to Finish. The paint fills the groove as your finger or mouse advances. Across the divider, each finger stays on its starting side until it lifts.'],
+        ['Trace together or opposite', options('#neuro-mode'), 'Parallel Trails starts in the same direction. Opposite Trails starts on different ends. Pick Carved Trails to explore more shapes, including spirals at ages 4 and 5.'],
+        ['Tap matching pictures and colors', options('#neuro-mode'), 'In Picture Pairs, tap the same picture on both boards. In Color Ladder, use the highlighted middle rung to choose one color on each side. Tap together with two fingers or one side at a time.'],
+        ['Watch the two hands', required('#show-me'), 'Tap Demo to see the current activity. Tap anywhere to return to play.']
       ],
       tools: [
-        ['Choose an exercise', [options('#neuro-exercise'),'#neuro-previous','#neuro-next'], 'Pick a path pair, or use the arrows to browse the current age’s exercises.'],
-        ['Rainbow or Lane colors', '#neuro-rainbow', 'Rainbow changes the glow as you draw. Lane colors gives each side its own color.'],
-        ['Undo and New', ['#neuro-undo',required('#again')], 'Undo removes the latest stroke. New restarts this exercise.']
+        ['Choose an exercise', [options('#neuro-exercise'),'#neuro-previous','#neuro-next'], 'Pick a trail, a picture theme or a ladder level. The arrows browse the choices.'],
+        ['Choose colors and a board', [options('.neuro-color select'),options('#neuro-background')], 'Choose a Brush color for each side, including Rainbow. White and Dark change the board surface.'],
+        ['Make a Dot Beam or Line Beam', options('.neuro-brush'), 'Choose Free Create. For Dot Beam, press to make a dot, then keep holding as you drag. For Line Beam, draw a path and lift, then draw another path to spread light between them. The left and right tools work independently.'],
+        ['Set Left or Set Right', ['.neuro-set','.neuro-flat'], 'Set either drawing to freeze it. Drag sideways to spin or up and down to tilt it. Each set board turns independently. Tap 0° to straighten it or Edit to draw again.'],
+        ['Undo and New', ['#neuro-undo',required('#again')], 'Undo removes the latest editable drawing stroke. New restarts the activity.']
       ]
     },
     studio: {

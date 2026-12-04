@@ -76,180 +76,386 @@
     }).join(' ');
   }
 
+
+  const artwork = './game-book-art/v347/neuro-gym/';
+  const themes = [
+    ['Apple Orchard','apple','M 49 15 C 20 24 22 34 52 43 S 82 66 44 79'],
+    ['Choo-Choo Tracks','train','M 50 15 V 80'],
+    ['Duck Puddle Taps','duck','M 60 15 Q 34 29 60 43 T 60 79'],
+    ['Frog Pond Hops','frog','M 40 15 Q 23 23 62 32 T 42 46 T 64 63 T 43 79'],
+    ['Ice Cream Scoops','scoop','M 48 15 C 82 24 78 39 48 49 S 29 74 52 79'],
+    ['Construction Trail','construction','M 32 15 C 88 17 81 44 53 48 S 11 71 65 79'],
+    ['Octopus Swirls','octopus','M 48 15 C 82 16 93 41 61 39 C 33 37 40 61 71 57 C 89 56 88 78 50 80'],
+    ['Robot Repair','robot','M 32 16 H 71 Q 78 16 78 24 V 37 Q 78 45 71 45 H 41 Q 34 45 34 53 V 72 Q 34 80 42 80 H 72']
+  ];
+  const carved = [
+    ['Spiral Groove','M 80 57 C 81 82 47 89 27 73 C 9 58 16 29 36 21 C 55 12 77 25 75 43 C 75 58 57 68 45 59 C 35 51 41 38 51 39'],
+    ['Nested Turns','M 22 83 V 27 Q 22 18 31 18 H 79 Q 87 18 87 26 Q 87 34 79 34 H 43 Q 37 34 37 40 V 74 Q 37 82 45 82 Q 53 82 53 74 V 54 Q 53 48 59 48 H 76 Q 84 48 84 56 Q 84 64 76 64 H 68 V 78']
+  ];
+  const palette = [
+    ['Rainbow','rainbow'], ['Mint','#00cbac'], ['Pink','#ed489e'], ['Blue','#3d7ffc'],
+    ['Gold','#f5ac14'], ['Purple','#9455f6'], ['Red','#f44358'], ['Green','#2cbc67']
+  ];
+  const ocean = ['Starfish','Crab','Seahorse','Sea Urchin','Stingray','Pufferfish','Squid','Sea Turtle'];
+  const matchingThemes = [
+    ['Ocean Friends',...ocean],
+    ['Orchard','apple','scoop','frog','duck','octopus','train','robot','construction'],
+    ['Pond Friends','frog','duck','octopus','apple','scoop','robot','train','construction'],
+    ['Toy Workshop','robot','train','construction','octopus','duck','frog','scoop','apple']
+  ];
+  const ladderColors = palette.slice(1).filter(([name]) => ['Blue','Gold','Red','Green'].includes(name));
+  const matchLabels = Object.fromEntries([...themes.map(([name,key]) => [key,name]),...ocean.map(name => [name,name])]);
+  const spriteIndexes = new Map(themes.map(([,key],index) => [key,index]));
+  function decorate(element,pack,key,side) {
+    const oceanIndex = ocean.indexOf(key);
+    if (oceanIndex !== -1) {
+      element.style.setProperty('--sprite-art','url('+artwork+'ocean-characters.webp)');
+      element.style.setProperty('--sprite-size','400% 200%');
+      element.style.setProperty('--sprite-column',(oceanIndex%4)*100/3+'%');
+      element.style.setProperty('--sprite-row',oceanIndex<4 ? '0%' : '100%');
+      return;
+    }
+    element.style.setProperty('--sprite-art','url('+artwork+pack+'-characters.webp)');
+    element.style.setProperty('--sprite-column',spriteIndexes.get(key)*100/(themes.length-1)+'%');
+    element.style.setProperty('--sprite-row',side ? '100%' : '0%');
+  }
+  const clamp = (n,low,high) => Math.max(low,Math.min(n,high));
+  const modes = [
+    ['trace','Carved Trails'], ['together','Parallel Trails'], ['opposite','Opposite Trails'],
+    ['match','Picture Pairs'], ['ladder','Color Ladder'], ['free','Free Create']
+  ];
+
   function mount({scene, hint, feedback, celebrate, demoState}) {
     const room = document.createElement('section');
     room.id = 'neuro-room';
     room.hidden = true;
-    room.setAttribute('aria-label', 'Little Hands Neuro Gym');
+    room.setAttribute('aria-label','Little Hands Neuro Gym');
     room.innerHTML =
       '<div class="neuro-tools" role="group" aria-label="Neuro Gym tools">' +
-        '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise">‹</button>' +
+        '<select id="neuro-mode" aria-label="Activity type"></select>' +
+        '<div class="neuro-pages"><button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise">‹</button>' +
         '<select id="neuro-exercise" aria-label="Choose an exercise"></select>' +
-        '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise">›</button>' +
-        '<button id="neuro-rainbow" class="soft-button" type="button" aria-pressed="true">Rainbow</button>' +
+        '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise">›</button></div>' +
+        '<label id="neuro-paper"><span>Board</span><select id="neuro-background" aria-label="Board background"><option value="white">White</option><option value="dark">Dark</option></select></label>' +
         '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
       '</div>' +
       '<div class="neuro-pair">' +
         '<section class="neuro-lane" data-neuro-lane="left" aria-label="Left hand drawing board"></section>' +
-        '<div class="neuro-divider" aria-hidden="true"></div>' +
+        '<div class="neuro-divider"><div class="neuro-steps" hidden></div></div>' +
         '<section class="neuro-lane" data-neuro-lane="right" aria-label="Right hand drawing board"></section>' +
       '</div>';
     scene.before(room);
     const $ = id => room.querySelector('#neuro-' + id);
     const picker = $('exercise');
+    const pageButtons = picker.parentElement;
+    const steps = room.querySelector('.neuro-steps');
     const renderer = window.SaNaStudioBeams;
-    const contacts = new Map();
-    const history = [];
-    const selectedByAge = new Map();
+    const contacts = new Map(), history = [], freeHistory = [], selectedExercises = new Map();
     const lanes = [...room.querySelectorAll('.neuro-lane')].map((element, index) => {
-      const badge = document.createElement('span');
-      badge.className = 'neuro-hand';
-      badge.textContent = index ? 'Right' : 'Left';
-      badge.setAttribute('role','status');
-      const guide = svg('svg', {viewBox:'0 0 100 100', 'aria-hidden':'true'});
-      const ink = document.createElement('canvas');
-      const sample = document.createElement('canvas');
-      ink.className = 'neuro-ink';
-      sample.className = 'neuro-sample';
-      ink.setAttribute('aria-hidden','true');
-      sample.setAttribute('aria-hidden','true');
-      element.append(guide, ink, sample, badge);
+      const side = index ? 'Right' : 'Left';
+      element.innerHTML =
+        '<header class="neuro-lane-tools"><strong class="neuro-hand" role="status"></strong>' +
+          '<label class="neuro-color"><i aria-hidden="true"></i><select aria-label="' + side + ' brush color"></select></label>' +
+          '<select class="neuro-brush" aria-label="' + side + ' drawing tool"><option value="pen">Glow Pen</option><option value="dot">Dot Beam</option><option value="line">Line Beam</option></select>' +
+          '<button class="neuro-set" type="button" aria-pressed="false"></button>' +
+          '<button class="neuro-flat" type="button" aria-label="Reset ' + side.toLowerCase() + ' spin and tilt">0°</button></header>' +
+        '<div class="neuro-board"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
+          '<canvas class="neuro-sample" aria-hidden="true"></canvas><div class="neuro-targets" hidden></div></div>';
+      const find = name => element.querySelector('.neuro-' + name);
+      const board = find('board'), ink = find('ink'), sample = find('sample');
+      const guide = svg('svg',{viewBox:'0 0 100 100','aria-hidden':'true'});
+      const markers = svg('svg',{viewBox:'0 0 100 100','aria-hidden':'true'});
+      board.insertBefore(guide,ink);
+      board.insertBefore(markers,find('targets'));
+      const color = find('color'), chooser = color.querySelector('select');
+      chooser.replaceChildren(...palette.map(([name,value]) => new Option(name,value)));
+      const lane = {
+        index, side, element, board, ink, sample, guide, markers, color, chooser, badge:find('hand'),
+        brush:find('brush'), set:find('set'), flat:find('flat'), motif:find('motif'), targets:find('targets'),
+        progress:0, strokes:[], freeStrokes:[], activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
+      };
       element.style.setProperty('--lane-color', colors[index]);
-      return {element, badge, guide, ink, sample, index, checkpoints:[], progress:0, strokes:[]};
+      chooser.addEventListener('change',() => {
+        color.style.setProperty('--ink-swatch',chooser.value === 'rainbow' ? 'conic-gradient(#ff6684,#ffde65,#2edabb,#6b83ff,#ff6684)' : chooser.value);
+        lane.activeBeam = null;
+      });
+      return lane;
     });
-    let age = 2;
-    let exercise = 0;
-    let rainbow = true;
-    let demo = null;
+    let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null;
+    $('mode').replaceChildren(...modes.map(([value,label]) => new Option(label,value)));
+    const tracing = () => ['trace','together','opposite'].includes(mode);
+    const tapping = () => mode === 'match' || mode === 'ladder';
 
-    function clearCanvas(canvas) {
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    function exercises() {
+      if (mode === 'trace') {
+        return books[age].map(([label,left,right]) => [label,paths[left],paths[right ?? left],true]).concat(
+          age >= 4 ? carved.map(([label,path]) => [label,path,path,true]) : []
+        );
+      }
+      if (mode === 'together' || mode === 'opposite') {
+        const first = (age - 2) * 2;
+        return [...themes.slice(first),...themes.slice(0,first)].map(([label,key,path]) => [
+          label,path,path,mode === 'opposite',key
+        ]);
+      }
+      if (mode === 'match') return matchingThemes;
+      if (mode === 'ladder') return [['Level 1'],['Level 2'],['Level 3']];
+      return [];
     }
 
-    function drawSegment(canvas, from, to, brush) {
+    function pointOnBoard(canvas, point) {
+      const w = canvas.clientWidth, h = canvas.clientHeight, edge = Math.min(w,h);
+      return {x:(w - edge) / 2 + point.x * edge / 100,y:(h - edge) / 2 + point.y * edge / 100};
+    }
+
+    function clearCanvas(canvas) {
+      canvas.getContext('2d').clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+    }
+
+    function makeBrush(lane) {
+      const hue = lane.index ? 320 : 165;
+      return {startHue:hue,hue,distance:0,rainbow:lane.chooser.value === 'rainbow',color:lane.chooser.value};
+    }
+
+    function drawSegment(canvas, from, to, brush, guided) {
       const ctx = canvas.getContext('2d');
-      const width = Math.max(4, Math.min(10, canvas.clientWidth * .045));
+      const width = guided ? Math.min(canvas.clientWidth,canvas.clientHeight) * brush.width / 100 : clamp(canvas.clientWidth * .034,5,13);
+      if (!width) return;
+      if (!guided) {
+        if (brush.rainbow) brush.hue = renderer.rainbowStroke(ctx,from.x,from.y,to.x,to.y,width,brush.hue,true);
+        else renderer.solidStroke(ctx,from.x,from.y,to.x,to.y,width,brush.color,true);
+        return;
+      }
+      const colorAt = offset => 'hsl(' + ((brush.startHue + (brush.distance + offset) * 2.8) % 360) + ' 90% 49%)';
+      const distance = Math.hypot(to.x-from.x,to.y-from.y);
+      let fill = brush.color;
       if (brush.rainbow) {
-        brush.hue = renderer.rainbowStroke(ctx, from.x, from.y, to.x, to.y, width, brush.hue, true);
-      } else {
-        renderer.solidStroke(ctx, from.x, from.y, to.x, to.y, width, brush.color, true);
+        fill = ctx.createLinearGradient(from.x,from.y,to.x,to.y);
+        fill.addColorStop(0,colorAt(0));
+        fill.addColorStop(1,colorAt(distance));
+      }
+      renderer.solidStroke(ctx,from.x,from.y,to.x,to.y,width,fill,false);
+      ctx.globalAlpha = .68;
+      renderer.solidStroke(ctx,from.x,from.y-width*.13,to.x,to.y-width*.13,width*.25,'#ffffff',false);
+      ctx.globalAlpha = 1;
+      brush.distance += distance;
+    }
+
+    function paintRoute(canvas,lane,from,to,brush) {
+      for (let i = from + 1; i <= to; i++) {
+        drawSegment(canvas,pointOnBoard(canvas,lane.geometry[i-1]),pointOnBoard(canvas,lane.geometry[i]),brush,true);
       }
     }
 
+    function normalPoint(canvas, point) {
+      return {x:point.x * canvas.clientWidth,y:point.y * canvas.clientHeight};
+    }
+
+    function paintFreeSegment(canvas,operation,previous,next,index) {
+      const from = previous || {x:next.x+.05,y:next.y};
+      drawSegment(canvas,from,next,operation,false);
+      const reference = operation.reference;
+      if (!reference?.length || (operation.tool === 'dot' && index === 0)) return;
+      const anchor = reference[operation.tool === 'dot' ? 0 : Math.min(index,reference.length-1)];
+      if (anchor) renderer.bridge(canvas.getContext('2d'),normalPoint(canvas,anchor),next,operation.hue,operation.color,operation.rainbow);
+    }
+
     function redraw(lane) {
-      const {ink} = lane;
-      clearCanvas(ink);
-      for (const stroke of lane.strokes) {
-        const brush = {...stroke, hue:stroke.startHue};
-        let previous = null;
-        for (const point of stroke.points) {
-          if (!point) { previous = null; continue; }
-          const next = {x:point.x * ink.clientWidth, y:point.y * ink.clientHeight};
-          drawSegment(ink, previous || {x:next.x + .05, y:next.y}, next, brush);
-          previous = next;
+      clearCanvas(lane.ink);
+      if (tracing()) {
+        for (const stroke of lane.strokes) paintRoute(lane.ink,lane,stroke.from,stroke.to,{...stroke.brush,distance:0});
+      } else if (mode === 'free') {
+        for (const stroke of lane.freeStrokes) {
+          const operation = {...stroke,hue:stroke.startHue};
+          let previous = null;
+          stroke.points.forEach((point,index) => {
+            if (!point) { previous = null; return; }
+            const next = normalPoint(lane.ink,point);
+            paintFreeSegment(lane.ink,operation,previous,next,index);
+            previous = next;
+          });
         }
       }
     }
 
     function resize() {
       if (room.hidden) return;
-      for (const contact of contacts.values()) {
-        if (contact.last) contact.stroke.points.push(null);
-        contact.last = null;
-      }
       for (const lane of lanes) {
-        for (const canvas of [lane.ink, lane.sample]) {
-          const scale = Math.min(window.devicePixelRatio || 1, 2);
-          const width = Math.round(canvas.clientWidth * scale);
-          const height = Math.round(canvas.clientHeight * scale);
+        let changed = false;
+        for (const canvas of [lane.ink,lane.sample]) {
+          const scale = Math.min(window.devicePixelRatio || 1,2);
+          const width = Math.round(canvas.clientWidth * scale), height = Math.round(canvas.clientHeight * scale);
           if (!width || !height || (canvas.width === width && canvas.height === height && canvas.dataset.ready)) continue;
           canvas.width = width;
           canvas.height = height;
-          canvas.getContext('2d').setTransform(scale, 0, 0, scale, 0, 0);
+          canvas.getContext('2d').setTransform(scale,0,0,scale,0,0);
           canvas.dataset.ready = 'true';
+          changed = true;
         }
-        redraw(lane);
+        if (changed) {
+          for (const contact of contacts.values()) {
+            if (contact.lane !== lane) continue;
+            if (contact.stroke?.points && contact.last) contact.stroke.points.push(null);
+            contact.last = null;
+          }
+          redraw(lane);
+        }
       }
     }
 
-    function clearContacts() {
-      for (const [id, contact] of contacts) {
-        finishContact(id,contact);
-        if (contact.lane.ink.hasPointerCapture(id)) contact.lane.ink.releasePointerCapture(id);
-      }
+    function endpointLabel(marker,point,text,below) {
+      const x = clamp(point.x,16,84), y = clamp(point.y + (below ? 12 : -12),7,93);
+      const box = svg('rect',{x:x-15,y:y-4.6,width:30,height:9.2,rx:4.6});
+      const label = svg('text',{x,y:y+.2,'text-anchor':'middle','dominant-baseline':'central'});
+      label.textContent = text;
+      marker.append(box,label);
     }
 
-    function buildGuide(lane, path, mirror) {
-      const route = svg('path', {d:path, 'stroke-width':age === 2 ? 14 : 11});
-      const group = svg('g', {transform:mirror ? 'translate(100 0) scale(-1 1)' : ''});
-      route.classList.add('neuro-route');
-      const edge = route.cloneNode();
-      edge.classList.replace('neuro-route', 'neuro-route-edge');
-      edge.setAttribute('stroke-width', Number(route.getAttribute('stroke-width')) + 2);
-      const dashes = svg('path', {d:path, class:'neuro-dashes'});
-      group.append(edge,route,dashes);
+    function buildGuide(lane,path,mirror,reverse,innerWidth) {
+      const route = svg('path',{d:path,class:'neuro-route','stroke-width':innerWidth});
+      const group = svg('g',{transform:mirror ? 'translate(100 0) scale(-1 1)' : ''});
+      for (const [style,extra,dy] of [['shadow',5,1.5],['rim',4,.75],['wall',2.2,-.55],['inset',.8,-.25]]) {
+        group.append(svg('path',{d:path,class:'neuro-route-'+style,'stroke-width':innerWidth+extra,transform:'translate(0 '+dy+')'}));
+      }
+      group.append(route,svg('path',{d:path,class:'neuro-dashes'}));
       lane.guide.replaceChildren(group);
-      const length = route.getTotalLength();
-      const count = age + 8;
-      lane.route = route;
-      lane.mirror = mirror;
-      lane.checkpoints = Array.from({length:count}, (_, index) => {
-        const p = route.getPointAtLength(length * index / (count - 1));
-        return {x:mirror ? 100 - p.x : p.x, y:p.y};
+      const length = route.getTotalLength(), samples = Math.ceil(length / .75);
+      lane.geometry = Array.from({length:samples+1},(_,i) => {
+        const p = route.getPointAtLength(length * (reverse ? samples-i : i) / samples);
+        return {x:mirror ? 100-p.x : p.x,y:p.y};
       });
-      const first = lane.checkpoints[0], last = lane.checkpoints.at(-1);
-      const marker = svg('circle', {cx:first.x, cy:first.y, r:5.2, class:'neuro-start'});
-      const finish = svg('polygon', {points:star(last), class:'neuro-finish'});
-      lane.guide.append(finish,marker);
-      lane.marker = marker;
+      lane.grooveWidth = innerWidth;
+      lane.route = route;
+      const first = lane.geometry[0], last = lane.geometry.at(-1);
+      const start = svg('g',{class:'neuro-endpoint neuro-start-label'});
+      start.append(svg('circle',{cx:first.x,cy:first.y,r:4.1,class:'neuro-start'}));
+      endpointLabel(start,first,'Start',first.y > 55);
+      const finish = svg('g',{class:'neuro-endpoint neuro-finish-label'});
+      finish.append(svg('polygon',{points:star(last),class:'neuro-finish'}));
+      endpointLabel(finish,last,'Finish',last.y >= first.y);
+      lane.marker = svg('circle',{r:2.55,class:'neuro-waypoint'});
+      lane.markers.replaceChildren(start,finish,lane.marker);
     }
 
     function updateBadge(lane) {
-      const done = lane.progress === lane.checkpoints.length;
+      const done = tracing() && lane.progress >= lane.geometry.length-1;
       lane.element.toggleAttribute('data-complete',done);
-      const label = (lane.index ? 'Right' : 'Left') + (done ? ' ✓' : '');
-      if (lane.badge.textContent !== label) lane.badge.textContent = label;
-      const waypoint = lane.checkpoints[lane.progress];
-      if (waypoint) {
-        lane.marker.setAttribute('cx',waypoint.x);
-        lane.marker.setAttribute('cy',waypoint.y);
-      }
-      lane.marker.setAttribute('visibility',done ? 'hidden' : 'visible');
+      lane.badge.textContent = lane.side + (done ? ' ✓' : '');
+      const waypoint = lane.geometry[lane.progress];
+      if (!tracing() || !waypoint) return;
+      lane.marker.setAttribute('cx',waypoint.x);
+      lane.marker.setAttribute('cy',waypoint.y);
+      lane.marker.setAttribute('visibility',done || lane.progress === 0 ? 'hidden' : 'visible');
     }
 
     function instructions() {
-      hint('Neuro Gym · Follow the dots to the stars.');
+      if (tracing()) hint(mode === 'opposite' ? 'Trace from Start to Finish in opposite directions.' : 'Follow each carved trail from Start to Finish.');
+      else if (mode === 'match') hint(pairGame.done ? 'All pictures matched!' : 'Find the same picture on both sides. Tap the pair!');
+      else if (mode === 'ladder') hint(pairGame.done ? 'You climbed the whole Color Ladder!' : 'Match the two colors shown on the next rung.');
+      else hint('Draw on either side. Use Set Left or Set Right to freeze and drag to turn.');
     }
 
-    function setExercise(index) {
+    function finishContact(id,contact) {
+      contacts.delete(id);
+      const {lane,stroke} = contact;
+      if (!stroke) return;
+      if (stroke.points) {
+        if (stroke.tool === 'line') lane.activeBeam = stroke.reference ? null : stroke.points.filter(Boolean);
+      } else if (stroke.to <= stroke.from) {
+        lane.strokes.pop();
+        return;
+      }
+      (stroke.points ? freeHistory : history).push(contact);
+      updateUndo();
+    }
+
+    function clearContacts(side) {
+      for (const [id,contact] of contacts) {
+        if (side && side !== contact.lane) continue;
+        finishContact(id,contact);
+        if (contact.lane.board.hasPointerCapture(id)) contact.lane.board.releasePointerCapture(id);
+      }
+    }
+
+    function updateUndo() {
+      $('undo').disabled = mode === 'free'
+        ? !lanes.some(lane => !lane.frozen && lane.freeStrokes.length)
+        : !tracing() || !history.length;
+    }
+
+    function updateTurn(lane) {
+      lane.ink.style.transform = 'perspective(660px) rotateY('+lane.spin+'deg) rotateX('+lane.tilt+'deg)';
+      lane.element.toggleAttribute('data-frozen',lane.frozen);
+      lane.set.setAttribute('aria-pressed',String(lane.frozen));
+      lane.set.textContent = (lane.frozen ? 'Edit ' : 'Set ') + lane.side;
+      lane.brush.disabled = lane.frozen;
+      lane.flat.disabled = !lane.frozen || (!lane.spin && !lane.tilt);
+    }
+
+    function resetFree(lane) {
+      lane.freeStrokes.length = 0;
+      lane.activeBeam = null;
+      lane.spin = lane.tilt = 0;
+      lane.frozen = false;
+      updateTurn(lane);
+    }
+
+    function setExercise(index,resetCreation = false) {
       stopDemo(false);
       clearContacts();
       exercise = index;
-      selectedByAge.set(age, index);
+      const list = exercises();
+      selectedExercises.set(age+':'+mode,index);
       picker.value = String(index);
       $('previous').disabled = index === 0;
-      $('next').disabled = index === books[age].length - 1;
+      $('next').disabled = index >= list.length-1;
       history.length = 0;
-      $('undo').disabled = true;
-      const [, left, right = left] = books[age][index];
+      if (resetCreation) freeHistory.length = 0;
+      pairGame = null;
       for (const lane of lanes) {
         lane.progress = 0;
         lane.strokes.length = 0;
-        buildGuide(lane, paths[lane.index ? right : left], lane.index === 1);
+        lane.geometry = [];
+        lane.guide.replaceChildren();
+        lane.markers.replaceChildren();
+        lane.motif.hidden = true;
+        lane.targets.hidden = !tapping();
+        if (resetCreation) resetFree(lane);
+        if (tracing()) {
+          const [,left,right,mirror,motif] = list[index];
+          const narrow = mode === 'trace' && index >= books[age].length;
+          buildGuide(lane,lane.index ? right : left,mirror && lane.index === 1,
+            mode === 'opposite' && lane.index === 1,narrow ? 6.4 : age === 2 ? 11 : 9);
+          if (motif) {
+            decorate(lane.motif,mode,motif,lane.index);
+            lane.motif.hidden = false;
+          }
+        }
         updateBadge(lane);
       }
+      if (tapping()) setupPairs();
+      steps.hidden = mode !== 'ladder';
       resize();
+      lanes.forEach(redraw);
+      updateUndo();
       instructions();
     }
 
+    function chooseMode(nextMode,resetCreation = false) {
+      mode = nextMode;
+      room.dataset.mode = mode;
+      $('mode').value = mode;
+      const list = exercises();
+      pageButtons.hidden = !list.length;
+      picker.replaceChildren(...list.map(([label],index) => new Option(label,index)));
+      setExercise(clamp(selectedExercises.get(age+':'+mode) ?? 0,0,Math.max(0,list.length-1)),resetCreation);
+    }
+
     function start(nextAge) {
+      const restarting = !room.hidden || nextAge !== age;
       room.hidden = false;
-      if (age !== nextAge || !picker.options.length) {
-        age = nextAge;
-        picker.replaceChildren(...books[age].map(([label], index) => new Option((index + 1) + '. ' + label, index)));
-      }
-      setExercise(selectedByAge.get(age) ?? 0);
+      age = nextAge;
+      chooseMode(mode,restarting && mode === 'free');
     }
 
     function leave() {
@@ -258,104 +464,257 @@
       room.hidden = true;
     }
 
-    function guidePoint(ink, x, y) {
-      const w = ink.clientWidth, h = ink.clientHeight, edge = Math.min(w,h);
-      return {x:(x - (w - edge) / 2) * 100 / edge, y:(y - (h - edge) / 2) * 100 / edge};
-    }
-
-    function trackProgress(lane, from, to) {
-      if (lane.progress === lane.checkpoints.length) return;
-      const a = guidePoint(lane.ink, from.x, from.y), b = guidePoint(lane.ink, to.x, to.y);
-      const count = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
-      const tolerance = age === 2 ? 11 : 9;
-      let advanced = false;
-      for (let i = 1; i <= count; i++) {
-        const point = lane.checkpoints[lane.progress];
-        if (!point) break;
-        const x = a.x + (b.x - a.x) * i / count, y = a.y + (b.y - a.y) * i / count;
-        if (Math.hypot(x - point.x,y - point.y) <= tolerance) {
-          lane.progress++;
-          advanced = true;
-        }
+    function advanceTrail(contact, point) {
+      const {lane,stroke} = contact;
+      const edge = Math.min(lane.ink.clientWidth,lane.ink.clientHeight);
+      const origin = pointOnBoard(lane.ink,{x:0,y:0});
+      const x = (point.x-origin.x)*100/edge, y = (point.y-origin.y)*100/edge;
+      const tolerance = Math.max(lane.grooveWidth * (age === 2 ? .93 : .77),4.8);
+      const current = lane.progress, end = lane.geometry.length-1;
+      let nearest = current, distance = Infinity;
+      const first = contact.engaged ? current : Math.max(0,current-12);
+      const last = contact.engaged ? Math.min(end,current+Math.ceil(tolerance/.75)+3) : current;
+      for (let i = first; i <= last; i++) {
+        const p = lane.geometry[i], d = Math.hypot(x-p.x,y-p.y);
+        if (d < distance) { distance = d; nearest = i; }
       }
-      if (!advanced) return;
+      if (distance > tolerance) {
+        contact.engaged = false;
+        return;
+      }
+      contact.engaged = true;
+      if (nearest <= current) return;
+      if (end-nearest <= 1) nearest = end;
+      paintRoute(lane.ink,lane,current,nearest,stroke.brush);
+      lane.progress = stroke.to = nearest;
       updateBadge(lane);
-      if (lane.progress !== lane.checkpoints.length) return;
-      if (lanes.every(side => side.progress === side.checkpoints.length)) {
+      if (nearest !== end) return;
+      if (lanes.every(side => side.progress === side.geometry.length-1)) {
         hint('Both stars lit up! Try another exercise.');
         celebrate();
-      } else {
-        hint('One star lit up! Try the other side.');
-      }
+      } else hint('One star lit up! Try the other side.');
     }
 
-    function addPoint(contact, event) {
-      const lane = contact.lane, canvas = lane.ink, box = canvas.getBoundingClientRect();
-      // A captured contact remains owned by its starting side until it lifts.
-      // Break its stroke at the boundary before it can enter the middle or other side.
+    function applyPointer(contact,event) {
+      const {lane,stroke} = contact, box = lane.board.getBoundingClientRect();
+      // Keep pointer ownership and the input bounds independent of art transforms.
       if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom) {
-        if (contact.last) contact.stroke.points.push(null);
+        if (contact.last && stroke?.points) stroke.points.push(null);
+        contact.engaged = false;
         contact.last = null;
         return;
       }
-      const point = {x:event.clientX - box.left, y:event.clientY - box.top};
-      if (contact.last && Math.hypot(point.x - contact.last.x, point.y - contact.last.y) < .75) return;
-      const previous = contact.last || {x:point.x + .05, y:point.y};
-      contact.stroke.points.push({x:point.x / box.width, y:point.y / box.height});
-      drawSegment(canvas, previous, point, contact.stroke);
-      trackProgress(lane, previous, point);
+      const point = {x:event.clientX-box.left,y:event.clientY-box.top};
+      const previous = contact.last;
+      if (previous && Math.hypot(point.x-previous.x,point.y-previous.y) < .75) return;
+      if (!stroke) {
+        if (previous) {
+          lane.spin = clamp(lane.spin+(point.x-previous.x)*.75,-75,75);
+          lane.tilt = clamp(lane.tilt-(point.y-previous.y)*.75,-65,65);
+          updateTurn(lane);
+        }
+      } else if (stroke.points) {
+        stroke.points.push({x:point.x/box.width,y:point.y/box.height});
+        paintFreeSegment(lane.ink,stroke,previous,point,stroke.points.length-1);
+      } else {
+        const samples = previous ? Math.max(1,Math.ceil(Math.hypot(point.x-previous.x,point.y-previous.y)/Math.max(2,Math.min(box.width,box.height)*.018))) : 1;
+        for (let i = 1; i <= samples; i++) {
+          const start = previous || point;
+          advanceTrail(contact,{x:start.x+(point.x-start.x)*i/samples,y:start.y+(point.y-start.y)*i/samples});
+        }
+      }
       contact.last = point;
     }
 
-    function finishContact(id, contact) {
-      contacts.delete(id);
-      history.push(contact);
-      $('undo').disabled = false;
-    }
-
     for (const lane of lanes) {
-      lane.ink.addEventListener('pointerdown', event => {
-        if (demo || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
-        const hue = lane.index ? 320 : 165;
-        const stroke = {points:[], before:lane.progress, startHue:hue, hue, rainbow, color:colors[lane.index]};
-        const contact = {lane, stroke, last:null};
+      lane.set.addEventListener('click',() => {
+        clearContacts(lane);
+        lane.frozen = !lane.frozen;
+        lane.activeBeam = null;
+        if (!lane.frozen) lane.spin = lane.tilt = 0;
+        updateTurn(lane);
+        updateUndo();
+        hint(lane.frozen ? lane.side+' set. Drag sideways to spin or up and down to tilt.' : lane.side+' ready to draw.');
+      });
+      lane.flat.addEventListener('click',() => {
+        lane.spin = lane.tilt = 0;
+        updateTurn(lane);
+      });
+      lane.brush.addEventListener('change',() => {
+        lane.activeBeam = null;
+        hint(lane.brush.value === 'dot' ? 'Touch to place a dot. Keep dragging to spread light from it.' :
+          lane.brush.value === 'line' ? 'Draw a line and lift. Draw a second path to spread light between them.' : 'Draw freely with the glow pen.');
+      });
+      lane.board.addEventListener('pointerdown',event => {
+        if (demo || tapping() || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
+        event.preventDefault();
+        const contact = {lane,stroke:null,last:null,engaged:false};
+        if (tracing()) {
+          if (lane.progress === lane.geometry.length-1) return;
+          const brush = {...makeBrush(lane),width:lane.grooveWidth*.72};
+          lane.strokes.push(contact.stroke = {from:lane.progress,to:lane.progress,brush});
+        } else if (!lane.frozen) {
+          const tool = lane.brush.value, box = lane.board.getBoundingClientRect();
+          const anchor = {x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height};
+          const reference = tool === 'line' ? lane.activeBeam : tool === 'dot' ? [anchor] : null;
+          lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[]});
+        }
         contacts.set(event.pointerId,contact);
-        lane.strokes.push(stroke);
-        try { lane.ink.setPointerCapture(event.pointerId); } catch { /* Synthetic input can lack capture. */ }
-        addPoint(contact,event);
+        try { lane.board.setPointerCapture(event.pointerId); } catch { /* Synthetic pointers may lack active capture. */ }
+        applyPointer(contact,event);
         feedback();
       });
-      lane.ink.addEventListener('pointermove', event => {
+      lane.board.addEventListener('pointermove',event => {
         const contact = contacts.get(event.pointerId);
-        if (!contact || contact.lane !== lane) return;
+        if (contact?.lane !== lane) return;
         const samples = event.getCoalescedEvents?.();
-        for (const sample of samples?.length ? samples : [event]) addPoint(contact,sample);
+        for (const sample of samples?.length ? samples : [event]) applyPointer(contact,sample);
       });
       for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-        lane.ink.addEventListener(type, event => {
+        lane.board.addEventListener(type,event => {
           const contact = contacts.get(event.pointerId);
-          if (!contact || contact.lane !== lane) return;
-          finishContact(event.pointerId,contact);
+          if (contact?.lane === lane) finishContact(event.pointerId,contact);
         });
       }
+      updateTurn(lane);
     }
 
-    function updateRainbow() {
-      $('rainbow').setAttribute('aria-pressed',String(rainbow));
-      $('rainbow').textContent = rainbow ? 'Rainbow' : 'Lane colors';
+
+    function setupPairs() {
+      const [label,...pictures] = matchingThemes[exercise];
+      const isLadder = mode === 'ladder';
+      const colors = ladderColors.slice(0,isLadder && (exercise > 0 || age > 2) ? 4 : 3);
+      if (colors.length === 3) colors[2] = ladderColors[3];
+      const pictureCount = label === 'Ocean Friends' ? [3,4,6,8][age-2] : age+1+exercise;
+      const keys = isLadder ? colors.map(([,value]) => value) : pictures.slice(0,pictureCount);
+      const names = isLadder ? Object.fromEntries(colors.map(([name,value]) => [value,name])) : matchLabels;
+      const orders = [keys.slice(),keys.map((_,index) => keys[(index+(exercise || 1))%keys.length]).reverse()];
+      if (orders[0].some((key,index) => orders[1][index] === key)) orders[1] = keys.slice(1).concat(keys[0]);
+      const rowCount = Math.min(8,3+exercise+(age-2));
+      pairGame = {
+        complete:new Set(), choice:[null,null], done:false, row:0, names, keys,
+        rows:Array.from({length:rowCount},(_,i) => [
+          keys[(i + Math.floor(i/keys.length))%keys.length],
+          keys[(i*2+Math.floor(i/2)+1)%keys.length]
+        ])
+      };
+      for (const lane of lanes) {
+        lane.targets.style.setProperty('--target-cols',keys.length > 4 ? 2 : 1);
+        lane.targets.setAttribute('aria-label',(lane.index ? 'Right ' : 'Left ') + (isLadder ? 'colors' : label+' pictures'));
+        lane.targets.replaceChildren(...orders[lane.index].map(key => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.target = key;
+          button.setAttribute('aria-label',lane.side+' '+names[key]);
+          button.setAttribute('aria-pressed','false');
+          if (isLadder) {
+            button.style.setProperty('--target-color',key);
+            const swatch = document.createElement('i');
+            swatch.setAttribute('aria-hidden','true');
+            const word = document.createElement('span');
+            word.textContent = names[key];
+            button.append(swatch,word);
+          } else {
+            const image = document.createElement('span');
+            image.className = 'neuro-sprite';
+            image.setAttribute('aria-hidden','true');
+            decorate(image,'opposite',key,0);
+            button.append(image);
+          }
+          // Pointerdown supports two simultaneous touches. Native keyboard clicks still work.
+          button.addEventListener('pointerdown',event => {
+            if (event.button === 0) selectPair(lane.index,key);
+          });
+          button.addEventListener('click',event => {
+            if (event.detail === 0) selectPair(lane.index,key);
+          });
+          return button;
+        }));
+      }
+      renderPairs();
     }
-    $('rainbow').addEventListener('click', () => { rainbow = !rainbow; updateRainbow(); });
-    $('previous').addEventListener('click', () => setExercise(exercise - 1));
-    $('next').addEventListener('click', () => setExercise(exercise + 1));
-    picker.addEventListener('change', () => setExercise(Number(picker.value)));
-    $('undo').addEventListener('click', () => {
-      if (contacts.size || !history.length) return;
-      const {lane, stroke} = history.pop();
-      lane.strokes.pop();
-      lane.progress = stroke.before;
-      updateBadge(lane);
-      redraw(lane);
-      $('undo').disabled = !history.length;
+
+    function renderPairs() {
+      for (const lane of lanes) {
+        for (const button of lane.targets.children) {
+          const key = button.dataset.target;
+          button.disabled = pairGame.done || pairGame.complete.has(key);
+          button.toggleAttribute('data-matched',pairGame.complete.has(key));
+          button.setAttribute('aria-pressed',String(pairGame.choice[lane.index] === key));
+        }
+      }
+      steps.replaceChildren();
+      if (mode !== 'ladder') return;
+      pairGame.rows.forEach((row,index) => {
+        const rung = document.createElement('div');
+        rung.className = 'neuro-rung';
+        rung.setAttribute('aria-label','Step '+(index+1)+', '+row.map(key => pairGame.names[key]).join(' and '));
+        rung.toggleAttribute('data-current',pairGame.row === index);
+        rung.toggleAttribute('data-passed',pairGame.row > index);
+        for (const key of row) {
+          const chip = document.createElement('i');
+          chip.style.backgroundColor = key;
+          chip.setAttribute('aria-hidden','true');
+          rung.append(chip);
+        }
+        steps.append(rung);
+      });
+    }
+
+    function selectPair(index,key) {
+      if (demo || !pairGame || pairGame.done || pairGame.complete.has(key)) return;
+      const game = pairGame;
+      if (mode === 'ladder' && game.rows[game.row][index] !== key) {
+        game.choice[index] = null;
+        hint('Look at the highlighted rung and try that color.');
+        renderPairs();
+        return;
+      }
+      game.choice[index] = key;
+      feedback();
+      const [left,right] = game.choice;
+      if (left && right && (mode === 'ladder' || left === right)) {
+        if (mode === 'ladder') game.done = ++game.row === game.rows.length;
+        else {
+          game.complete.add(left);
+          game.done = game.complete.size === game.keys.length;
+        }
+        game.choice = [null,null];
+        game.done ? celebrate() : feedback();
+        instructions();
+      } else if (left && right) hint('Try the matching picture on the other side.');
+      renderPairs();
+    }
+
+    $('background').addEventListener('change',() => {
+      room.dataset.paper = $('background').value;
+      try { localStorage.setItem('sana-neuro-paper',$('background').value); } catch { /* Optional preference. */ }
+    });
+    try { $('background').value = localStorage.getItem('sana-neuro-paper') === 'dark' ? 'dark' : 'white'; } catch { /* Default white. */ }
+    room.dataset.paper = $('background').value;
+    $('mode').addEventListener('change',() => chooseMode($('mode').value));
+    $('previous').addEventListener('click',() => setExercise(exercise-1));
+    $('next').addEventListener('click',() => setExercise(exercise+1));
+    picker.addEventListener('change',() => setExercise(Number(picker.value)));
+    $('undo').addEventListener('click',() => {
+      if (contacts.size) return;
+      if (mode === 'free') {
+        const index = freeHistory.findLastIndex(({lane}) => !lane.frozen);
+        if (index < 0) return;
+        const [{lane,stroke}] = freeHistory.splice(index,1);
+        lane.freeStrokes.pop();
+        lane.activeBeam = stroke.tool === 'line' ? stroke.reference : null;
+        redraw(lane);
+      } else {
+        const item = history.pop();
+        if (!item) return;
+        const {lane,stroke} = item;
+        lane.strokes.pop();
+        lane.progress = stroke.from;
+        updateBadge(lane);
+        redraw(lane);
+      }
+      updateUndo();
       instructions();
     });
 
@@ -364,7 +723,12 @@
       demo.stop();
       demo = null;
       room.removeAttribute('data-demonstrating');
-      for (const {sample} of lanes) clearCanvas(sample);
+      for (const lane of lanes) {
+        clearCanvas(lane.sample);
+        lane.sample.style.transform = '';
+        lane.set.removeAttribute('data-demo-target');
+        for (const button of lane.targets.children) button.removeAttribute('data-demo-target');
+      }
       demoState(false);
       if (restoreHint) instructions();
     }
@@ -376,56 +740,84 @@
       room.setAttribute('data-demonstrating','');
       demoState(true);
       const motion = demo = window.SaNaDemoMotion.start('neuro-gym');
-      const status = [
-        {hue:165,rainbow:true,color:colors[0],previous:null},
-        {hue:320,rainbow:true,color:colors[1],previous:null}
-      ];
-      function trace(lane, progress) {
-        const box = lane.sample.getBoundingClientRect(), edge = Math.min(box.width, box.height);
-        const point = lane.route.getPointAtLength(lane.route.getTotalLength() * progress);
-        return {
-          x:(box.width - edge) / 2 + (lane.mirror ? 100 - point.x : point.x) * edge / 100,
-          y:(box.height - edge) / 2 + point.y * edge / 100,
-          box
+      const screenCenter = window.SaNaDemoMotion.center;
+      if (tapping()) {
+        const key = pairGame.keys.find(key => !pairGame.complete.has(key)) ?? pairGame.keys[0];
+        const shown = mode === 'ladder' ? pairGame.rows[Math.min(pairGame.row,pairGame.rows.length-1)] : [key,key];
+        const buttons = lanes.map((lane,index) => [...lane.targets.children].find(button => button.dataset.target === shown[index]));
+        hint(mode === 'match' ? 'Demo: tap two matching pictures.' : 'Demo: tap the two colors on the highlighted rung.');
+        const rightHand = motion.addPointer(screenCenter(buttons[1]));
+        motion.press(screenCenter(buttons[0]));
+        if (!await motion.pause(650)) return;
+        buttons.forEach(button => button.setAttribute('data-demo-target',''));
+        rightHand(screenCenter(buttons[1]));
+      } else {
+        const guided = tracing();
+        const samplePoints = guided ? lanes.map(lane => lane.geometry) : lanes.map((lane,index) =>
+          Array.from({length:81},(_,i) => {
+            const angle = i*Math.PI/40, radius = 23 + Math.sin(angle*3)*4;
+            return {x:50+Math.cos(angle)*radius,y:56+Math.sin(angle)*radius*(index ? .85 : 1)};
+          })
+        );
+        const screenPoint = (lane,p) => {
+          const box = lane.board.getBoundingClientRect();
+          return {x:box.left+p.x,y:box.top+p.y};
         };
-      }
-      const absolute = ({x,y,box}) => ({x:box.left + x,y:box.top + y});
-      const other = motion.addPointer(absolute(trace(lanes[1],0)));
-      const hands = [motion.point,other];
-      hint('Demo: start at both dots. Tap anywhere to stop.');
-      motion.press(absolute(trace(lanes[0],0)));
-      if (!await motion.pause(650)) return;
-      hint('Demo: keep each finger on its own side.');
-      let lastStep = -1;
-      if (!await motion.animate(4000, progress => {
-        const nextStep = Math.round(progress * 100);
-        for (let step = lastStep + 1; step <= nextStep; step++) {
+        const position = (lane,index) => pointOnBoard(lane.sample,samplePoints[lane.index][index]);
+        const hands = [motion.point,motion.addPointer(screenPoint(lanes[1],position(lanes[1],0)))];
+        const brushes = lanes.map(lane => ({...makeBrush(lane),width:lane.grooveWidth*.72}));
+        hint(guided ? 'Demo: start at both dots, and follow each carved trail.' : 'Demo: hold and drag to make a ribbon on each side.');
+        motion.press(screenPoint(lanes[0],position(lanes[0],0)));
+        if (!await motion.pause(500)) return;
+        const drawn = [0,0];
+        if (!await motion.animate(guided ? 3500 : 2400,progress => {
           for (const lane of lanes) {
-            const hand = status[lane.index], point = trace(lane,step / 100);
-            if (hand.previous) drawSegment(lane.sample,hand.previous,point,hand);
-            hand.previous = point;
-            hands[lane.index](absolute(point));
+            const i = lane.index, last = Math.round(progress*(samplePoints[i].length-1));
+            for (let j = drawn[i]+1; j <= last; j++) {
+              const end = position(lane,j);
+              drawSegment(lane.sample,position(lane,j-1),end,brushes[i],guided);
+              if (!guided) {
+                const anchor = i ? {x:50,y:42+30*j/(samplePoints[i].length-1)} : {x:50,y:56};
+                renderer.bridge(lane.sample.getContext('2d'),pointOnBoard(lane.sample,anchor),end,brushes[i].hue,brushes[i].color,brushes[i].rainbow);
+              }
+            }
+            drawn[i] = last;
+            hands[i](screenPoint(lane,position(lane,last)));
           }
-        }
-        lastStep = nextStep;
-      })) return;
-      hint('Demo: both fingers reached their stars. Now try it!');
-      if (await motion.pause(1150)) stopDemo();
+        })) return;
+        if (!guided) {
+          hint('Demo: Set Left and Set Right freeze each board for turning.');
+          lanes.forEach((lane,i) => {
+            lane.set.setAttribute('data-demo-target','');
+            hands[i](screenCenter(lane.set));
+          });
+          if (!await motion.pause(650)) return;
+          hint('Demo: drag sideways to spin or up and down to tilt.');
+          if (!await motion.animate(850,progress => lanes.forEach((lane,i) => {
+            const x = i ? -1 : 1, p = progress*25;
+            lane.sample.style.transform = 'perspective(660px) rotateY('+p*x+'deg) rotateX('+p+'deg)';
+            const c = screenCenter(lane.board);
+            hands[i]({x:c.x+p*x,y:c.y+p});
+          }))) return;
+        } else hint('Demo: both fingers reached their stars. Now try it!');
+      }
+      if (await motion.pause(1300)) stopDemo();
     }
 
-    document.addEventListener('click', event => {
+    document.addEventListener('click',event => {
       if (!demo || !event.isTrusted) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       stopDemo();
-    }, true);
-    document.addEventListener('keydown', event => {
+    },true);
+    document.addEventListener('keydown',event => {
       if (!demo || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopImmediatePropagation();
       stopDemo();
-    }, true);
-    new ResizeObserver(resize).observe(room);
+    },true);
+    const observer = new ResizeObserver(resize);
+    for (const lane of lanes) observer.observe(lane.board);
     return {start,leave,playDemo,stopDemo:()=>stopDemo(false)};
   }
   window.SaNaNeuroGym = {mount};
