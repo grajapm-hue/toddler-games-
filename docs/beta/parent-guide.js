@@ -109,6 +109,20 @@
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
       ]
     },
+    neuro: {
+      title: 'Little Hands Neuro Gym',
+      intro: 'Follow two bright paths from their dots to their stars. Choose an age to open eight different exercises.',
+      play: [
+        ['Follow the left and right trails', '[data-neuro-lane] .neuro-hand', 'Start on either side at its warm yellow dot. On a touchscreen use one finger per side, or trace one side at a time with a finger or mouse.'],
+        ['Keep a hand on each side', '[data-neuro-lane] .neuro-hand', 'The wide space and vertical line divide the paths. Each finger draws on the side where it started. Lift and start again at the moving dot if you need to.'],
+        ['Watch the two hands', required('#show-me'), 'Tap Demo to see both paths traced here. Tap anywhere to return to your drawing.']
+      ],
+      tools: [
+        ['Choose an exercise', [options('#neuro-exercise'),'#neuro-previous','#neuro-next'], 'Pick a path pair, or use the arrows to browse the current age’s exercises.'],
+        ['Rainbow or Lane colors', '#neuro-rainbow', 'Rainbow changes the glow as you draw. Lane colors gives each side its own color.'],
+        ['Undo and New', ['#neuro-undo',required('#again')], 'Undo removes the latest stroke. New restarts this exercise.']
+      ]
+    },
     studio: {
       title: 'Little Art Studio · Creative Studio',
       intro: 'Add photos or draw, then turn individual pieces in 2.5D.',
