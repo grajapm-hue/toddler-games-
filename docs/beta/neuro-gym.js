@@ -78,6 +78,7 @@
 
 
   const artwork = './game-book-art/v347/neuro-gym/';
+  const trailArtwork = './game-book-art/v350/neuro-gym/';
   const themes = [
     ['Apple Orchard','apple','M 49 15 C 20 24 22 34 52 43 S 82 66 44 79'],
     ['Choo-Choo Tracks','train','M 50 15 V 80'],
@@ -204,7 +205,7 @@
       element.style.setProperty('--sprite-row',oceanIndex<4 ? '0%' : '100%');
       return;
     }
-    element.style.setProperty('--sprite-art','url('+artwork+pack+'-characters.webp)');
+    element.style.setProperty('--sprite-art','url('+trailArtwork+pack+'-characters.webp)');
     element.style.setProperty('--sprite-column',spriteIndexes.get(key)*100/(themes.length-1)+'%');
     element.style.setProperty('--sprite-row',side ? '100%' : '0%');
   }
@@ -219,6 +220,9 @@
     ['line','Line Beam','Draw a line and lift. Draw a second path to spread light between them.','You joined two paths with light!'],
     ['pen','Glow Pen','Drag to draw with the glow pen.','You made a glowing drawing!']
   ];
+  const defaultFrame = {x:0,y:0,width:100,height:100};
+  const exerciseArrow = direction => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+    (direction < 0 ? 'M15 5 8 12l7 7' : 'm9 5 7 7-7 7') + '"/></svg>';
 
   function mount({scene, hint:showHint, feedback, speak, celebrate, demoState}) {
     const room = document.createElement('section');
@@ -236,9 +240,11 @@
         '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
       '</div>' +
       '<div class="neuro-pages" role="group" aria-label="Choose an exercise">' +
-        '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise">‹</button>' +
+        '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise" title="Previous exercise">' +
+          exerciseArrow(-1) + '<span>Back</span></button>' +
         '<div id="neuro-exercise" role="group" aria-label="Exercise thumbnails"></div>' +
-        '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise">›</button></div>' +
+        '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise" title="Next exercise">' +
+          '<span>Next</span>' + exerciseArrow(1) + '</button></div>' +
       '<div class="neuro-pair" id="neuro-boards">' +
         '<section class="neuro-lane" data-neuro-lane="left" aria-label="Left hand drawing board"></section>' +
         '<div class="neuro-divider"><div class="neuro-steps" hidden></div></div>' +
@@ -269,9 +275,13 @@
             '<button class="neuro-tilt" type="button" aria-label="Tilt ' + side.toLowerCase() + ' drawing">Tilt</button>' +
             '<button class="neuro-flat" type="button" aria-label="Reset ' + side.toLowerCase() + ' spin and tilt">0°</button>' +
           '</div></header>' +
-        '<div class="neuro-board"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
+        '<div class="neuro-key" role="group" aria-label="' + side + ' trail markers" hidden>' +
+          '<span class="neuro-start-label"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="neuro-start" cx="8" cy="8" r="5.6"/></svg>Start</span>' +
+          '<span class="neuro-finish-label"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon class="neuro-finish" points="' + star({x:8,y:8}) + '"/></svg>Finish</span>' +
+        '</div><div class="neuro-field"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span>' +
+        '<div class="neuro-board"><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
           '<span class="neuro-scan-tip" aria-hidden="true" hidden></span>' +
-          '<canvas class="neuro-sample" aria-hidden="true"></canvas><div class="neuro-targets" hidden></div></div>';
+          '<canvas class="neuro-sample" aria-hidden="true"></canvas><div class="neuro-targets" hidden></div></div></div>';
       const find = name => element.querySelector('.neuro-' + name);
       const board = find('board'), ink = find('ink'), sample = find('sample');
       const guide = svg('svg',{viewBox:'0 0 100 100','aria-hidden':'true'});
@@ -296,7 +306,7 @@
       const lane = {
         index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
         brush, set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
-        motif:find('motif'), targets:find('targets'), scanTip:find('scan-tip'),
+        motif:find('motif'), field:find('field'), key:find('key'), targets:find('targets'), scanTip:find('scan-tip'),
         progress:0, strokes:[], freeStrokes:[], thankedTools:new Set(),
         activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
       };
@@ -386,9 +396,14 @@
       else if (tab.right > strip.right) picker.scrollLeft += tab.right-strip.right;
     }
 
-    function pointOnBoard(canvas, point) {
-      const w = canvas.clientWidth, h = canvas.clientHeight, edge = Math.min(w,h);
-      return {x:(w - edge) / 2 + point.x * edge / 100,y:(h - edge) / 2 + point.y * edge / 100};
+    function boardFit(canvas, frame = defaultFrame) {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const scale = Math.min(w/frame.width,h/frame.height);
+      return {scale,x:(w-frame.width*scale)/2-frame.x*scale,y:(h-frame.height*scale)/2-frame.y*scale};
+    }
+
+    function pointOnBoard(fit, point) {
+      return {x:fit.x+point.x*fit.scale,y:fit.y+point.y*fit.scale};
     }
 
     function clearCanvas(canvas) {
@@ -400,11 +415,11 @@
       return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor};
     }
 
-    function drawSegment(canvas, from, to, brush, guided) {
+    function drawSegment(canvas, from, to, brush, guideScale = 0) {
       const ctx = canvas.getContext('2d');
-      const width = guided ? Math.min(canvas.clientWidth,canvas.clientHeight) * brush.width / 100 : clamp(canvas.clientWidth * .034,5,13);
+      const width = guideScale ? guideScale * brush.width : clamp(canvas.clientWidth * .034,5,13);
       if (!width) return;
-      if (!guided) {
+      if (!guideScale) {
         if (brush.rainbow) brush.hue = renderer.rainbowStroke(ctx,from.x,from.y,to.x,to.y,width,brush.hue,true);
         else renderer.solidStroke(ctx,from.x,from.y,to.x,to.y,width,brush.color,true);
         return;
@@ -425,8 +440,10 @@
     }
 
     function paintRoute(canvas,lane,from,to,brush) {
+      const fit = boardFit(canvas,lane.frame);
+      if (!fit.scale) return;
       for (let i = from + 1; i <= to; i++) {
-        drawSegment(canvas,pointOnBoard(canvas,lane.geometry[i-1]),pointOnBoard(canvas,lane.geometry[i]),brush,true);
+        drawSegment(canvas,pointOnBoard(fit,lane.geometry[i-1]),pointOnBoard(fit,lane.geometry[i]),brush,fit.scale);
       }
     }
 
@@ -458,7 +475,7 @@
           paintRadiation(ctx,{x:from.x+(next.x-from.x)*i/samples,y:from.y+(next.y-from.y)*i/samples},radius,operation);
         }
       }
-      drawSegment(canvas,from,next,operation,false);
+      drawSegment(canvas,from,next,operation);
       const reference = operation.reference;
       if (!reference?.length) return;
       if (operation.tool === 'dot') {
@@ -492,9 +509,43 @@
       }
     }
 
+    function layoutMotif(lane) {
+      if (lane.motif.hidden) {
+        delete lane.field.dataset.motif;
+        return;
+      }
+      const {clientWidth:w,clientHeight:h} = lane.field;
+      const frame = lane.frame;
+      // Use spare room beside a wide board or beneath a tall board.
+      const beside = Math.floor(Math.min(h*.79,w*.29));
+      const below = Math.floor(Math.min(w*.82,h*.28));
+      const score = (width,height,art) =>
+        frame.width*frame.height*Math.min(width/frame.width,height/frame.height)**2 + art*art;
+      const fitsBeside = score(w-beside,h,beside) >= score(w,h-below,below);
+      lane.field.dataset.motif = fitsBeside ? 'beside' : 'below';
+      lane.field.style.setProperty('--motif-size',(fitsBeside ? beside : below)+'px');
+    }
+
+    function layoutTargets(lane) {
+      if (lane.targets.hidden || !lane.targets.childElementCount) return;
+      const {clientWidth:w,clientHeight:h} = lane.board, count = lane.targets.childElementCount;
+      const gap = clamp(Math.floor(Math.min(w,h)*.029),5,16);
+      let columns = 1, tile = 0;
+      for (let n=1;n<=count;n++) {
+        const rows = Math.ceil(count/n);
+        const side = Math.floor(Math.min((w-gap*(n+1))/n,(h-gap*(rows+1))/rows));
+        if (side > tile) { columns = n; tile = side; }
+      }
+      lane.targets.style.setProperty('--target-gap',gap+'px');
+      lane.targets.style.setProperty('--target-size',tile+'px');
+      lane.targets.style.setProperty('--target-width',columns*tile+(columns-1)*gap+'px');
+    }
+
     function resize() {
       if (room.hidden) return;
       for (const lane of lanes) {
+        layoutMotif(lane);
+        layoutTargets(lane);
         let changed = false;
         for (const canvas of [lane.ink,lane.sample]) {
           const scale = Math.min(window.devicePixelRatio || 1,2);
@@ -517,14 +568,6 @@
       }
     }
 
-    function endpointLabel(marker,point,text,below) {
-      const x = clamp(point.x,16,84), y = clamp(point.y + (below ? 12 : -12),7,93);
-      const box = svg('rect',{x:x-15,y:y-4.6,width:30,height:9.2,rx:4.6});
-      const label = svg('text',{x,y:y+.2,'text-anchor':'middle','dominant-baseline':'central'});
-      label.textContent = text;
-      marker.append(box,label);
-    }
-
     function buildGuide(lane,path,mirror,reverse,innerWidth) {
       const route = svg('path',{d:path,class:'neuro-route','stroke-width':innerWidth});
       const group = svg('g',{transform:mirror ? 'translate(100 0) scale(-1 1)' : ''});
@@ -533,6 +576,12 @@
       }
       group.append(route,svg('path',{d:path,class:'neuro-dashes'}));
       lane.guide.replaceChildren(group);
+      const bounds = route.getBBox(), margin = Math.max(8,innerWidth/2+5);
+      const x = mirror ? 100-bounds.x-bounds.width : bounds.x;
+      lane.frame = {x:x-margin,y:bounds.y-margin,width:bounds.width+2*margin,height:bounds.height+2*margin};
+      const viewBox = Object.values(lane.frame).join(' ');
+      lane.guide.setAttribute('viewBox',viewBox);
+      lane.markers.setAttribute('viewBox',viewBox);
       const length = route.getTotalLength(), samples = Math.ceil(length / .75);
       lane.geometry = Array.from({length:samples+1},(_,i) => {
         const p = route.getPointAtLength(length * (reverse ? samples-i : i) / samples);
@@ -541,12 +590,8 @@
       lane.grooveWidth = innerWidth;
       lane.route = route;
       const first = lane.geometry[0], last = lane.geometry.at(-1);
-      const start = svg('g',{class:'neuro-endpoint neuro-start-label'});
-      start.append(svg('circle',{cx:first.x,cy:first.y,r:4.1,class:'neuro-start'}));
-      endpointLabel(start,first,'Start',first.y > 55);
-      const finish = svg('g',{class:'neuro-endpoint neuro-finish-label'});
-      finish.append(svg('polygon',{points:star(last),class:'neuro-finish'}));
-      endpointLabel(finish,last,'Finish',last.y >= first.y);
+      const start = svg('circle',{cx:first.x,cy:first.y,r:4.1,class:'neuro-start'});
+      const finish = svg('polygon',{points:star(last),class:'neuro-finish'});
       lane.marker = svg('circle',{r:2.55,class:'neuro-waypoint'});
       lane.markers.replaceChildren(start,finish,lane.marker);
     }
@@ -646,6 +691,7 @@
         lane.guide.replaceChildren();
         lane.markers.replaceChildren();
         lane.motif.hidden = true;
+        lane.key.hidden = !tracing();
         lane.targets.hidden = !tapping();
         if (resetCreation) resetFree(lane);
         if (tracing()) {
@@ -730,9 +776,9 @@
 
     function advanceTrail(contact, point) {
       const {lane,stroke} = contact;
-      const edge = Math.min(lane.ink.clientWidth,lane.ink.clientHeight);
-      const origin = pointOnBoard(lane.ink,{x:0,y:0});
-      const x = (point.x-origin.x)*100/edge, y = (point.y-origin.y)*100/edge;
+      const fit = boardFit(lane.ink,lane.frame);
+      if (!fit.scale) return;
+      const x = (point.x-fit.x)/fit.scale, y = (point.y-fit.y)/fit.scale;
       const tolerance = Math.max(lane.grooveWidth * (age === 2 ? .93 : .77),4.8);
       const current = lane.progress, end = lane.geometry.length-1;
       let nearest = current, distance = Infinity;
@@ -787,7 +833,8 @@
           lane.scanTip.hidden = false;
         }
       } else {
-        const samples = previous ? Math.max(1,Math.ceil(Math.hypot(point.x-previous.x,point.y-previous.y)/Math.max(2,Math.min(box.width,box.height)*.018))) : 1;
+        const step = clamp(boardFit(lane.ink,lane.frame).scale*1.4,1.2,8);
+        const samples = previous ? Math.max(1,Math.ceil(Math.hypot(point.x-previous.x,point.y-previous.y)/step)) : 1;
         for (let i = 1; i <= samples; i++) {
           const start = previous || point;
           advanceTrail(contact,{x:start.x+(point.x-start.x)*i/samples,y:start.y+(point.y-start.y)*i/samples});
@@ -877,7 +924,6 @@
         ])
       };
       for (const lane of lanes) {
-        lane.targets.style.setProperty('--target-cols',keys.length > 4 ? 2 : 1);
         lane.targets.setAttribute('aria-label',(lane.index ? 'Right ' : 'Left ') + (isLadder ? 'colors' : label+' pictures'));
         lane.targets.replaceChildren(...orders[lane.index].map(key => {
           const button = document.createElement('button');
@@ -1047,10 +1093,11 @@
           const box = lane.board.getBoundingClientRect();
           return {x:box.left+p.x,y:box.top+p.y};
         };
-        const position = (lane,index) => pointOnBoard(lane.sample,samplePoints[lane.index][index]);
+        const sampleFit = lane => boardFit(lane.sample,guided ? lane.frame : defaultFrame);
+        const position = (lane,index) => pointOnBoard(sampleFit(lane),samplePoints[lane.index][index]);
         const hands = [motion.point,motion.addPointer(screenPoint(lanes[1],position(lanes[1],0)))];
         const brushes = lanes.map(lane => {
-          const anchor = pointOnBoard(lane.sample,{x:50,y:56});
+          const anchor = pointOnBoard(sampleFit(lane),{x:50,y:56});
           return {
             ...makeBrush(lane),width:lane.grooveWidth*.72,tool:lane.index ? 'dot' : 'biometric',
             reference:lane.index ? [{x:anchor.x/lane.sample.clientWidth,y:anchor.y/lane.sample.clientHeight}] : null
@@ -1065,7 +1112,7 @@
             const i = lane.index, last = Math.round(progress*(samplePoints[i].length-1));
             for (let j = drawn[i]+1; j <= last; j++) {
               const end = position(lane,j);
-              if (guided) drawSegment(lane.sample,position(lane,j-1),end,brushes[i],true);
+              if (guided) drawSegment(lane.sample,position(lane,j-1),end,brushes[i],sampleFit(lane).scale);
               else paintFreeSegment(lane.sample,brushes[i],position(lane,j-1),end,j);
             }
             drawn[i] = last;
@@ -1104,7 +1151,10 @@
       stopDemo();
     },true);
     const observer = new ResizeObserver(resize);
-    for (const lane of lanes) observer.observe(lane.board);
+    for (const lane of lanes) {
+      observer.observe(lane.field);
+      observer.observe(lane.board);
+    }
     return {start,leave,playDemo,stopDemo:()=>stopDemo(false)};
   }
   window.SaNaNeuroGym = {mount};
