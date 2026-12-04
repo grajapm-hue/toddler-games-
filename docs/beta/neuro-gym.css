@@ -168,6 +168,11 @@
   overflow:hidden;
   isolation:isolate;
 }
+.neuro-key,
+.neuro-callouts {
+  color:var(--chrome);
+  font:800 clamp(11px,2vmin,15px)/1.1 system-ui,sans-serif;
+}
 .neuro-key {
   display:flex;
   align-items:center;
@@ -176,10 +181,9 @@
   gap:clamp(4px,2vw,24px);
   padding:2px 4px;
   background:var(--paper);
-  color:var(--chrome);
-  font:800 clamp(11px,2vmin,15px)/1.1 system-ui,sans-serif;
 }
-.neuro-key span {
+.neuro-key span,
+.neuro-callouts span {
   display:inline-flex;
   align-items:center;
   white-space:nowrap;
@@ -189,7 +193,19 @@
   border-radius:10px;
   background:var(--label-bg);
 }
-.neuro-key svg { flex:none; width:15px; height:15px; }
+.neuro-key svg,
+.neuro-callouts svg { flex:none; width:15px; height:15px; }
+.neuro-callouts {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  pointer-events:none;
+}
+.neuro-callouts span {
+  position:absolute;
+  visibility:hidden;
+}
+.neuro-callouts [data-positioned] { visibility:visible; }
 .neuro-lane[data-neuro-lane="right"] { --track-shade:#744d91; }
 .neuro-lane-tools {
   z-index:1;
@@ -327,7 +343,7 @@
 }
 [data-frozen] .neuro-board { cursor:grab; }
 [data-frozen] .neuro-board:active { cursor:grabbing; }
-.neuro-board :is(svg,canvas) {
+.neuro-board > :is(svg,canvas) {
   position:absolute;
   inset:0;
   width:100%;

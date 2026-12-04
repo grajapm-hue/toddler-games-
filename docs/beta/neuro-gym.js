@@ -68,10 +68,10 @@
     for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
     return node;
   }
-  function star(point) {
+  function star(point,scale = 1) {
     return Array.from({length:10}, (_, index) => {
       const angle = index * Math.PI / 5 - Math.PI / 2;
-      const radius = index % 2 ? 2.6 : 5.5;
+      const radius = (index % 2 ? 2.6 : 5.5)*scale;
       return (point.x + Math.cos(angle) * radius) + ',' + (point.y + Math.sin(angle) * radius);
     }).join(' ');
   }
@@ -98,60 +98,64 @@
       [name,paths[left],paths[right ?? left],true,null,index >= 2])),
     ...carved.map(([name,path]) => [name,path,path,true,null,true])
   ];
-  const grooveWidths = [11,9.5,8.2,7];
+  const grooveWidths = [11,8.6,7.1,5.8];
+  const ageGrowth = age => 1.2**(age-2);
+  const ageCount = (base,age) => Math.max(base+age-2,Math.round(base*ageGrowth(age)));
 
-  // Each recipe holds the wave frequency, the angle in eighth-turns from the path normal,
-  // and the bend amplitudes tuned for ages 3, 4 and 5.
-  const ageBends = {
-    "sail": [1.4, 0, 3.14453, 4.21484, 5.45313],
-    "stripe": [1.4, 0, 1.20313, 2.67969, 4.57813],
-    "rainbow": [1.4, 4, 7.05078, 9.89063, 13.55469],
-    "creek": [1.4, 0, 5.86328, 8.09375, 10.76953],
-    "rocket": [1.4, 0, 0.95313, 2.12109, 3.625],
-    "hill": [2.6, 4, 4.60938, 6.10547, 8.14063],
-    "bowl": [1.4, 0, 3.41406, 4.5625, 5.89453],
-    "bend": [1.4, 0, 1.48828, 3.28516, 5.58984],
-    "sunny": [1.4, 2, 8.29297, 11.41406, 14.77344],
-    "ripple": [2, -1, 11.33203, 13.16406, 13.70313],
-    "swoop": [1.4, 0, 8.64063, 11.58594, 14.99609],
-    "zig": [2, 0, 2.66016, 6.22266, 10.75],
-    "gate": [1.4, 4, 3.55859, 7.89844, 13.87109],
-    "coil": [3.2, -3, 9.5625, 10.19141, 10.80078],
-    "winding": [3.2, 0, 4.42188, 8.70313, 14.94922],
-    "heart": [4.8, 0, 6.40625, 10.39063, 13.5],
-    "cloud": [4, 2, 5.44922, 7.98828, 13.51953],
-    "rectangular": [2, 4, 3.92188, 8.8125, 14.89063],
-    "glider": [2, 4, 4.33984, 8.94141, 14.73828],
-    "flower": [10.5, 0, 3.94141, 4.72656, 11.09766],
-    "octagon": [2, 2, 3.54688, 7.79688, 12.13281],
-    "bubble": [2.6, -1, 10.86328, 12.30469, 13.30469],
-    "steps": [2, -3, 9.15625, 13.6875, 14.38281],
-    "double": [4.8, 0, 4.51563, 7.8125, 12.09375],
-    "quick": [2, 4, 7.95703, 10.49219, 12.58203],
-    "shell": [5.6, 0, 6.32813, 9.61719, 11.95313],
-    "spark": [4, -1, 4.72656, 8.45703, 12.34766],
-    "corners": [2.6, 4, 7.01563, 11.25, 14.84375],
-    "bow": [4, 0, 7.99609, 9.27344, 12.48047],
-    "loop": [4, 4, 8.92578, 10.79297, 14.54297],
-    "updown": [2.6, 1, 7.90234, 9.33984, 10.4375],
-    "kite": [2, 4, 3.20703, 7.41016, 13.46484],
-    "beach": [3.2, -1, 6.31641, 9.60938, 14.85938],
-    "apple": [2, 0, 8.00781, 9.60938, 12.00781],
-    "train": [1.4, 0, 1.02344, 2.28516, 3.90234],
-    "duck": [1.4, -3, 7.44922, 9.40625, 10.69531],
-    "frog": [4, 0, 8.12891, 9.18359, 11.16016],
-    "scoop": [2, -1, 12.46094, 13.69922, 14.70313],
-    "construction": [2, 4, 8.5, 11.53516, 14.92578],
-    "octopus": [4, 1, 7.34375, 9.14844, 14.36719],
-    "robot": [2.6, 0, 4.59375, 8.62891, 12.84766],
-    "Spiral Groove": [4.8, -1, 8.32813, 11.59375, 14.73828],
-    "Nested Turns": [6.5, 1, 3.4375, 6.89844, 14.78906]
+  // Each recipe uses a returning arc or a wave shaped around the original trail.
+  // The last three values are calibrated for 1.2×, 1.44× and 1.728× the age-2 route length.
+  // Return recipes specify cutback, radius, side and tail lengths. Wave recipes specify
+  // frequency, direction in eighth-turns and amplitudes.
+  const trailRecipes = {
+    "sail": ['wave', 3.8, 3, 6.65009, 10.31158, 14.02985],
+    "stripe": ['return', 14, 5.5, 1, 12.11014, 30.44907, 52.46384],
+    "rainbow": ['wave', 3.8, -2, 8.83087, 13.06549, 17.64923],
+    "creek": ['wave', 3, -2, 8.24677, 12.74078, 16.93268],
+    "rocket": ['return', 8, 5.5, 1, 2.82486, 17.2261, 34.50424],
+    "hill": ['wave', 3.8, -2, 7.62848, 12.05841, 16.74713],
+    "bowl": ['wave', 3, -3, 8.37311, 13.414, 18.27301],
+    "bend": ['return', 8, 7.5, 1, 2.83493, 24.79599, 51.13449],
+    "sunny": ['wave', 3.8, -2, 9.16412, 13.92548, 19.00787],
+    "ripple": ['wave', 6.2, 2, 5.25726, 8.50006, 11.87714],
+    "swoop": ['wave', 6.2, -2, 5.98114, 9.05853, 12.35565],
+    "zig": ['wave', 7, 2, 6.77277, 10.22491, 13.87543],
+    "gate": ['wave', 11, 4, 4.30756, 6.80817, 9.33868],
+    "coil": ['wave', 9, -3, 6.18378, 9.56146, 13.14789],
+    "winding": ['wave', 8, 3, 7.8598, 12.39105, 17.12921],
+    "heart": ['wave', 7, -3, 7.68951, 12.56866, 17.54852],
+    "cloud": ['wave', 4.6, 0, 8.367, 13.13812, 18.21564],
+    "rectangular": ['wave', 14, 1, 4.62128, 7.26105, 10.02655],
+    "glider": ['wave', 8, 2, 7.02118, 10.22369, 13.59161],
+    "flower": ['wave', 9, 4, 7.89215, 12.43317, 17.11395],
+    "octagon": ['wave', 10, -3, 5.62653, 8.62885, 11.82953],
+    "bubble": ['wave', 10, 4, 5.83954, 8.98285, 12.31293],
+    "steps": ['wave', 3.8, 0, 7.68707, 12.68158, 17.96173],
+    "double": ['wave', 10, 4, 6.71112, 10.40741, 14.18304],
+    "quick": ['wave', 4.6, -1, 8.52448, 13.62579, 18.95599],
+    "shell": ['wave', 14, 3, 6.13434, 9.36737, 12.8067],
+    "spark": ['wave', 8, -3, 8.12225, 12.32941, 16.83319],
+    "corners": ['wave', 10, 0, 8.6142, 12.34406, 16.34003],
+    "bow": ['wave', 7, 3, 8.28827, 12.90985, 17.72247],
+    "loop": ['wave', 14, 1, 5.21759, 8.05756, 11.0495],
+    "updown": ['wave', 7, 2, 6.4267, 9.81232, 13.42621],
+    "kite": ['wave', 6.2, 3, 8.2724, 12.43011, 16.83929],
+    "beach": ['wave', 5.4, -3, 7.93121, 11.8222, 15.86151],
+    "apple": ['wave', 4.6, -2, 7.1701, 11.64154, 16.27533],
+    "train": ['return', 8, 5.5, -1, 3.82523, 19.4249, 38.14651],
+    "duck": ['wave', 3, -2, 8.73993, 14.05853, 19.08539],
+    "frog": ['wave', 9, -3, 7.10419, 10.81146, 14.74701],
+    "scoop": ['wave', 3.8, -2, 8.06427, 13.12714, 18.46161],
+    "construction": ['wave', 5.4, -1, 8.03802, 12.63763, 17.47589],
+    "octopus": ['wave', 5.4, 2, 8.89252, 14.31793, 19.89166],
+    "robot": ['wave', 11, -2, 4.88434, 7.77618, 10.75958],
+    "Spiral Groove": ['wave', 11, 1, 7.24152, 11.23322, 15.43121],
+    "Nested Turns": ['wave', 16, -1, 6.21002, 9.86359, 13.70148]
   };
   const trailBends = new Map([
     ...Object.entries(paths),
     ...themes.map(([,key,path]) => [key,path]),
     ...carved
-  ].map(([name,path]) => [path,ageBends[name]]));
+  ].map(([name,path]) => [path,trailRecipes[name]]));
 
   function roundedPolyline(points) {
     const first = points[0], last = points.at(-1);
@@ -165,22 +169,79 @@
     return path;
   }
 
-  function trailForAge(probe, original, age) {
-    const [cycles, direction, ...amplitudes] = trailBends.get(original);
-    probe.setAttribute('d',original);
-    const length = probe.getTotalLength(), samples = Math.ceil(length/1.5);
-    const points = Array.from({length:samples+1},(_,i) => probe.getPointAtLength(length*i/samples));
+  function sampleTrail(probe, original) {
+    const sample = path => {
+      probe.setAttribute('d',path);
+      const length = probe.getTotalLength(), steps = Math.ceil(length/1.5);
+      return {path,length,points:Array.from({length:steps+1},(_,i) => probe.getPointAtLength(length*i/steps))};
+    };
+    const base = sample(original);
+    const extent = Math.max(...base.points.map(p => Math.max(Math.abs(p.x-50),Math.abs(p.y-50))));
+    if (extent <= 42) return base;
+    const fit = 38/extent;
+    return sample(roundedPolyline(base.points.map(point => ({x:50+(point.x-50)*fit,y:50+(point.y-50)*fit}))));
+  }
+
+  function wavePoints(points, cycles, direction, amplitude) {
     const first = points[0], last = points.at(-1);
     const angle = Math.atan2(last.y-first.y,last.x-first.x)+Math.PI/2+direction*Math.PI/4;
-    const x = Math.cos(angle), y = Math.sin(angle), amplitude = age === 2 ? 0 : amplitudes[age-3];
-    const extent = Math.max(...points.map(p => Math.max(Math.abs(p.x-50),Math.abs(p.y-50))));
-    const fit = extent > 42 ? 38/extent : 1;
-    if (age === 2 && fit === 1) return original;
-    return roundedPolyline(points.map((point,i) => {
-      const t = i/samples, offset = amplitude*Math.sin(Math.PI*t)**2*Math.sin(cycles*2*Math.PI*t);
-      return {x:50+(point.x-50)*fit+offset*x,y:50+(point.y-50)*fit+offset*y};
-    }));
+    const x = Math.cos(angle), y = Math.sin(angle);
+    return points.map((point,i) => {
+      const t = i/(points.length-1);
+      const offset = amplitude*Math.sin(Math.PI*t)**2*Math.sin(cycles*2*Math.PI*t);
+      return {x:point.x+offset*x,y:point.y+offset*y};
+    });
   }
+
+  function returnPoints(base, cut, radius, side, tail) {
+    const index = (1-cut/base.length)*(base.points.length-1);
+    const whole = Math.floor(index), part = index-whole;
+    const a = base.points[whole], b = base.points[whole+1];
+    const end = {x:a.x+(b.x-a.x)*part,y:a.y+(b.y-a.y)*part};
+    const distance = Math.hypot(b.x-a.x,b.y-a.y);
+    const x = (b.x-a.x)/distance, y = (b.y-a.y)/distance;
+    const nx = -y*side, ny = x*side;
+    const points = base.points.slice(0,whole+1);
+    if (part > .00001) points.push(end);
+    const arcSteps = Math.ceil(Math.PI*radius/1.25);
+    for (let i=1;i<=arcSteps;i++) {
+      const turn = Math.PI*i/arcSteps;
+      const forward = radius*Math.sin(turn), across = radius*(1-Math.cos(turn));
+      points.push({x:end.x+x*forward+nx*across,y:end.y+y*forward+ny*across});
+    }
+    const finish = points.at(-1), steps = Math.ceil(tail/1.5);
+    for (let i=1;i<=steps;i++) {
+      const along = i*tail/steps;
+      points.push({x:finish.x-x*along,y:finish.y-y*along});
+    }
+    return points;
+  }
+
+  function trailSeries(probe,original) {
+    const base = sampleTrail(probe,original);
+    const [method,...settings] = trailBends.get(original);
+    const parameters = method === 'return' ? 3 : 2;
+    const paths = [base.path,...settings.slice(parameters).map(amount => {
+      const points = method === 'return' ? returnPoints(base,...settings.slice(0,3),amount) :
+        wavePoints(base.points,...settings.slice(0,2),amount);
+      return roundedPolyline(points);
+    })];
+    const boxes = paths.map(path => {
+      probe.setAttribute('d',path);
+      return probe.getBBox();
+    });
+    const x = Math.min(...boxes.map(box => box.x)), y = Math.min(...boxes.map(box => box.y));
+    const right = Math.max(...boxes.map(box => box.x+box.width)), bottom = Math.max(...boxes.map(box => box.y+box.height));
+    // Sharing the frame keeps the distance increase visible at the same scale on every age setting.
+    return {paths,bounds:{x,y,width:right-x,height:bottom-y}};
+  }
+
+  function trailFrame(bounds,margin,mirror = false) {
+    const x = mirror ? 100-bounds.x-bounds.width : bounds.x;
+    return {x:x-margin,y:bounds.y-margin,width:bounds.width+2*margin,height:bounds.height+2*margin};
+  }
+
+  const viewBoxFor = frame => Object.values(frame).join(' ');
   const palette = [
     ['Rainbow','rainbow'], ['Mint','#00cbac'], ['Pink','#ed489e'], ['Blue','#3d7ffc'],
     ['Gold','#f5ac14'], ['Purple','#9455f6'], ['Red','#f44358'], ['Green','#2cbc67']
@@ -190,11 +251,18 @@
   const matchingThemes = [
     ['Ocean Friends',...ocean],
     ['Orchard','apple','scoop','frog','duck','octopus','train','robot','construction'],
-    ['Pond Friends','frog','duck','octopus','apple','scoop','robot','train','construction'],
-    ['Toy Workshop','robot','train','construction','octopus','duck','frog','scoop','apple']
+    ['Pond Friends','frog','duck','octopus','apple','scoop','robot','train','construction','Sea Turtle'],
+    ['Toy Workshop','robot','train','construction','octopus','duck','frog','scoop','apple','blue-train','dump-truck']
   ];
   const ladderColors = palette.slice(1).filter(([name]) => ['Blue','Gold','Red','Green'].includes(name));
-  const matchLabels = Object.fromEntries([...themes.map(([name,key]) => [key,name]),...ocean.map(name => [name,name])]);
+  const pictureVariants = {
+    'blue-train':['train','Blue Train'],
+    'dump-truck':['construction','Dump Truck']
+  };
+  const matchLabels = Object.fromEntries([
+    ...themes.map(([name,key]) => [key,name]),...ocean.map(name => [name,name]),
+    ...Object.entries(pictureVariants).map(([key,[,name]]) => [key,name])
+  ]);
   const spriteIndexes = new Map(themes.map(([,key],index) => [key,index]));
   function decorate(element,pack,key,side) {
     const oceanIndex = ocean.indexOf(key);
@@ -204,6 +272,10 @@
       element.style.setProperty('--sprite-column',(oceanIndex%4)*100/3+'%');
       element.style.setProperty('--sprite-row',oceanIndex<4 ? '0%' : '100%');
       return;
+    }
+    if (pictureVariants[key]) {
+      pack = 'together';
+      key = pictureVariants[key][0];
     }
     element.style.setProperty('--sprite-art','url('+trailArtwork+pack+'-characters.webp)');
     element.style.setProperty('--sprite-column',spriteIndexes.get(key)*100/(themes.length-1)+'%');
@@ -223,6 +295,9 @@
   const defaultFrame = {x:0,y:0,width:100,height:100};
   const exerciseArrow = direction => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
     (direction < 0 ? 'M15 5 8 12l7 7' : 'm9 5 7 7-7 7') + '"/></svg>';
+  const endpointChips =
+    '<span class="neuro-start-label"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="neuro-start" cx="8" cy="8" r="5.6"/></svg>Start</span>' +
+    '<span class="neuro-finish-label"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon class="neuro-finish" points="' + star({x:8,y:8}) + '"/></svg>Finish</span>';
 
   function mount({scene, hint:showHint, feedback, speak, celebrate, demoState}) {
     const room = document.createElement('section');
@@ -275,13 +350,13 @@
             '<button class="neuro-tilt" type="button" aria-label="Tilt ' + side.toLowerCase() + ' drawing">Tilt</button>' +
             '<button class="neuro-flat" type="button" aria-label="Reset ' + side.toLowerCase() + ' spin and tilt">0°</button>' +
           '</div></header>' +
-        '<div class="neuro-key" role="group" aria-label="' + side + ' trail markers" hidden>' +
-          '<span class="neuro-start-label"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="neuro-start" cx="8" cy="8" r="5.6"/></svg>Start</span>' +
-          '<span class="neuro-finish-label"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon class="neuro-finish" points="' + star({x:8,y:8}) + '"/></svg>Finish</span>' +
-        '</div><div class="neuro-field"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span>' +
+        '<div class="neuro-key" role="group" aria-label="' + side + ' trail markers" hidden>' + endpointChips + '</div>' +
+        '<div class="neuro-field"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span>' +
         '<div class="neuro-board"><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
           '<span class="neuro-scan-tip" aria-hidden="true" hidden></span>' +
-          '<canvas class="neuro-sample" aria-hidden="true"></canvas><div class="neuro-targets" hidden></div></div></div>';
+          '<canvas class="neuro-sample" aria-hidden="true"></canvas>' +
+          '<div class="neuro-callouts" aria-hidden="true" hidden>' + endpointChips + '</div>' +
+          '<div class="neuro-targets" hidden></div></div></div>';
       const find = name => element.querySelector('.neuro-' + name);
       const board = find('board'), ink = find('ink'), sample = find('sample');
       const guide = svg('svg',{viewBox:'0 0 100 100','aria-hidden':'true'});
@@ -306,7 +381,8 @@
       const lane = {
         index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
         brush, set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
-        motif:find('motif'), field:find('field'), key:find('key'), targets:find('targets'), scanTip:find('scan-tip'),
+        motif:find('motif'), field:find('field'), key:find('key'), callouts:find('callouts'),
+        targets:find('targets'), scanTip:find('scan-tip'),
         progress:0, strokes:[], freeStrokes:[], thankedTools:new Set(),
         activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
       };
@@ -337,10 +413,10 @@
       if (completed) celebrate();
     }
 
-    function pathForAge(path) {
-      const key = age+':'+path;
-      if (!trailCache.has(key)) trailCache.set(key,trailForAge(probe,path,age));
-      return trailCache.get(key);
+    function trailForAge(path) {
+      if (!trailCache.has(path)) trailCache.set(path,trailSeries(probe,path));
+      const series = trailCache.get(path);
+      return {path:series.paths[age-2],bounds:series.bounds};
     }
 
     function exercises() {
@@ -365,8 +441,9 @@
       const title = document.createElement('span');
       title.textContent = label;
       if (tracing()) {
-        const preview = svg('svg',{viewBox:'7 7 86 86','aria-hidden':'true'});
-        preview.append(svg('path',{d:pathForAge(path)}));
+        const trail = trailForAge(path);
+        const preview = svg('svg',{viewBox:viewBoxFor(trailFrame(trail.bounds,5)),'aria-hidden':'true'});
+        preview.append(svg('path',{d:trail.path}));
         button.append(preview);
       } else if (mode === 'match') {
         const picture = document.createElement('i');
@@ -541,11 +618,66 @@
       lane.targets.style.setProperty('--target-width',columns*tile+(columns-1)*gap+'px');
     }
 
+    function layoutCallouts(lane) {
+      if (lane.callouts.hidden || !lane.geometry.length) return;
+      const {clientWidth:w,clientHeight:h} = lane.board, fit = boardFit(lane.ink,lane.frame);
+      if (!fit.scale) return;
+      const points = lane.geometry.map(point => pointOnBoard(fit,point));
+      const pins = [points[0],points.at(-1)];
+      const edge = (lane.grooveWidth/2+4.5*lane.relief+.5)*fit.scale+2;
+      const markers = [4.1,5.5].map(radius => (radius*lane.markerScale+.6)*fit.scale+2);
+      const overlapsPoint = (rect,point,radius) => {
+        const x = Math.max(rect.x-point.x,0,point.x-rect.x-rect.w);
+        const y = Math.max(rect.y-point.y,0,point.y-rect.y-rect.h);
+        return x*x+y*y < radius*radius;
+      };
+      const chips = [...lane.callouts.children];
+      const choices = chips.map((chip,index) => {
+        const {offsetWidth:width,offsetHeight:height} = chip, pin = pins[index];
+        const baseGap = Math.max(edge,markers[index])+5;
+        const candidates = [];
+        for (const extra of [0,7,16,30,48,70]) {
+          for (const [dx,dy] of [[-1,0],[1,0],[0,1],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1]]) {
+            const distance = baseGap+extra;
+            const x = clamp(pin.x-width/2+dx*(distance+width/2),3,Math.max(3,w-width-3));
+            const y = clamp(pin.y-height/2+dy*(distance+height/2),3,Math.max(3,h-height-3));
+            const rect = {x,y,w:width,h:height,
+              distance:Math.hypot(pin.x-x-width/2,pin.y-y-height/2)};
+            if (x+width>w-2 || y+height>h-2 ||
+                pins.some((marker,i) => overlapsPoint(rect,marker,markers[i])) ||
+                points.some(point => overlapsPoint(rect,point,edge))) continue;
+            candidates.push(rect);
+          }
+        }
+        return candidates.sort((a,b) => a.distance-b.distance);
+      });
+      let pair = null, minDistance = Infinity;
+      for (const a of choices[0]) {
+        for (const b of choices[1]) {
+          const sum = a.distance+b.distance;
+          if (sum >= minDistance) break;
+          if (a.x+a.w+4 <= b.x || b.x+b.w+4 <= a.x || a.y+a.h+4 <= b.y || b.y+b.h+4 <= a.y) {
+            pair = [a,b];
+            minDistance = sum;
+          }
+        }
+      }
+      // The key above the board covers compact cards with no clear pair of callout positions.
+      chips.forEach((chip,i) => {
+        chip.toggleAttribute('data-positioned',!!pair);
+        if (pair) {
+          chip.style.left = pair[i].x+'px';
+          chip.style.top = pair[i].y+'px';
+        }
+      });
+    }
+
     function resize() {
       if (room.hidden) return;
       for (const lane of lanes) {
         layoutMotif(lane);
         layoutTargets(lane);
+        layoutCallouts(lane);
         let changed = false;
         for (const canvas of [lane.ink,lane.sample]) {
           const scale = Math.min(window.devicePixelRatio || 1,2);
@@ -568,18 +700,19 @@
       }
     }
 
-    function buildGuide(lane,path,mirror,reverse,innerWidth) {
+    function buildGuide(lane,trail,mirror,reverse,innerWidth) {
+      const {path,bounds} = trail;
       const route = svg('path',{d:path,class:'neuro-route','stroke-width':innerWidth});
       const group = svg('g',{transform:mirror ? 'translate(100 0) scale(-1 1)' : ''});
+      const relief = Math.max(.56,innerWidth/grooveWidths[0]);
+      lane.relief = relief;
       for (const [style,extra,dy] of [['shadow',5,1.5],['rim',4,.75],['wall',2.2,-.55],['inset',.8,-.25]]) {
-        group.append(svg('path',{d:path,class:'neuro-route-'+style,'stroke-width':innerWidth+extra,transform:'translate(0 '+dy+')'}));
+        group.append(svg('path',{d:path,class:'neuro-route-'+style,'stroke-width':innerWidth+relief*extra,transform:'translate(0 '+relief*dy+')'}));
       }
       group.append(route,svg('path',{d:path,class:'neuro-dashes'}));
       lane.guide.replaceChildren(group);
-      const bounds = route.getBBox(), margin = Math.max(8,innerWidth/2+5);
-      const x = mirror ? 100-bounds.x-bounds.width : bounds.x;
-      lane.frame = {x:x-margin,y:bounds.y-margin,width:bounds.width+2*margin,height:bounds.height+2*margin};
-      const viewBox = Object.values(lane.frame).join(' ');
+      lane.frame = trailFrame(bounds,grooveWidths[0]/2+5,mirror);
+      const viewBox = viewBoxFor(lane.frame);
       lane.guide.setAttribute('viewBox',viewBox);
       lane.markers.setAttribute('viewBox',viewBox);
       const length = route.getTotalLength(), samples = Math.ceil(length / .75);
@@ -590,8 +723,10 @@
       lane.grooveWidth = innerWidth;
       lane.route = route;
       const first = lane.geometry[0], last = lane.geometry.at(-1);
-      const start = svg('circle',{cx:first.x,cy:first.y,r:4.1,class:'neuro-start'});
-      const finish = svg('polygon',{points:star(last),class:'neuro-finish'});
+      const markerScale = Math.sqrt(innerWidth/grooveWidths[0]);
+      lane.markerScale = markerScale;
+      const start = svg('circle',{cx:first.x,cy:first.y,r:4.1*markerScale,class:'neuro-start'});
+      const finish = svg('polygon',{points:star(last,markerScale),class:'neuro-finish'});
       lane.marker = svg('circle',{r:2.55,class:'neuro-waypoint'});
       lane.markers.replaceChildren(start,finish,lane.marker);
     }
@@ -692,12 +827,13 @@
         lane.markers.replaceChildren();
         lane.motif.hidden = true;
         lane.key.hidden = !tracing();
+        lane.callouts.hidden = !tracing();
         lane.targets.hidden = !tapping();
         if (resetCreation) resetFree(lane);
         if (tracing()) {
           const [,left,right,mirror,motif,detailed] = currentExercises[index];
           const width = grooveWidths[age-2]*(detailed ? .75 : 1);
-          buildGuide(lane,pathForAge(lane.index ? right : left),mirror && lane.index === 1,
+          buildGuide(lane,trailForAge(lane.index ? right : left),mirror && lane.index === 1,
             mode === 'opposite' && lane.index === 1,width);
           if (motif) {
             decorate(lane.motif,mode,motif,lane.index);
@@ -779,7 +915,7 @@
       const fit = boardFit(lane.ink,lane.frame);
       if (!fit.scale) return;
       const x = (point.x-fit.x)/fit.scale, y = (point.y-fit.y)/fit.scale;
-      const tolerance = Math.max(lane.grooveWidth * (age === 2 ? .93 : .77),4.8);
+      const tolerance = Math.max(lane.grooveWidth * (age === 2 ? .93 : .8),3.7);
       const current = lane.progress, end = lane.geometry.length-1;
       let nearest = current, distance = Infinity;
       const first = contact.engaged ? current : Math.max(0,current-12);
@@ -910,15 +1046,14 @@
       const isLadder = mode === 'ladder';
       const colors = ladderColors.slice(0,isLadder && (exercise > 0 || age > 2) ? 4 : 3);
       if (colors.length === 3) colors[2] = ladderColors[3];
-      const pictureCount = label === 'Ocean Friends' ? [3,4,6,8][age-2] : age+1+exercise;
-      const keys = isLadder ? colors.map(([,value]) => value) : pictures.slice(0,pictureCount);
+      const count = ageCount(3+exercise,age);
+      const keys = isLadder ? colors.map(([,value]) => value) : pictures.slice(0,count);
       const names = isLadder ? Object.fromEntries(colors.map(([name,value]) => [value,name])) : matchLabels;
       const orders = [keys.slice(),keys.map((_,index) => keys[(index+(exercise || 1))%keys.length]).reverse()];
       if (orders[0].some((key,index) => orders[1][index] === key)) orders[1] = keys.slice(1).concat(keys[0]);
-      const rowCount = Math.min(8,3+exercise+(age-2));
       pairGame = {
         complete:new Set(), choice:[null,null], done:false, row:0, names, keys,
-        rows:Array.from({length:rowCount},(_,i) => [
+        rows:Array.from({length:isLadder ? count : 0},(_,i) => [
           keys[(i + Math.floor(i/keys.length))%keys.length],
           keys[(i*2+Math.floor(i/2)+1)%keys.length]
         ])
