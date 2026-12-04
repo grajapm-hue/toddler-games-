@@ -310,7 +310,14 @@
 #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
 #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-heading{grid-column:1}
 #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-variant-label{grid-column:2;grid-row:1}
-@container (max-width:340px){
+#app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]){
+  grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
+}
+#app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-category-label{flex:1}
+#app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-picker summary{
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+@container(max-width:174px){
   #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-heading{grid-column:1/-1}
   #app #robot-machines-room .robot-stores:has(> .robot-store-label[hidden]) .robot-variant-label{grid-column:1/-1;grid-row:2}
 }
@@ -319,3 +326,12 @@
 #robot-machines-room #robot-turn-slider{box-sizing:border-box;min-width:0;width:clamp(88px,20vw,180px);margin:0 2px;height:28px;accent-color:#287453;touch-action:pan-y}
 #app #robot-machines-room .robot-toolbar #robot-turn-angle{width:62px;min-width:62px}
 #app #robot-machines-room .robot-toolbar #robot-transform-history .soft-button{width:68px;min-width:68px}
+
+#app #robot-machines-room .robot-assemble{position:relative}
+#app #robot-machines-room .sana-assemble-tools{grid-area:tools}
+#app #robot-machines-room .robot-assemble .robot-toolbar{flex-wrap:nowrap}
+#app #robot-machines-room .robot-toolbar .robot-picker{position:static}
+#app #robot-machines-room .robot-toolbar .robot-picker-options{
+  left:var(--picker-left);top:var(--picker-top);width:var(--picker-width);z-index:25;
+}
+#app #robot-machines-room .robot-toolbar .robot-picker.opens-up .robot-picker-options{top:auto;bottom:var(--picker-bottom)}

@@ -163,7 +163,7 @@
       if (node) {
         node.setAttribute('data-tour-focus','');
         // A thumbnail row may scroll independently of the game canvas.
-        if (node.closest('#item-progress-strip,#puzzle-gallery,[role="listbox"]')) {
+        if (node.closest('.sana-assemble-scroll,#art-tools,#item-progress-strip,#puzzle-gallery,[role="listbox"]')) {
           node.scrollIntoView({block:'nearest',inline:'nearest'});
         }
       }

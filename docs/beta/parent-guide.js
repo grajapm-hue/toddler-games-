@@ -214,6 +214,7 @@
     glossy: {
       title: 'Glossy Blocks', intro: 'Choose pieces from Stores and build with them on the Assemble board.',
       play: [
+        ['See all Assemble tools', '[aria-label="More Assemble tools"]', 'Swipe sideways on the tool row, or tap the arrows, to reach more tools.'],
         ['Choose a collection', '#glossy-category-toggle', 'Open Blocks to choose a collection. Use Previous and Next to see more pieces.'],
         ['Place and move pieces', preview('[data-glossy-item]',{art:true,limit:3}), 'Drag from Stores to Assemble, or tap a block and then its destination. Select a placed piece to move or edit it.']
       ],
@@ -232,6 +233,7 @@
     machines: {
       title: 'Kids Assemble Exploring', intro: 'Choose a model and fit its pieces together on the Assemble board.',
       play: [
+        ['See all Assemble tools', '[aria-label="More Assemble tools"]', 'Swipe sideways on the tool row, or tap the arrows, to reach more tools.'],
         ['Choose a model', '#robot-category,#robot-store,#robot-variant', 'Choose a category and model from Stores. Use Parts or Connectors when that picker appears.'],
         ['Place parts', sample('[data-robot-part]'), 'Drag pieces from the shelf to Assemble, or tap a shelf piece and then its destination. Look shows how the model fits together.'],
         ['Watch parts slide from Stores', '#show-me', 'Tap Demo to watch the finger slide parts from Stores into Assemble. The tour continues through the editing tools. Tap anywhere to return to your design.'],

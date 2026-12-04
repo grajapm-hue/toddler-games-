@@ -41,16 +41,21 @@
 
     .studio-tool-row, .studio-tool-panel {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      align-content: start;
-      justify-content: center;
+      justify-content: safe center;
+      min-width: 0;
       gap: var(--tool-gap);
+      padding-block: 2px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      overscroll-behavior-x: contain;
     }
+    .studio-tool-row > *, .studio-tool-panel > * { flex: 0 0 auto; white-space: nowrap; }
+    .studio-tool-panel .beam-tools { flex-wrap: nowrap; }
 
     /* Both tool sets reserve the same board space. */
     .studio-tool-panels { display: grid; grid-template-columns: minmax(0, 1fr); }
-    .studio-tool-panel { grid-area: 1 / 1; }
+    .studio-tool-panel { grid-area: 1 / 1; align-self: stretch; }
     .studio-tool-panel[data-inactive] { visibility: hidden; pointer-events: none; }
     #stage[data-tools="turn"] :is(#beam-preview,#beam-line-preview,#beam-anchors,#beam-actions) { display:none; }
     #studio-tool-picker-wrap { display:inline-flex; align-items:center; gap:5px; font:700 13px system-ui; }
@@ -2694,6 +2699,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v344"></script>
+  <script src="parent-guide.js?v345"></script>
 </body>
 </html>

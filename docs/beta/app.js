@@ -218,6 +218,36 @@
   });
   const glossy=window.SaNaGlossyBlocks.mount({app,scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();scheduleNextRound();},onReset:()=>{clearEffects();state.done=false;}});
   const robots=window.SaNaRobotMachines.mount({scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();},onReset:()=>{clearEffects();state.done=false;}});
+  for(const row of app.querySelectorAll('.robot-toolbar,.glossy-build-heading')){
+    const strip=document.createElement('div'),scroll=document.createElement('div');
+    strip.className='sana-assemble-tools';
+    scroll.className='sana-assemble-scroll';
+    const makeArrow=(direction,label)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='soft-button sana-tool-arrow';
+      button.textContent=direction<0?'‹':'›';
+      button.setAttribute('aria-label',label);
+      button.title=label;
+      button.addEventListener('click',()=>scroll.scrollBy({
+        left:direction*Math.max(40,scroll.clientWidth-48),
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+      }));
+      return button;
+    };
+    const previous=makeArrow(-1,'Earlier Assemble tools'),next=makeArrow(1,'More Assemble tools');
+    row.before(strip);
+    strip.append(previous,scroll,next);
+    scroll.append(row);
+    function refresh(){
+      strip.toggleAttribute('data-overflow',row.offsetWidth>strip.clientWidth+1);
+      previous.disabled=scroll.scrollLeft<2;
+      next.disabled=scroll.scrollWidth-scroll.clientWidth-scroll.scrollLeft<2;
+    }
+    const sizes=new ResizeObserver(refresh);
+    sizes.observe(strip);sizes.observe(row);
+    scroll.addEventListener('scroll',refresh,{passive:true});
+  }
   const bubbleModes={plain:{label:'Plain',items:[]},numbers:{label:'1–20',items:Array.from({length:20},(_,i)=>String(i+1))},letters:{label:'A–Z',items:Array.from({length:26},(_,i)=>String.fromCharCode(65+i))},shapes:{label:'Shapes',items:shapes.map(shape=>shape.id)}};
   const bubbleColors=['#46b8cf','#ee6c88','#a890e5','#f5ce51','#76bc74','#f49d60'];
   const bubbleSpeeds={slow:72,medium:136,fast:464},bubbleDiameters={small:88,medium:120,large:384};
@@ -596,7 +626,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v344';
+        frame.src='whiteboard-creative-studio.html?v345';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -654,7 +684,7 @@
     const target=blank?boardToolbar:boardStrip;
     const toggle=app.querySelector('.white-board-choice');
     if(toggle&&toggle.parentElement!==target){
-      if(blank)target.append(toggle);
+      if(blank)studioToolsWrap.after(toggle);
       else target.insertBefore(toggle,target.lastElementChild);
     }
     if(blank){

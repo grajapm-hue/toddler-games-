@@ -200,3 +200,55 @@
   font-size:12px!important;
   line-height:1.2;
 }
+
+/* Assembly controls share one line. The canvas keeps the remaining height. */
+#app .sana-assemble-tools{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+ min-width:0;gap:0;flex:none
+}
+#app .sana-assemble-tools[data-overflow]{gap:3px}
+#app .sana-assemble-scroll{
+ grid-column:2;display:flex;min-width:0;overflow:auto hidden;scrollbar-width:none;
+ overscroll-behavior-x:contain;touch-action:pan-x
+}
+#app .sana-assemble-scroll::-webkit-scrollbar{display:none}
+#app .sana-assemble-scroll>:is(.robot-toolbar,.glossy-build-heading){
+ width:max-content;max-width:none;flex:none;padding:2px;box-sizing:border-box
+}
+#app .sana-assemble-tools>.sana-tool-arrow{
+ box-sizing:border-box;display:none;width:30px;min-width:30px;height:var(--control-height);
+ min-height:var(--control-height);margin:0;padding:0;font:850 24px/1 system-ui
+}
+#app .sana-assemble-tools[data-overflow]>.sana-tool-arrow{display:inline-grid;place-items:center}
+#app .sana-assemble-tools>.sana-tool-arrow:first-child{grid-column:1}
+#app .sana-assemble-tools>.sana-tool-arrow:last-child{grid-column:3}
+#app .sana-assemble-tools>*{grid-row:1}
+
+#app[data-view="brush"] #art-tools:not([hidden]){
+ display:flex;flex-wrap:nowrap;justify-content:safe center;min-width:0;
+ overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain
+}
+#app[data-view="brush"] #art-tools>*{flex:0 0 auto;white-space:nowrap}
+#app[data-view="brush"] #art-tools :is(#paint-tools,.brush-sizes,#brush-modes){flex-wrap:nowrap}
+
+/* Keep the global controls on the same row on compact portrait screens. */
+@media(max-width:440px) and (orientation:portrait){
+ #app:not([data-view="home"]):not(.immersive)>.topbar{justify-content:flex-start}
+ #app:not([data-view="home"]) #update-app .update-copy{flex-direction:column;gap:0}
+ #app:not([data-view="home"]) #update-app{min-width:64px;font-size:12px}
+ #app:not([data-view="home"]) .topbar .age-radio{min-width:24px;padding-inline:4px!important}
+ #app[data-white-board] #art-tools :is(#white-board-guide,#white-board-guide-trigger){
+   width:auto;flex:0 0 auto;min-width:88px;padding:3px 21px 3px 5px;
+   background-position:right 5px center;font-size:12px;
+ }
+ #app[data-creative-studio] #white-board-studio-tools-wrap>span{display:none}
+ #app[data-creative-studio] #white-board-studio-tools{max-width:108px;padding-inline:3px;font-size:12px}
+ #app[data-view="brush"][data-creative-studio] #art-tools{gap:2px;padding-inline:1px}
+ #app[data-creative-studio] #art-tools :is(#white-board-guide,#white-board-guide-trigger){
+   min-width:78px;font-size:11px;padding-inline:4px 16px;background-size:9px 7px;
+ }
+ #app[data-creative-studio] #art-tools :is(#white-board-studio-toggle,.white-board-choice){
+   font-size:11px;padding-inline:4px!important;
+ }
+ #app[data-creative-studio] #white-board-studio-tools{max-width:90px;font-size:11px}
+}

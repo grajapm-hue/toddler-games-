@@ -224,3 +224,10 @@
 @media(max-width:699px) and (orientation:landscape){#glossy-room .glossy-look-button{font-size:11px;padding-inline:5px}}
 
 #glossy-room .glossy-palette[hidden]{display:none!important}
+
+#app #glossy-room .glossy-build{position:relative}
+#app #glossy-room .glossy-build-heading{flex-wrap:nowrap;max-width:none}
+#app #glossy-room .glossy-palette{position:static}
+#app #glossy-room .glossy-palette-panel{
+  position:absolute;box-sizing:border-box;width:min(200px,calc(100% - 12px));overflow:auto;
+}
