@@ -21,7 +21,7 @@
   --label-edge:#a88330;
   color:#4e360c;
 }
-#app.short-play[data-view="neuro"]:not(.immersive) { grid-template-rows:30px auto minmax(0,1fr); }
+#app.short-play[data-view="neuro"]:not(.immersive) { grid-template-rows:auto auto minmax(0,1fr); }
 #app.short-play[data-view="neuro"] > .companion-bar {
   position:relative;
   inset:auto;

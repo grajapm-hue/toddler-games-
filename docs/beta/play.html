@@ -97,7 +97,7 @@
 .parent-age{position:relative;display:flex;align-items:center;gap:5px;flex:none;font-weight:900;font-size:12px}#age-choice{min-height:40px;max-width:126px;padding:5px 10px;border:2px solid #91b7a2;border-radius:11px;font:inherit;font-size:15px;font-weight:900;background:#ffe17a;color:var(--ink)}#age-choice::after{content:' ▾'}.narrow .parent-age>span{display:none}.narrow #age-choice{max-width:112px;font-size:13px;min-height:36px}.narrow .topbar{gap:5px;padding-left:7px;padding-right:7px}
 #age-menu{position:absolute;top:calc(100% + 5px);right:0;z-index:20;width:150px;max-height:calc(var(--frame-h) - 65px);overflow-y:auto;padding:5px;display:grid;gap:3px;border:2px solid #173e35;border-radius:13px;background:#fff8e9;box-shadow:0 4px 12px #0006;overscroll-behavior:contain}#age-menu button{width:100%;min-height:40px;border:1px solid #91b7a2;border-radius:8px;background:#d9eff1;font-size:16px;font-weight:900;color:var(--ink);text-align:left;padding:5px 10px}#age-menu button[aria-selected="true"]{background:#ffe17a;border:2px solid #173e35}#age-menu button:focus-visible{outline-offset:-4px}
 html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
-#app.short-play:not([data-view="home"]):not(.immersive){grid-template-rows:30px minmax(0,1fr)}.short-play:not([data-view="home"]):not(.immersive)>.topbar{display:flex}.short-play:not([data-view="home"])>.companion-bar{position:absolute;top:1px;right:6px;display:flex;min-height:0;height:26px;padding:0;gap:4px;background:none;border:0;z-index:3}.short-play:not([data-view="home"]) .companion-bar #hint,.short-play:not([data-view="home"]) .companion-bar #progress{display:none}.short-play:not([data-view="home"]) .companion-bar{min-height:30px;padding:1px 5px}.short-play:not([data-view="home"]) .sana-badge{display:none}.short-play:not([data-view="home"]) #hint{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.short-play:not([data-view="home"]) .companion-bar .soft-button{min-height:28px;padding:2px 6px;font-size:12px}.short-play #play-options .level,.short-play #play-options .mode-button{min-height:26px;font-size:12px;padding:2px 5px}.short-play #play-options{gap:3px}
+#app.short-play:not([data-view="home"]):not(.immersive){grid-template-rows:auto minmax(0,1fr)}.short-play:not([data-view="home"]):not(.immersive)>.topbar{display:flex}.short-play:not([data-view="home"])>.companion-bar{position:absolute;top:1px;right:6px;display:flex;min-height:0;height:26px;padding:0;gap:4px;background:none;border:0;z-index:3}.short-play:not([data-view="home"]) .companion-bar #hint,.short-play:not([data-view="home"]) .companion-bar #progress{display:none}.short-play:not([data-view="home"]) .companion-bar{min-height:30px;padding:1px 5px}.short-play:not([data-view="home"]) .sana-badge{display:none}.short-play:not([data-view="home"]) #hint{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.short-play:not([data-view="home"]) .companion-bar .soft-button{min-height:28px;padding:2px 6px;font-size:12px}.short-play #play-options .level,.short-play #play-options .mode-button{min-height:26px;font-size:12px;padding:2px 5px}.short-play #play-options{gap:3px}
 .short-play:not([data-view="home"]){grid-template-columns:minmax(0,1fr)}.short-play:not([data-view="home"]) .companion-bar,.short-play:not([data-view="home"]) #activity-view,.short-play:not([data-view="home"]) #hint{min-width:0}.short-play .play-toolbar{padding:1px 2px;gap:3px}
 .age-profile.compact #game-results{flex-basis:105px;min-width:90px}.bubble-settings>#bubble-full-set{white-space:nowrap;background:#e0c9f0;color:var(--ink)}.bubble-settings>#bubble-full-set[aria-pressed="true"]{background:#ffe17a}.short-play #bubble-settings{gap:3px}.short-play .bubble-setting-group{padding-left:2px;padding-right:2px}.short-play .bubble-settings button{padding-left:5px;padding-right:5px}
 .short-play:not([data-view="home"]):not(.immersive)>.topbar{gap:5px;padding:1px 178px 1px 6px}.short-play:not([data-view="home"]) .app-update-button{min-height:26px;min-width:76px;font-size:12px;padding:2px 6px}.short-play:not([data-view="home"]) #age-choice{min-height:26px;font-size:12px}.short-play:not([data-view="home"]) .topbar .brand-mark{width:24px;height:24px}.short-play:not([data-view="home"]) .topbar .icon-button{width:26px;min-width:26px;height:26px;padding:4px}.short-play:not([data-view="home"]) .parent-age>span{display:none}
@@ -368,7 +368,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 </style>
 <script src="game-input-guard.js?v335"></script>
 <script>for(const type of ['touchstart','touchmove'])document.addEventListener(type,event=>{if(event.touches.length>1)event.preventDefault();},{passive:false,capture:true});for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault(),{passive:false});</script>
-<meta name="sana-release" content="sana-little-hands-beta-v353-neuro-gym">
+<meta name="sana-release" content="sana-little-hands-beta-v354-book-titles">
 <link rel="stylesheet" href="demo-tour.css?v323">
 <style>
 /* Keep balloon choices together and give the travelling rows the released height. */
@@ -1014,8 +1014,36 @@ body .sana-touch-wave {
 <link rel="stylesheet" href="glossy-blocks.css?v345">
 <link rel="stylesheet" href="robot-machines.css?v345">
 <link rel="stylesheet" href="compact-controls.css?v345">
-<link rel="stylesheet" href="neuro-gym.css?v353">
+<link rel="stylesheet" href="neuro-gym.css?v354">
 <style>
+#app:not(.immersive):not([data-view="home"])>.topbar,
+#app.short-play:not(.immersive):not([data-view="home"])>.topbar {
+  position:relative;
+  padding-block-end:24px;
+}
+#book-title {
+  position:absolute;
+  inset-inline:8px;
+  inset-block-end:3px;
+  margin:0;
+  color:#153b48;
+  font:900 15px/1.15 system-ui,sans-serif;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  pointer-events:none;
+}
+@media (min-width:1280px) and (min-height:451px) {
+  #app:not(.immersive):not([data-view="home"])>.topbar { padding-block-end:3px; }
+  #book-title {
+    inset:50% auto auto 50%;
+    transform:translate(-50%,-50%);
+    width:max-content;
+    max-width:40%;
+    font-size:clamp(20px,2.4vmin,26px);
+  }
+}
 #count-room-picker[hidden], #cookie-room[hidden], #cookie-room button[hidden] { display:none!important }
 #count-room-picker {
   order:-7; align-self:center; margin:4px; padding:3px 8px; min-height:33px;
@@ -1122,7 +1150,7 @@ body .sana-touch-wave {
 <div id="viewport"><div id="app" data-view="home">
 <header class="topbar has-app-update">
   <button class="icon-button" id="home" type="button" aria-label="Home"><svg aria-hidden="true"><use href="#home-icon"/></svg></button>
-  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v3.53</span></span></button>
+  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v3.54</span></span></button>
   <div class="parent-age" role="radiogroup" aria-label="Choose age"><span>Age:</span><button type="button" class="age-radio" data-age-option="2" role="radio" aria-checked="false">2</button><button type="button" class="age-radio" data-age-option="3" role="radio" aria-checked="false">3</button><button type="button" class="age-radio" data-age-option="4" role="radio" aria-checked="false">4</button><button type="button" class="age-radio" data-age-option="5" role="radio" aria-checked="false">5</button></div>
 
   <nav class="game-pages" id="game-pages" aria-label="Browse game cards"><button class="icon-button" id="previous-games" type="button" aria-label="Previous games" aria-controls="activity-grid" disabled><svg aria-hidden="true"><use href="#back-icon"/></svg></button><span class="visually-hidden" id="card-page" aria-live="polite"></span><button class="icon-button" id="next-games" type="button" aria-label="Next games" aria-controls="activity-grid"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#back-icon" transform="translate(32 0) scale(-1 1)"/></svg></button></nav>
@@ -1130,6 +1158,7 @@ body .sana-touch-wave {
   <button class="icon-button" id="music-toggle" type="button" aria-label="Background music off" aria-pressed="false" title="Background music"><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="currentColor" d="M13 7v17a5 5 0 1 1-2.6-4.4V10l15-4v14a5 5 0 1 1-2.6-4.4V3Z"/></svg></button>
   <button class="icon-button" id="vibration-toggle" type="button" aria-label="Touch feedback" aria-pressed="true" title="Touch feedback"><span class="touch-feedback-icon" aria-hidden="true">◉</span><span>Touch feedback</span></button>
   <button class="icon-button" id="fullscreen" type="button" aria-label="Fullscreen" aria-pressed="false" title="Fullscreen"><svg aria-hidden="true"><use href="#fullscreen-icon"/></svg></button>
+  <p id="book-title" hidden></p>
 </header>
 <aside class="companion-bar" aria-label="SaNa tips and actions">
   <div class="sana-badge" aria-hidden="true"><svg><use href="#monkey"/></svg><small>SaNa</small></div>
@@ -1151,7 +1180,7 @@ body .sana-touch-wave {
   <span id="step-note" hidden></span>
   <div class="bubble-settings" id="bubble-settings" hidden><div class="bubble-setting-group" role="group" aria-label="Bubble speed"><span>Speed</span><button type="button" data-bubble-speed="slow" aria-label="Slow bubble speed" aria-pressed="false">Slow</button><button type="button" data-bubble-speed="medium" aria-label="Medium bubble speed" aria-pressed="true">Medium</button><button type="button" data-bubble-speed="fast" aria-label="High bubble speed" aria-pressed="false">High</button></div><div class="bubble-setting-group" role="group" aria-label="Bubble size"><span>Size</span><button type="button" data-bubble-size="small" aria-label="Small bubbles" aria-pressed="false">Small</button><button type="button" data-bubble-size="medium" aria-label="Medium bubbles" aria-pressed="true">Medium</button><button type="button" data-bubble-size="large" aria-label="Large bubbles" aria-pressed="false">Large</button></div><button type="button" class="mode-button" id="bubble-full-set" aria-label="Full bubble collection" aria-pressed="false" hidden>Full set</button></div>
   <div class="art-tools" id="art-tools" hidden><span id="white-board-heading" hidden>White Board</span><select id="white-board-guide" aria-label="White Board category" hidden disabled><option value="">Blank Board</option><option value="upper">Uppercase</option><option value="lower">Lowercase</option><option value="numbers">Numbers</option><option value="signs">Signs</option></select><button id="white-board-rainbow" class="art-tool" type="button" aria-pressed="false" hidden>Rainbow</button><button id="white-board-studio-toggle" class="art-tool" type="button" aria-pressed="false" hidden>Creative Studio</button><label id="white-board-studio-tools-wrap" hidden><span>Tools</span><select id="white-board-studio-tools" aria-label="Creative Studio tools" disabled><option value="beam">Light Beams</option><option value="turn">Move &amp; Turn</option></select></label><button id="white-board-directions" class="art-tool" type="button" aria-pressed="true" hidden>Directions</button><div class="brush-sizes" role="group" aria-label="Brush size"><span class="paint-label">Brush</span><button class="art-tool" type="button" data-brush-size="small" aria-label="Small brush" aria-pressed="false">Small</button><button class="art-tool" type="button" data-brush-size="medium" aria-label="Medium brush" aria-pressed="true">Medium</button><button class="art-tool" type="button" data-brush-size="large" aria-label="Large brush" aria-pressed="false">Large</button></div><div class="paint-tools" id="paint-tools" role="group" hidden><span class="paint-label">Color</span><button class="art-tool" type="button" id="erase-paint" aria-label="Erase paint" title="Eraser" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14 13 4a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 9H9Z" fill="#efa497" stroke="#385b4d" stroke-width="1.8"/><path d="m7 11 8 8-2 2H9l-5-7Z" fill="#fff9e9" stroke="#385b4d" stroke-width="1.5"/></svg><span>Eraser</span></button></div></div>
-  <div class="play-mat"><span id="play-version" data-release-version>v3.53</span><div id="game-status-top" class="game-status-top" aria-label="Current game status"></div><button id="exit-play" type="button" aria-label="Exit fullscreen play" title="Exit fullscreen"><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="4" y="4" width="24" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="10" y="10" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><div class="play-toolbar"><div id="game-results" aria-label="Game results" aria-live="polite"><h1 id="activity-name">Shape picnic</h1><span id="result-score"></span><span class="bubble-score" id="bubble-score" hidden></span></div><div id="play-options" aria-label="Sub-levels"><div class="levels" id="play-levels" role="group" aria-label="Difficulty level">
+  <div class="play-mat"><span id="play-version" data-release-version>v3.54</span><div id="game-status-top" class="game-status-top" aria-label="Current game status"></div><button id="exit-play" type="button" aria-label="Exit fullscreen play" title="Exit fullscreen"><svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28"><rect x="4" y="4" width="24" height="24" rx="2" fill="none" stroke="currentColor" stroke-width="2.5"/><rect x="10" y="10" width="12" height="12" rx="1" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><div class="play-toolbar"><div id="game-results" aria-label="Game results" aria-live="polite"><h1 id="activity-name">Shape picnic</h1><span id="result-score"></span><span class="bubble-score" id="bubble-score" hidden></span></div><div id="play-options" aria-label="Sub-levels"><div class="levels" id="play-levels" role="group" aria-label="Difficulty level">
     <button class="level" type="button" data-level="1" aria-label="Easy level" aria-pressed="false">Easy<small>little steps</small></button>
     <button class="level" type="button" data-level="2" aria-label="Medium level" aria-pressed="true">Medium<small>guided play</small></button>
     <button class="level" type="button" data-level="3" aria-label="Challenge level" aria-pressed="false">Challenge<small>extra fun</small></button>
@@ -1235,7 +1264,7 @@ body .sana-touch-wave {
 <script src="picture-puzzle.js?v322"></script>
 <script src="shape-library.js"></script>
 <script src="glossy-catalogue.js"></script>
-<script src="glossy-blocks.js?v353"></script>
+<script src="glossy-blocks.js?v354"></script>
 <script src="robot-catalogue.js?v324"></script>
 <script src="robot-viewport.js"></script>
 <script src="demo-motion.js?v323"></script>
@@ -1243,9 +1272,9 @@ body .sana-touch-wave {
 <script src="handwriting.js?v319"></script>
 <script src="cookie-counting.js?v323"></script>
 <script src="studio-beams.js?v346"></script>
-<script src="neuro-gym.js?v353"></script>
-<script src="app.js?v353"></script>
-<script src="parent-guide.js?v353"></script>
+<script src="neuro-gym.js?v354"></script>
+<script src="app.js?v354"></script>
+<script src="parent-guide.js?v354"></script>
 <script src="pwa.js?v231"></script>
 <script>
 /* v1.04 beta: Web Audio buffer playback avoids HTMLMediaElement media cards.

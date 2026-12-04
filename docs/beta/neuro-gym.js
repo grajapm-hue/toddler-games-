@@ -340,7 +340,7 @@
   const clamp = (n,low,high) => Math.max(low,Math.min(n,high));
   const modes = [
     ['trace','Carved Trails'], ['together','Parallel Trails'], ['opposite','Opposite Trails'],
-    ['match','Picture Pairs'], ['shapes','Shape Pairs'], ['ladder','Color Ladder']
+    ['match','Picture Pairs'], ['shapes','Glossy Shapes'], ['ladder','Color Ladder']
   ];
   const drawingTools = [
     ['biometric','Biometric Beam Scan','Drag the scan ring to leave a glowing trail.','You drew a glowing scan trail!'],
