@@ -368,7 +368,6 @@
           '<button id="neuro-free" type="button" aria-pressed="false" aria-controls="neuro-boards">Free Create</button>' +
         '</div>' +
         '<select id="neuro-mode" aria-label="Activity type"></select>' +
-        '<label id="neuro-paper"><span>Board</span><select id="neuro-background" aria-label="Board background"><option value="white">White</option><option value="dark">Dark</option></select></label>' +
         '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
       '</div>' +
       '<div class="neuro-pages" role="group" aria-label="Choose an exercise">' +
@@ -1242,12 +1241,6 @@
       renderPairs();
     }
 
-    $('background').addEventListener('change',() => {
-      room.dataset.paper = $('background').value;
-      try { localStorage.setItem('sana-neuro-paper',$('background').value); } catch { /* Optional preference. */ }
-    });
-    try { $('background').value = localStorage.getItem('sana-neuro-paper') === 'dark' ? 'dark' : 'white'; } catch { /* Default white. */ }
-    room.dataset.paper = $('background').value;
     $('mode').addEventListener('change',() => chooseMode($('mode').value));
     $('previous').addEventListener('click',() => setExercise(exercise-1));
     $('next').addEventListener('click',() => setExercise(exercise+1));

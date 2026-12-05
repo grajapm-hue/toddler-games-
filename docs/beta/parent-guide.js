@@ -120,7 +120,7 @@
       ],
       tools: [
         ['Exercise thumbnails and Free Create', ['#neuro-exercises','#neuro-free','.neuro-thumb'], 'Tap an exercise thumbnail to open it. Swipe the row or use Back and Next to see more. Free Create opens two independent drawing boards. Switching tabs keeps your work.'],
-        ['Choose colors and a board', ['.neuro-color-row',options('#neuro-background')], 'Tap a named color square on either board. Swipe the color row sideways if needed. Choose plain white or black for the boards.'],
+        ['Choose colors on either board', '.neuro-color-row', 'Tap a named color square on either black board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-brush'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
         ['Undo and New', ['#neuro-undo',required('#again')], 'Undo removes the latest editable drawing stroke. New restarts the activity.']
