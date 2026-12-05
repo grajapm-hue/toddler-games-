@@ -123,7 +123,7 @@
         ['Choose colors on either board', '.neuro-color-row', 'Tap a named color square on either black board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-brush'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
-        ['Undo and New', ['#neuro-undo',required('#again')], 'Undo removes the latest editable drawing stroke. New restarts the activity.']
+        ['Undo, Redo and Clear', ['#neuro-undo','#neuro-redo','.neuro-lane-clear',required('#again')], 'In Free Create, each board has its own Undo, Redo and Clear. New beside Demo clears both boards. Use the Undo at the top to restore the two drawings together. In tracing activities, Undo removes the last stroke and New restarts the exercise.']
       ]
     },
     studio: {

@@ -287,8 +287,8 @@
 
   const viewBoxFor = frame => Object.values(frame).join(' ');
   const palette = [
-    ['Rainbow','rainbow'], ['Mint','#00e6c1'], ['Pink','#ff2496'], ['Blue','#1685ff'],
-    ['Gold','#ffc000'], ['Purple','#a43fff'], ['Red','#ff334b'], ['Green','#18d956']
+    ['Rainbow','rainbow'], ['Red','#ff334b'], ['Green','#18d956'], ['Blue','#1685ff'],
+    ['Yellow','#ffff00'], ['Mint','#00e6c1'], ['Pink','#ff2496'], ['Gold','#ffc000'], ['Purple','#a43fff']
   ];
   const paintColors = Object.fromEntries(palette);
   const rainbowOrder = ['Red','Gold','Green','Mint','Blue','Purple','Pink'];
@@ -407,6 +407,7 @@
         '</div>' +
         '<select id="neuro-mode" aria-label="Activity type"></select>' +
         '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
+        '<button id="neuro-redo" class="soft-button" type="button" aria-label="Redo drawing edit" hidden disabled>Redo</button>' +
       '</div>' +
       '<div class="neuro-pages" role="group" aria-label="Choose an exercise">' +
         '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise" title="Previous exercise">' +
@@ -426,7 +427,8 @@
     const companion = document.getElementById('hint').parentElement;
     const steps = room.querySelector('.neuro-steps');
     const renderer = window.SaNaStudioBeams;
-    const contacts = new Map(), history = [], freeHistory = [], selectedExercises = new Map();
+    const contacts = new Map(), history = [], selectedExercises = new Map();
+    let freeEditOrder = 0;
     const shapeOffsets = new Map();
     const probeSvg = svg('svg',{width:0,height:0,'aria-hidden':'true',class:'neuro-path-probe'});
     const probe = svg('path',{});
@@ -444,6 +446,10 @@
             '<button class="neuro-spin" type="button" aria-label="Spin ' + side.toLowerCase() + ' drawing">Spin</button>' +
             '<button class="neuro-tilt" type="button" aria-label="Tilt ' + side.toLowerCase() + ' drawing">Tilt</button>' +
             '<button class="neuro-flat" type="button" aria-label="Reset ' + side.toLowerCase() + ' spin and tilt">0°</button>' +
+          '</div><div class="neuro-lane-edits" role="group" aria-label="' + side + ' drawing edits">' +
+            '<button class="neuro-lane-undo" type="button" aria-label="Undo ' + side + '" disabled>Undo</button>' +
+            '<button class="neuro-lane-redo" type="button" aria-label="Redo ' + side + '" disabled>Redo</button>' +
+            '<button class="neuro-lane-clear" type="button" aria-label="Clear ' + side + '" disabled>Clear</button>' +
           '</div></header>' +
         '<div class="neuro-key" role="group" aria-label="' + side + ' trail markers" hidden>' + endpointChips + '</div>' +
         '<div class="neuro-field"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span>' +
@@ -478,6 +484,7 @@
         brush, set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
         motif:find('motif'), field:find('field'), key:find('key'), callouts:find('callouts'),
         targets:find('targets'), scanTip:find('scan-tip'),
+        undo:find('lane-undo'), redo:find('lane-redo'), clear:find('lane-clear'), freeUndo:[], freeRedo:[],
         progress:0, strokes:[], freeStrokes:[], thankedTools:new Set(),
         activeBeam:null, frozen:false, spin:0, tilt:0, geometry:[]
       };
@@ -876,12 +883,15 @@
       if (!stroke) return;
       if (stroke.points) {
         if (stroke.tool === 'line') lane.activeBeam = stroke.reference ? null : stroke.points.filter(Boolean);
-      } else if (stroke.to <= stroke.from) {
-        lane.strokes.pop();
-        return;
+        recordFreeEdit(lane,{stroke,beamBefore:contact.beamBefore,beamAfter:lane.activeBeam});
+      } else {
+        if (stroke.to <= stroke.from) {
+          lane.strokes.pop();
+          return;
+        }
+        history.push(contact);
       }
-      (stroke.points ? freeHistory : history).push(contact);
-      updateUndo();
+      updateEditControls();
       if (comment && stroke.points?.filter(Boolean).length > 1 && !lane.thankedTools.has(stroke.tool) &&
           (stroke.tool !== 'line' || stroke.reference)) {
         lane.thankedTools.add(stroke.tool);
@@ -897,10 +907,20 @@
       }
     }
 
-    function updateUndo() {
-      $('undo').disabled = mode === 'free'
-        ? !lanes.some(lane => !lane.frozen && lane.freeStrokes.length)
-        : !tracing() || !history.length;
+    function pendingFreeEdit(lane,redo = false) {
+      const edit = (redo ? lane.freeRedo : lane.freeUndo).at(-1);
+      return edit && (edit.beforeClear || !lane.frozen) ? edit : null;
+    }
+
+    function updateEditControls() {
+      const free = mode === 'free';
+      $('undo').disabled = free ? !lanes.some(lane => pendingFreeEdit(lane)) : !tracing() || !history.length;
+      $('redo').disabled = !free || !lanes.some(lane => pendingFreeEdit(lane,true));
+      for (const lane of lanes) {
+        lane.undo.disabled = !pendingFreeEdit(lane);
+        lane.redo.disabled = !pendingFreeEdit(lane,true);
+        lane.clear.disabled = !lane.freeStrokes.length && !lane.frozen;
+      }
     }
 
     function updateTurn(lane) {
@@ -924,6 +944,63 @@
       updateTurn(lane);
     }
 
+    function recordFreeEdit(lane,edit,order = ++freeEditOrder) {
+      lane.freeUndo.push({...edit,order});
+      lane.freeRedo.length = 0;
+    }
+
+    function captureFreeBoard(lane) {
+      const {spin,tilt,frozen,activeBeam} = lane;
+      return {spin,tilt,frozen,activeBeam,freeStrokes:lane.freeStrokes.slice(),thankedTools:new Set(lane.thankedTools)};
+    }
+
+    function clearFreeBoards(boards) {
+      if (mode !== 'free' || [...contacts.values()].some(contact => boards.includes(contact.lane))) return;
+      const order = ++freeEditOrder;
+      for (const lane of boards) {
+        if (!lane.freeStrokes.length && !lane.frozen) continue;
+        recordFreeEdit(lane,{beforeClear:captureFreeBoard(lane)},order);
+        resetFree(lane);
+        redraw(lane);
+      }
+      updateEditControls();
+      instructions();
+    }
+
+    function changeFreeHistory(boards,redo = false) {
+      if (mode !== 'free' || [...contacts.values()].some(contact => boards.includes(contact.lane))) return;
+      const latest = Math.max(...boards.map(lane => pendingFreeEdit(lane,redo)?.order ?? -1));
+      if (latest < 0) return;
+      // New groups the clears for both boards. Individual edits keep their own order.
+      const order = ++freeEditOrder;
+      for (const lane of boards) {
+        if (pendingFreeEdit(lane,redo)?.order !== latest) continue;
+        const from = redo ? lane.freeRedo : lane.freeUndo;
+        const to = redo ? lane.freeUndo : lane.freeRedo;
+        const edit = from.pop();
+        if (edit.beforeClear) {
+          if (redo) {
+            edit.beforeClear = captureFreeBoard(lane);
+            resetFree(lane);
+          } else {
+            const state = edit.beforeClear;
+            Object.assign(lane,state,{freeStrokes:state.freeStrokes.slice(),thankedTools:new Set(state.thankedTools)});
+            updateTurn(lane);
+          }
+        } else if (redo) {
+          lane.freeStrokes.push(edit.stroke);
+          lane.activeBeam = edit.beamAfter;
+        } else {
+          lane.freeStrokes.pop();
+          lane.activeBeam = edit.beamBefore;
+        }
+        to.push({...edit,order});
+        redraw(lane);
+      }
+      updateEditControls();
+      instructions();
+    }
+
     function setExercise(index,resetCreation = false,savedRound = null) {
       stopDemo(false);
       clearContacts();
@@ -933,7 +1010,6 @@
       $('previous').disabled = index === 0;
       $('next').disabled = index >= currentExercises.length-1;
       history.length = 0;
-      if (resetCreation) freeHistory.length = 0;
       pairGame = null;
       for (const lane of lanes) {
         lane.progress = 0;
@@ -945,7 +1021,10 @@
         lane.key.hidden = !tracing();
         lane.callouts.hidden = !tracing();
         lane.targets.hidden = !tapping();
-        if (resetCreation) resetFree(lane);
+        if (resetCreation) {
+          lane.freeUndo.length = lane.freeRedo.length = 0;
+          resetFree(lane);
+        }
         if (tracing()) {
           const [,left,right,mirror,motif,detailed] = currentExercises[index];
           const width = grooveWidths[age-2]*(detailed ? .75 : 1);
@@ -975,7 +1054,7 @@
       lanes.forEach(updateTurn);
       resize();
       lanes.forEach(redraw);
-      updateUndo();
+      updateEditControls();
       instructions();
     }
 
@@ -986,6 +1065,7 @@
       $('free').setAttribute('aria-pressed',String(free));
       $('exercises').setAttribute('aria-pressed',String(!free));
       $('mode').hidden = free;
+      $('redo').hidden = !free;
       if (!free) $('mode').value = mode;
       currentExercises = exercises();
       pageButtons.hidden = !currentExercises.length;
@@ -1001,6 +1081,12 @@
       if (ageChanged) exerciseRound = null;
       room.hidden = false;
       age = nextAge;
+      if (nextPairSet && !ageChanged && mode === 'free') {
+        stopDemo(false);
+        clearContacts();
+        clearFreeBoards(lanes);
+        return;
+      }
       if (nextPairSet && !ageChanged && mode === 'shapes') {
         const stock = glossyBlocks.items(shapePairThemes[exercise][1],age);
         const nextOffset = (shapeOffsets.get(shapeRoundKey()) ?? 0)+ageCount(shapePairBase,age);
@@ -1101,13 +1187,16 @@
     }
 
     for (const lane of lanes) {
+      lane.undo.addEventListener('click',() => changeFreeHistory([lane]));
+      lane.redo.addEventListener('click',() => changeFreeHistory([lane],true));
+      lane.clear.addEventListener('click',() => clearFreeBoards([lane]));
       lane.set.addEventListener('click',() => {
         clearContacts(lane);
         lane.frozen = !lane.frozen;
         lane.activeBeam = null;
         if (!lane.frozen) lane.spin = lane.tilt = 0;
         updateTurn(lane);
-        updateUndo();
+        updateEditControls();
         if (lane.frozen && lane.freeStrokes.length) praise('You set the '+lane.side.toLowerCase()+' drawing. Try Spin or Tilt.');
         else hint(lane.frozen ? lane.side+' board set. Drag to turn it.' : lane.side+' board ready to draw.');
       });
@@ -1130,7 +1219,7 @@
       lane.board.addEventListener('pointerdown',event => {
         if (demo || tapping() || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
         event.preventDefault();
-        const contact = {lane,stroke:null,last:null,engaged:false};
+        const contact = {lane,stroke:null,last:null,engaged:false,beamBefore:lane.activeBeam};
         if (tracing()) {
           if (lane.progress === lane.geometry.length-1) return;
           const brush = {...makeBrush(lane),width:lane.grooveWidth*.72};
@@ -1288,26 +1377,19 @@
       if (thumbnail) setExercise(Number(thumbnail.dataset.exercise));
     });
     $('undo').addEventListener('click',() => {
+      if (mode === 'free') { changeFreeHistory(lanes); return; }
       if (contacts.size) return;
-      if (mode === 'free') {
-        const index = freeHistory.findLastIndex(({lane}) => !lane.frozen);
-        if (index < 0) return;
-        const [{lane,stroke}] = freeHistory.splice(index,1);
-        lane.freeStrokes.pop();
-        lane.activeBeam = stroke.tool === 'line' ? stroke.reference : null;
-        redraw(lane);
-      } else {
-        const item = history.pop();
-        if (!item) return;
-        const {lane,stroke} = item;
-        lane.strokes.pop();
-        lane.progress = stroke.from;
-        updateBadge(lane);
-        redraw(lane);
-      }
-      updateUndo();
+      const item = history.pop();
+      if (!item) return;
+      const {lane,stroke} = item;
+      lane.strokes.pop();
+      lane.progress = stroke.from;
+      updateBadge(lane);
+      redraw(lane);
+      updateEditControls();
       instructions();
     });
+    $('redo').addEventListener('click',() => changeFreeHistory(lanes,true));
 
     function stopDemo(restoreHint = true) {
       if (!demo) return;

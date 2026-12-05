@@ -262,30 +262,37 @@
 #neuro-room[data-mode="free"] .neuro-lane-tools {
   display:grid;
   grid-template-columns:max-content minmax(0,1fr) max-content max-content;
-  grid-template-areas:"hand tool set turn" "color color color color";
+  grid-template-areas:"hand tool set turn" "color color color edits";
   justify-items:center;
 }
 .neuro-hand { grid-area:hand; }
 .neuro-brush { grid-area:tool; }
 .neuro-set { grid-area:set; }
 .neuro-turn { grid-area:turn; }
+.neuro-lane-edits { grid-area:edits; display:flex; justify-content:center; gap:3px; }
 #neuro-room[data-mode="free"] .neuro-color-row { justify-self:stretch; }
 @container (width < 388px) {
   #neuro-room[data-mode="free"] .neuro-lane-tools {
     grid-template-columns:max-content minmax(0,1fr) max-content;
-    grid-template-areas:"hand tool tool" "set set turn" "color color color";
+    grid-template-areas:"hand tool tool" "set set turn" "color color edits";
   }
 }
 @container (width < 184px) {
   #neuro-room[data-mode="free"] .neuro-lane-tools {
     grid-template-columns:max-content minmax(0,1fr);
-    grid-template-areas:"hand tool" "set set" "turn turn" "color color";
+    grid-template-areas:"hand tool" "set set" "turn turn" "color color" "edits edits";
   }
 }
-@container (width >= 740px) {
+@container (width >= 520px) {
   #neuro-room[data-mode="free"] .neuro-lane-tools {
-    grid-template-columns:max-content minmax(0,1fr) minmax(130px,.38fr) max-content max-content;
-    grid-template-areas:"hand color tool set turn";
+    grid-template-columns:max-content minmax(0,1fr) max-content max-content max-content;
+    grid-template-areas:"hand tool set turn edits" "color color color color color";
+  }
+}
+@container (width >= 1150px) {
+  #neuro-room[data-mode="free"] .neuro-lane-tools {
+    grid-template-columns:max-content minmax(0,1fr) minmax(130px,.38fr) max-content max-content max-content;
+    grid-template-areas:"hand color tool set turn edits";
   }
 }
 #neuro-room .neuro-set[aria-pressed="true"], #neuro-room [data-demo-target] {
@@ -293,7 +300,7 @@
   outline-offset:1px;
   background:linear-gradient(#fff6ce,#a6eddf);
 }
-#neuro-room:not([data-mode="free"]) :is(.neuro-brush,.neuro-set,.neuro-turn) { display:none; }
+#neuro-room:not([data-mode="free"]) :is(.neuro-brush,.neuro-set,.neuro-turn,.neuro-lane-edits) { display:none; }
 #neuro-room:is([data-mode="match"],[data-mode="shapes"],[data-mode="ladder"]) :is(.neuro-color-row,#neuro-undo) { display:none; }
 .neuro-divider {
   position:relative;
