@@ -102,6 +102,7 @@
         ['Eraser on a guide', '#erase-paint', 'Rub over your ink to remove it. The gray outline stays ready for tracing. Tap a color or Rainbow to draw again.'],
         ['Undo and Redo', '#white-board-undo,#white-board-redo', 'Undo removes your last mark, erasure or clear action. Redo reapplies it. Each practice page has its own ink and history while you play.'],
         ['Clear board', '#white-board-clear', 'Clear the current page’s ink. The guide and its example stay. Use Undo to bring the ink back.'],
+        ['Dark Grid', '#white-board-dark-grid', 'Switch the drawing surface between white and a dark grid. Your drawing stays in place.'],
         ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off for supported devices.'],
         ['Board fullscreen', '#white-board-fullscreen,#exit-play', 'Expand the board. Tap the exit square to bring back the rest of the playroom.'],
         ['New on White Board', '#again', 'New clears the ink from the active page. The selected guide stays, and Undo can restore the ink.'],
@@ -120,6 +121,7 @@
       ],
       tools: [
         ['Exercise thumbnails and Free Create', ['#neuro-exercises','#neuro-free','.neuro-thumb'], 'Tap an exercise thumbnail to open it. Swipe the row or use Back and Next to see more. Free Create opens two independent drawing boards. Switching tabs keeps your work.'],
+        ['Letter Practice', ['#neuro-create-mode','#neuro-letter-guide'], 'Open Free Create and choose Letter Practice. Write or draw on both boards at once. Choose a blank board or an age-matched uppercase letter, lowercase letter, number or sign from the White Board.'],
         ['Choose colors on either board', '.neuro-color-row', 'Tap a named color square on either black board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-brush'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],

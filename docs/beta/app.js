@@ -221,7 +221,11 @@
   const neuroGym=window.SaNaNeuroGym.mount({
     scene,hint:words=>hint(words),speak:sanaSay,feedback:()=>{tone(530);haptic(18,0);},
     celebrate:()=>{tone(523,true);haptic(35,0);applause();showCelebration(false);},
-    demoState:active=>$('show-me').setAttribute('aria-pressed',String(active))
+    demoState:active=>$('show-me').setAttribute('aria-pressed',String(active)),
+    practiceGroups:age=>[...guideSelect.options].filter(option=>option.value).map(option=>({
+      label:option.text,
+      choices:guideChoices(option.value,age).map(value=>[value,guideSigns[value]?value+' '+guideSigns[value]:value])
+    }))
   });
   for(const row of app.querySelectorAll('.robot-toolbar,.glossy-build-heading')){
     const strip=document.createElement('div'),scroll=document.createElement('div');
@@ -452,6 +456,17 @@
   const whiteBoard=$('white-board'),boardSurface=$('white-board-surface'),boardInk=$('white-board-ink');
   const boardClear=$('white-board-clear'),boardUndo=$('white-board-undo'),boardRedo=$('white-board-redo');
   const boardFullscreen=$('white-board-fullscreen'),boardHaptics=$('white-board-haptics');
+  const darkGridButton=$('white-board-dark-grid'),darkGridKey='sanaWhiteBoardDarkGridV1';
+  function setDarkGrid(enabled){
+    whiteBoard.toggleAttribute('data-dark-grid',enabled);
+    darkGridButton.setAttribute('aria-pressed',String(enabled));
+  }
+  try{setDarkGrid(localStorage.getItem(darkGridKey)==='true');}catch{/* Settings are optional. */}
+  darkGridButton.addEventListener('click',()=>{
+    const enabled=!whiteBoard.hasAttribute('data-dark-grid');
+    setDarkGrid(enabled);
+    try{if(!window.SaNaTour?.isSample)localStorage.setItem(darkGridKey,String(enabled));}catch{}
+  });
   const guideSelect=$('white-board-guide'),guideArt=$('white-board-template');
   const guideBoundary=$('white-board-boundary');
   let guideTrigger=null,guideMenu=null;
@@ -537,7 +552,7 @@
     updateDirections();
   });
   const boardsByAge=new Map();
-  let boardStroke=null,activeBoard=null,traceMaskId=0;
+  let boardStroke=null,activeBoard=null,boardMaskId=0;
   const sessionActions=$('game-session-actions'),normalActionBar=sessionActions.parentElement;
   let selectedGuide='',previousBrushPaintMode=false,rainbowBrush=false;
   const rainbowButton=$('white-board-rainbow');
@@ -667,8 +682,8 @@
     state.erase=false;
     updateArtTools();
   });
-  function guideChoices(category){
-    const profile=guideProfiles[state.age]||guideProfiles[5];
+  function guideChoices(category,age=state.age){
+    const profile=guideProfiles[age]||guideProfiles[5];
     if(category==='numbers')return Array.from({length:profile.numbers},(_,i)=>String(i+1));
     if(category==='signs')return profile.signs;
     if(category==='upper'||category==='lower'){
@@ -1081,7 +1096,7 @@
       toggleCreativeStudio(false);
       returnBoardControls();
     }
-    studioButton.hidden=!active;
+    studioButton.hidden=darkGridButton.hidden=!active;
     app.toggleAttribute('data-white-board',active);
     whiteBoard.hidden=!active;
     guideSelect.hidden=!active||Boolean(guideTrigger);
@@ -1132,21 +1147,25 @@
     const {width,height}=boardSurface.viewBox.baseVal;
     return {x:Math.max(0,Math.min(width,x)),y:Math.max(0,Math.min(height,y))};
   }
-  function startTracingErase(layer,path){
+  function startBoardErase(layer,path){
     const drawing=[...layer.children];
     if(!drawing.length)return null;
     const namespace='http://www.w3.org/2000/svg';
     const group=document.createElementNS(namespace,'g');
     const maskedInk=document.createElementNS(namespace,'g');
     const mask=document.createElementNS(namespace,'mask');
-    mask.id='white-board-eraser-'+ ++traceMaskId;
+    mask.id='white-board-eraser-'+ ++boardMaskId;
     mask.setAttribute('maskUnits','userSpaceOnUse');
     mask.style.maskType='luminance';
-    mask.setAttribute('x','-100');
-    mask.setAttribute('y','-70');
-    mask.setAttribute('width','200');
-    mask.setAttribute('height','140');
-    mask.innerHTML='<rect x="-100" y="-70" width="200" height="140" fill="white"/>';
+    const bounds=layer.getBBox(),padding=32;
+    const area={x:bounds.x-padding,y:bounds.y-padding,width:bounds.width+padding*2,height:bounds.height+padding*2};
+    const background=document.createElementNS(namespace,'rect');
+    for(const [key,value] of Object.entries(area)){
+      mask.setAttribute(key,value);
+      background.setAttribute(key,value);
+    }
+    background.setAttribute('fill','white');
+    mask.append(background);
     path.setAttribute('stroke','black');
     mask.append(path);
     maskedInk.setAttribute('mask','url(#'+mask.id+')');
@@ -1195,14 +1214,14 @@
     const widths=tracing?{small:2,medium:5,large:10}:{small:6,medium:14,large:44};
     const width=widths[state.brushSize];
     const color=rainbowBrush?'url(#white-board-rainbow-ink)':state.paintColor;
-    const path=strokePath(state.erase?'white':color,width);
+    const path=strokePath(state.erase?'black':color,width);
     const d=`M${x.toFixed(1)} ${y.toFixed(1)}l.1 .1`;
     path.setAttribute('d',d);
     const {layer}=activeBoard;
     const rainbow=tracing&&rainbowBrush&&!state.erase?createTracingRainbow(path,x,y):null;
     const drawing=rainbow?.drawing||path;
-    const action=tracing&&state.erase
-      ?startTracingErase(layer,path)
+    const action=state.erase
+      ?startBoardErase(layer,path)
       :{undo:()=>drawing.remove(),redo:()=>layer.append(drawing)};
     if(!action)return;
     action.redo();
