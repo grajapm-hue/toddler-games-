@@ -223,7 +223,7 @@
     celebrate:()=>{tone(523,true);haptic(35,0);applause();showCelebration(false);},
     demoState:active=>$('show-me').setAttribute('aria-pressed',String(active)),
     practiceGroups:age=>[...guideSelect.options].filter(option=>option.value).map(option=>({
-      label:option.text,
+      label:option.text, value:option.value,
       choices:guideChoices(option.value,age).map(value=>[value,guideSigns[value]?value+' '+guideSigns[value]:value])
     }))
   });
@@ -456,70 +456,18 @@
   const whiteBoard=$('white-board'),boardSurface=$('white-board-surface'),boardInk=$('white-board-ink');
   const boardClear=$('white-board-clear'),boardUndo=$('white-board-undo'),boardRedo=$('white-board-redo');
   const boardFullscreen=$('white-board-fullscreen'),boardHaptics=$('white-board-haptics');
-  const darkGridButton=$('white-board-dark-grid'),darkGridKey='sanaWhiteBoardDarkGridV1';
-  function setDarkGrid(enabled){
-    whiteBoard.toggleAttribute('data-dark-grid',enabled);
-    darkGridButton.setAttribute('aria-pressed',String(enabled));
-  }
-  try{setDarkGrid(localStorage.getItem(darkGridKey)==='true');}catch{/* Settings are optional. */}
-  darkGridButton.addEventListener('click',()=>{
-    const enabled=!whiteBoard.hasAttribute('data-dark-grid');
-    setDarkGrid(enabled);
-    try{if(!window.SaNaTour?.isSample)localStorage.setItem(darkGridKey,String(enabled));}catch{}
+  const boardBackground=$('white-board-background'),boardStyleKey='sanaWhiteBoardStyleV1';
+  const boardStyle=window.SaNaWriting.surfaceControls(boardBackground,whiteBoard,'white',style=>{
+    try{if(!window.SaNaTour?.isSample)localStorage.setItem(boardStyleKey,JSON.stringify(style));}catch{}
   });
+  try{
+    const savedStyle=localStorage.getItem(boardStyleKey);
+    const darkGrid=localStorage.getItem('sanaWhiteBoardDarkGridV1')==='true';
+    boardStyle.set(savedStyle?JSON.parse(savedStyle):{paper:darkGrid?'black':'white',grid:darkGrid});
+  }catch{/* Settings are optional. */}
   const guideSelect=$('white-board-guide'),guideArt=$('white-board-template');
   const guideBoundary=$('white-board-boundary');
-  let guideTrigger=null,guideMenu=null;
-  if(typeof HTMLElement.prototype.showPopover==='function'){
-    guideTrigger=document.createElement('button');
-    guideTrigger.type='button';
-    guideTrigger.id='white-board-guide-trigger';
-    guideTrigger.hidden=true;
-    guideTrigger.setAttribute('aria-expanded','false');
-    guideTrigger.setAttribute('aria-controls','white-board-guide-menu');
-    guideSelect.after(guideTrigger);
-    guideMenu=document.createElement('div');
-    guideMenu.id='white-board-guide-menu';
-    guideMenu.setAttribute('popover','auto');
-    guideMenu.setAttribute('role','group');
-    guideMenu.setAttribute('aria-label','White Board categories');
-    for(const option of guideSelect.options){
-      const choice=document.createElement('button');
-      choice.type='button';
-      choice.textContent=option.text;
-      choice.dataset.category=option.value;
-      choice.addEventListener('click',()=>{
-        guideSelect.value=option.value;
-        guideSelect.dispatchEvent(new Event('change'));
-        guideMenu.hidePopover();
-        guideTrigger.focus({preventScroll:true});
-      });
-      guideMenu.append(choice);
-    }
-    document.body.append(guideMenu);
-    guideTrigger.addEventListener('click',()=>{
-      if(guideMenu.matches(':popover-open')){guideMenu.hidePopover();return;}
-      const rect=guideTrigger.getBoundingClientRect();
-      guideMenu.style.width=rect.width+'px';
-      guideMenu.style.left=rect.left+'px';
-      const below=innerHeight-rect.bottom-6,above=rect.top-6;
-      guideMenu.style.maxHeight=Math.max(below,above)+'px';
-      const opensUp=below<guideMenu.children.length*36+2&&above>below;
-      guideMenu.style.top=opensUp?'auto':rect.bottom+3+'px';
-      guideMenu.style.bottom=opensUp?innerHeight-rect.top+3+'px':'auto';
-      guideMenu.showPopover();
-      guideMenu.querySelector('[aria-current="true"]').focus({preventScroll:true});
-    });
-    guideMenu.addEventListener('toggle',event=>guideTrigger.setAttribute('aria-expanded',String(event.newState==='open')));
-    window.addEventListener('resize',()=>{if(guideMenu.matches(':popover-open'))guideMenu.hidePopover();});
-  }
-  function updateGuidePicker(){
-    if(!guideTrigger)return;
-    const label=guideSelect.selectedOptions[0].text;
-    guideTrigger.textContent=label;
-    guideTrigger.setAttribute('aria-label','White Board category: '+label);
-    for(const choice of guideMenu.children)choice.setAttribute('aria-current',String(choice.dataset.category===guideSelect.value));
-  }
+  const {trigger:guideTrigger,menu:guideMenu,sync:updateGuidePicker}=window.SaNaWriting.categoryPicker(guideSelect,'White Board');
 
   const hitCanvas=document.createElement('canvas');
   hitCanvas.width=200;
@@ -545,7 +493,6 @@
   };
   const guideOrder=$('white-board-order'),directions=$('white-board-directions');
   const example=$('white-board-example'),exampleImage=$('white-board-example-image'),quantityGrid=$('white-board-quantity');
-  const alphabetExamples=['Apple','Bee','Car','Duck','Elephant','Fish','Grapes','House','Ice cream','Jellyfish','Koala','Ladybug','Milk','Nest','Octopus','Pizza','Queen','Rabbit','Sun','Tree','Umbrella','Volcano','Watermelon','Xylophone','Yarn','Zebra'];
   let showDirections=true;
   directions.addEventListener('click',()=>{
     showDirections=!showDirections;
@@ -812,88 +759,17 @@
         (Array.isArray(part)?part:[part]).map(counterGroup).join('')+'</span>';
     }).join('')||'';
   }
-  function showGuideExample(value){
-    const isLetter=/^[A-Za-z]$/.test(value);
-    const quantity=/^[1-9][0-9]*$/.test(value)?Number(value):0;
-    const caption=example.querySelector('figcaption');
-    const kind=isLetter?'letter':quantity?'quantity':'';
-    example.dataset.kind=kind;
-    example.hidden=!kind;
-    exampleImage.hidden=!isLetter;
-    quantityGrid.hidden=!quantity;
-    quantityGrid.replaceChildren();
-    if(quantity){
-      const columns=Math.min(5,quantity);
-      quantityGrid.style.setProperty('--quantity-columns',String(columns));
-      quantityGrid.style.setProperty('--portrait-quantity-columns',String(Math.min(10,quantity)));
-      quantityGrid.append(...Array.from({length:quantity},()=>document.createElement('span')));
-      caption.textContent=quantity+(quantity===1?' apple':' apples');
-      return;
-    }
-    if(!isLetter){
-      caption.textContent='';
-      return;
-    }
-    const index=value.toUpperCase().charCodeAt(0)-65;
-    const first=index<16;
-    const tile=first?index:index-16;
-    const rows=first?4:3;
-    const word=alphabetExamples[index];
-    exampleImage.style.backgroundImage='url(alphabet-art-'+(first?'a-p':'q-z')+'.png)';
-    exampleImage.style.backgroundSize='400% '+rows*100+'%';
-    exampleImage.style.backgroundPosition=(tile%4)*100/3+'% '+Math.floor(tile/4)*100/(rows-1)+'%';
-    exampleImage.setAttribute('aria-label',word);
-    caption.textContent=value.toUpperCase()+' · '+word;
-  }
-  function tracingStrokes(value){
-    if(!value)return [];
-    return [...value].flatMap((character,i)=>{
-      const x=(i-(value.length-1)/2)*68;
-      return (window.sanaHandwriting[character]||[]).map((stroke,i)=>({x,stroke,step:i+1,earlyArrow:i===0&&/^[OoQ]$/.test(character)}));
-    });
-  }
+  function showGuideExample(value){window.SaNaWriting.renderExample(value,example,exampleImage,quantityGrid);}
   function updateTracingGuide(){
     const value=selectedGuide;
     whiteBoard.toggleAttribute('data-tracing',Boolean(value));
     showGuideExample(value);
     showSignLesson(value);
-    const strokes=tracingStrokes(value);
-    const shape=({x,stroke},className)=>typeof stroke==='string'
-      ?'<path class="'+className+'" transform="translate('+x+' 0)" d="'+stroke+'"/>'
-      :'<circle cx="'+(x+stroke[0])+'" cy="'+stroke[1]+'" r="5.2"/>';
-    guideArt.innerHTML=strokes.filter(({stroke})=>typeof stroke==='string').map(item=>shape(item,'guide-outline')).join('')
-      +strokes.map(item=>shape(item,'guide-interior')).join('');
-    guideOrder.innerHTML=strokes.map(item=>typeof item.stroke==='string'
-      ?shape(item,'guide-arrow guide-dashes'):'<g/>').join('');
-    const arrows=[],markers=[],positions=[];
-    for(const [i,node] of [...guideOrder.children].entries()){
-      const {x,step,earlyArrow,stroke}=strokes[i];
-      if(node.localName!=='path'){
-        if(stroke[2]!==false)markers.push(guideStepMarker(x+stroke[0],stroke[1],step));
-        continue;
-      }
-      const length=node.getTotalLength();
-      let start=node.getPointAtLength(0);
-      for(let distance=12;distance<length*.65&&positions.some(p=>Math.hypot(p.x-x-start.x,p.y-start.y)<11);distance+=6){
-        start=node.getPointAtLength(distance);
-      }
-      positions.push({x:x+start.x,y:start.y});
-      markers.push(guideStepMarker(x+start.x,start.y,step));
-      const arrow=length*(earlyArrow?.18:.87);
-      const tip=node.getPointAtLength(arrow);
-      const tail=node.getPointAtLength(Math.max(0,arrow-3));
-      const angle=Math.atan2(tip.y-tail.y,tip.x-tail.x)*180/Math.PI;
-      arrows.push('<path class="guide-arrow" d="M-4 -2.3L0 0L-4 2.3" transform="translate('+(x+tip.x)+' '+tip.y+') rotate('+angle+')"/>');
-    }
-    // Paint every label after every path so crossing strokes cannot obscure it.
-    guideOrder.insertAdjacentHTML('beforeend',arrows.join('')+markers.join(''));
+    const strokes=window.SaNaWriting.renderGuide(value,guideArt,guideOrder);
     updateTracingBoundary(strokes);
     updateDirections();
     boardSurface.setAttribute('aria-label',value?'White Board tracing guide: '+(guideSigns[value]||value):'Draw or write on the white board');
     positionTracingGuide();
-  }
-  function guideStepMarker(x,y,step){
-    return '<g transform="translate('+x+' '+y+')"><circle r="4.8"/><text>'+step+'</text></g>';
   }
   function updateTracingBoundary(strokes){
     guideHit.clearRect(0,0,hitCanvas.width,hitCanvas.height);
@@ -1096,7 +972,7 @@
       toggleCreativeStudio(false);
       returnBoardControls();
     }
-    studioButton.hidden=darkGridButton.hidden=!active;
+    studioButton.hidden=boardBackground.hidden=!active;
     app.toggleAttribute('data-white-board',active);
     whiteBoard.hidden=!active;
     guideSelect.hidden=!active||Boolean(guideTrigger);

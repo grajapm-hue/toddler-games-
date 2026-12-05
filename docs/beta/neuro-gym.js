@@ -387,7 +387,6 @@
     '<span class="neuro-start-label"><svg viewBox="0 0 16 16" aria-hidden="true"><circle class="neuro-start" cx="8" cy="8" r="5.6"/></svg>Start</span>' +
     '<span class="neuro-finish-label"><svg viewBox="0 0 16 16" aria-hidden="true"><polygon class="neuro-finish" points="' + star({x:8,y:8}) + '"/></svg>Finish</span>';
 
-  const practiceFrame = {x:-78,y:-62,width:156,height:136};
   const blankCreation = () => ({
     freeUndo:[], freeRedo:[], freeStrokes:[], thankedTools:new Set(),
     activeBeam:null, frozen:false, spin:0, tilt:0
@@ -407,9 +406,23 @@
         '<select id="neuro-mode" aria-label="Activity type"></select>' +
         '<select id="neuro-create-mode" aria-label="Free Create activity" hidden>' +
           '<option value="free">Free Drawing</option><option value="letters">Letter Practice</option></select>' +
-        '<select id="neuro-letter-guide" aria-label="Writing guide" hidden></select>' +
-        '<button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
-        '<button id="neuro-redo" class="soft-button" type="button" aria-label="Redo drawing edit" hidden disabled>Redo</button>' +
+        '<div id="neuro-writing-options" hidden>' +
+          '<select id="neuro-writing-category" aria-label="Letter Practice category">' +
+            '<option value="">Blank Board</option><option value="upper">Uppercase</option>' +
+            '<option value="lower">Lowercase</option><option value="numbers">Numbers</option><option value="signs">Signs</option></select>' +
+          '<div class="writing-background" role="group" aria-label="Board background">' +
+            '<button type="button" data-writing-paper="white" aria-pressed="false">White</button>' +
+            '<button type="button" data-writing-paper="black" aria-pressed="true">Black</button>' +
+            '<button type="button" data-writing-grid aria-pressed="false">Grid</button></div>' +
+          '<button id="neuro-writing-directions" type="button" aria-pressed="true" hidden>Directions</button>' +
+          '<div class="neuro-writing-brushes" role="group" aria-label="Writing brush">' +
+            '<button type="button" data-writing-width="small" aria-pressed="false">Small</button>' +
+            '<button type="button" data-writing-width="medium" aria-pressed="true">Medium</button>' +
+            '<button type="button" data-writing-width="large" aria-pressed="false">Large</button>' +
+            '<button id="neuro-writing-eraser" type="button" aria-pressed="false">Eraser</button></div>' +
+        '</div>' +
+        '<div class="neuro-edit-group"><button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
+        '<button id="neuro-redo" class="soft-button" type="button" aria-label="Redo drawing edit" hidden disabled>Redo</button></div>' +
       '</div>' +
       '<div class="neuro-pages" role="group" aria-label="Choose an exercise">' +
         '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise" title="Previous exercise">' +
@@ -417,6 +430,7 @@
         '<div id="neuro-exercise" role="group" aria-label="Exercise thumbnails"></div>' +
         '<button id="neuro-next" class="soft-button" type="button" aria-label="Next exercise" title="Next exercise">' +
           '<span>Next</span>' + exerciseArrow(1) + '</button></div>' +
+      '<div id="neuro-writing-thumbnails" class="neuro-pages" role="group" aria-label="Practice thumbnails" hidden></div>' +
       '<div class="neuro-pair" id="neuro-boards">' +
         '<section class="neuro-lane" data-neuro-lane="left" aria-label="Left hand drawing board"></section>' +
         '<div class="neuro-divider"><div class="neuro-steps" hidden></div></div>' +
@@ -424,7 +438,19 @@
       '</div>';
     scene.before(room);
     const $ = id => room.querySelector('#neuro-' + id);
-    const picker = $('exercise'), letterGuide = $('letter-guide');
+    const picker = $('exercise'), category=$('writing-category'), writingOptions=$('writing-options');
+    const thumbnails=$('writing-thumbnails'), directions=$('writing-directions'), eraser=$('writing-eraser');
+    const writing=window.SaNaWriting, categoryPicker=writing.categoryPicker(category,'Letter Practice');
+    const practiceSurface=$('boards');
+    writing.surfaceControls(writingOptions,practiceSurface,'black');
+    category.hidden=Boolean(categoryPicker.trigger);
+    if(categoryPicker.trigger)categoryPicker.trigger.hidden=false;
+    let selectedGuide='', practiceAge, guideChoices=[], showDirections=true, writingSize='medium', erasing=false;
+    const sizeButtons=[...writingOptions.querySelectorAll('[data-writing-width]')];
+    sizeButtons.forEach(button=>button.addEventListener('click',()=>{
+      writingSize=button.dataset.writingWidth;
+      for(const item of sizeButtons)item.setAttribute('aria-pressed',String(item===button));
+    }));
     const pageButtons = picker.parentElement;
     const companion = document.getElementById('hint').parentElement;
     const steps = room.querySelector('.neuro-steps');
@@ -455,7 +481,9 @@
           '</div></header>' +
         '<div class="neuro-key" role="group" aria-label="' + side + ' trail markers" hidden>' + endpointChips + '</div>' +
         '<div class="neuro-field"><span class="neuro-motif neuro-sprite" aria-hidden="true" hidden></span>' +
-        '<div class="neuro-board"><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
+        '<div class="neuro-board writing-surface"><canvas class="neuro-ink" aria-hidden="true"></canvas>' +
+          '<figure class="neuro-writing-example" hidden><div class="writing-example-image" role="img"></div>' +
+          '<div class="writing-quantity" aria-hidden="true"></div><figcaption></figcaption></figure>' +
           '<span class="neuro-scan-tip" aria-hidden="true" hidden></span>' +
           '<canvas class="neuro-sample" aria-hidden="true"></canvas>' +
           '<div class="neuro-callouts" aria-hidden="true" hidden>' + endpointChips + '</div>' +
@@ -464,6 +492,7 @@
       const board = find('board'), ink = find('ink'), sample = find('sample');
       const guide = svg('svg',{viewBox:'0 0 100 100',class:'neuro-guide','aria-hidden':'true'});
       const markers = svg('svg',{viewBox:'0 0 100 100','aria-hidden':'true'});
+      const guideArt=svg('g',{class:'neuro-writing-art'}), guideOrder=svg('g',{class:'neuro-writing-order'});
       board.insertBefore(guide,ink);
       board.insertBefore(markers,find('targets'));
       const colorRow = find('color-row');
@@ -487,20 +516,22 @@
         motif:find('motif'), field:find('field'), key:find('key'), callouts:find('callouts'),
         targets:find('targets'), scanTip:find('scan-tip'),
         undo:find('lane-undo'), redo:find('lane-redo'), clear:find('lane-clear'),
-        progress:0, strokes:[], geometry:[], creationBoards:new Map(), ...blankCreation()
+        progress:0, strokes:[], geometry:[], creationBoards:new Map(), ...blankCreation(),
+        guideArt,guideOrder,example:find('writing-example')
       };
       element.style.setProperty('--lane-color', colors[index]);
       colorRow.addEventListener('click',event => {
         const choice = event.target.closest('button');
         if (!choice || choice.disabled || lane.paintColor === choice.dataset.color) return;
         lane.paintColor = choice.dataset.color;
+        if(mode==='letters'){erasing=false;eraser.setAttribute('aria-pressed','false');}
         for (const button of colorChoices) button.setAttribute('aria-pressed',String(button === choice));
         lane.activeBeam = null;
       });
       return lane;
     });
     let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null, exerciseRound = null, currentExercises = [];
-    let creationMode = 'free', practiceAge;
+    let creationMode = 'free', creationPage = 'free';
     const creating = () => mode === 'free' || mode === 'letters';
     $('mode').replaceChildren(...modes.map(([value,label]) => new Option(label,value)));
     const tracing = () => ['trace','together','opposite'].includes(mode);
@@ -526,34 +557,115 @@
       return {path:series.paths[age-2],bounds:series.bounds};
     }
 
-    function syncPracticeOptions() {
-      if (practiceAge === age) return;
-      const selected = letterGuide.value;
-      letterGuide.replaceChildren(new Option('Blank board',''));
-      for (const {label,choices} of practiceGroups(age)) {
-        const group = document.createElement('optgroup');
-        group.label = label;
-        group.append(...choices.map(([value,label]) => new Option(label,value)));
-        letterGuide.append(group);
+    function selectCreationPage(key) {
+      if (key===creationPage) return;
+      clearContacts();
+      for (const lane of lanes) {
+        lane.creationBoards.set(creationPage,{...captureFreeBoard(lane),freeUndo:lane.freeUndo,freeRedo:lane.freeRedo});
+        Object.assign(lane,lane.creationBoards.get(key) ?? blankCreation());
       }
-      letterGuide.value = [...letterGuide.options].some(option => option.value === selected) ? selected : '';
-      practiceAge = age;
+      creationPage=key;
     }
 
-    function writingShapes(value) {
-      return [...value].flatMap((character,index) => {
-        const x = (index-(value.length-1)/2)*66;
-        return window.sanaHandwriting[character].map(stroke => typeof stroke === 'string'
-          ? svg('path',{d:stroke,transform:'translate('+x+' 0)'})
-          : svg('circle',{cx:x+stroke[0],cy:stroke[1],r:2.6}));
+    function syncPracticeOptions() {
+      if (practiceAge===age && thumbnails.dataset.category===category.value) return;
+      const group=practiceGroups(age).find(item=>item.value===category.value);
+      guideChoices=group?.choices ?? [];
+      if (!guideChoices.some(([value])=>value===selectedGuide)) selectedGuide=guideChoices[0]?.[0] ?? '';
+      thumbnails.dataset.category=category.value;
+      thumbnails.replaceChildren(...guideChoices.map(([value,label])=>{
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='brush-thumb neuro-writing-thumb';
+        button.dataset.character=value;
+        button.textContent=value;
+        button.setAttribute('aria-label',label);
+        return button;
+      }));
+      thumbnails.scrollLeft=0;
+      practiceAge=age;
+    }
+
+    function writingGuide(lane) {
+      const {guideArt,guideOrder,guide,example}=lane;
+      guide.replaceChildren(guideArt,guideOrder);
+      writing.renderGuide(selectedGuide,guideArt,guideOrder);
+      writing.renderExample(selectedGuide,example,example.firstElementChild,example.children[1]);
+      const sign=category.value==='signs' && selectedGuide;
+      if (sign) {
+        example.hidden=false;
+        example.dataset.kind='sign';
+        example.querySelector('figcaption').textContent=guideChoices.find(([value])=>value===sign)[1];
+      }
+      lane.board.toggleAttribute('data-writing-example',!example.hidden);
+      if (selectedGuide) {
+        const {x,y,width,height}=guideArt.getBBox();
+        lane.writingFrame={x:x-10,y:y-10,width:width+20,height:height+20};
+        guide.setAttribute('viewBox',viewBoxFor(lane.writingFrame));
+      }
+      guideOrder.style.display=showDirections?'':'none';
+      lane.writingShapes=[...guideArt.querySelectorAll('.guide-interior,circle')];
+      positionWritingInk(lane);
+    }
+
+    function positionWritingInk(lane) {
+      const {board,ink,guideArt}=lane;
+      const {width,height,left,top}=board.getBoundingClientRect();
+      if(!selectedGuide||mode!=='letters'||!width||!height){
+        ink.style.removeProperty('mask-image');
+        return;
+      }
+      const matrix=guideArt.getScreenCTM();
+      if(!matrix)return;
+      const mask=svg('svg',{viewBox:'0 0 '+width+' '+height});
+      const inside=svg('g',{transform:'matrix('+[matrix.a,matrix.b,matrix.c,matrix.d,matrix.e-left,matrix.f-top].join(' ')+')'});
+      for(const shape of lane.writingShapes){
+        const copy=shape.cloneNode();
+        if(copy.localName==='circle')copy.setAttribute('fill','white');
+        else{
+          copy.setAttribute('fill','none');
+          copy.setAttribute('stroke','white');
+          copy.setAttribute('stroke-width','13');
+          copy.setAttribute('stroke-linecap','round');
+          copy.setAttribute('stroke-linejoin','round');
+        }
+        inside.append(copy);
+      }
+      mask.append(inside);
+      ink.style.maskImage='url("data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(mask))+'")';
+    }
+
+    function canTouchWritingGuide(lane,event) {
+      if(mode!=='letters'||!selectedGuide)return true;
+      return lane.writingShapes.some(shape=>{
+        const matrix=shape.getScreenCTM();
+        if(!matrix)return false;
+        const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+        return shape.localName==='circle'?shape.isPointInFill(local):shape.isPointInStroke(local);
       });
     }
 
     function updatePracticeGuides() {
-      for (const lane of lanes) {
-        lane.guide.setAttribute('viewBox',viewBoxFor(practiceFrame));
-        lane.guide.replaceChildren(...writingShapes(letterGuide.value));
+      for(const button of thumbnails.children){
+        const active=button.dataset.character===selectedGuide;
+        button.setAttribute('aria-pressed',String(active));
+        button.classList.toggle('current',active);
       }
+      directions.hidden=!selectedGuide;
+      directions.setAttribute('aria-pressed',String(showDirections));
+      thumbnails.hidden=!guideChoices.length;
+      lanes.forEach(writingGuide);
+    }
+
+    function showPracticePage(value) {
+      stopDemo(false);
+      selectedGuide=value;
+      selectCreationPage('letters:'+age+':'+value);
+      updatePracticeGuides();
+      resize();
+      lanes.forEach(redraw);
+      updateEditControls();
+      instructions();
     }
 
     function exercises() {
@@ -686,8 +798,14 @@
       const from = previous || {x:next.x+.05,y:next.y};
       const ctx = canvas.getContext('2d');
       if (operation.tool === 'writing') {
-        const width = clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9);
-        if (operation.rainbow) operation.hue = renderer.rainbowStroke(ctx,from.x,from.y,next.x,next.y,width,operation.hue,false);
+        const width = clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9)*
+          ({small:.55,medium:1,large:1.7}[operation.writingSize] ?? 1);
+        if(operation.erasing){
+          ctx.save();
+          ctx.globalCompositeOperation='destination-out';
+          renderer.solidStroke(ctx,from.x,from.y,next.x,next.y,width*1.5,'#000',false);
+          ctx.restore();
+        }else if(operation.rainbow) operation.hue=renderer.rainbowStroke(ctx,from.x,from.y,next.x,next.y,width,operation.hue,false);
         else renderer.solidStroke(ctx,from.x,from.y,next.x,next.y,width,operation.color,false);
         return;
       }
@@ -832,6 +950,7 @@
         layoutMotif(lane);
         layoutTargets(lane);
         layoutCallouts(lane);
+        if(mode==='letters')positionWritingInk(lane);
         let changed = false;
         for (const canvas of [lane.ink,lane.sample]) {
           const scale = Math.min(window.devicePixelRatio || 1,2);
@@ -913,8 +1032,8 @@
       else if (mode === 'ladder') hint(pairGame.done ? 'You climbed the whole Color Ladder!' : 'Match the two colors shown on the next rung.');
       else if (tapping()) hint(pairGame.done ? 'All '+pairWord()+'s matched!' : 'Find the same '+pairWord()+' on both sides. Tap the pair!');
       else if (mode === 'letters') {
-        if (letterGuide.value) hint('Try '+letterGuide.selectedOptions[0].text+' with both hands.');
-        else hint('Write or draw with both hands. Pick a guide to try a letter, number or sign.');
+        if (selectedGuide) hint('Trace '+guideChoices.find(([value])=>value===selectedGuide)[1]+' with both hands.');
+        else hint('Write or draw with both hands. Choose a category to practice.');
       } else hint('Draw with both hands. Set either board to spin or tilt it.');
     }
 
@@ -934,7 +1053,7 @@
         history.push(contact);
       }
       updateEditControls();
-      if (comment && stroke.points?.filter(Boolean).length > 1 && !lane.thankedTools.has(stroke.tool) &&
+      if (comment && !stroke.erasing && stroke.points?.filter(Boolean).length > 1 && !lane.thankedTools.has(stroke.tool) &&
           (stroke.tool !== 'line' || stroke.reference)) {
         lane.thankedTools.add(stroke.tool);
         praise(stroke.tool === 'writing' ? 'Look at the marks you made with your '+lane.side.toLowerCase()+' hand!' :
@@ -1059,6 +1178,9 @@
         lane.strokes.length = 0;
         lane.geometry = [];
         lane.guide.replaceChildren();
+        lane.example.hidden=true;
+        lane.ink.style.removeProperty('mask-image');
+        lane.board.removeAttribute('data-writing-example');
         lane.markers.replaceChildren();
         lane.motif.hidden = true;
         lane.key.hidden = !tracing();
@@ -1103,22 +1225,23 @@
     }
 
     function chooseMode(nextMode,resetCreation = false,savedRound = null) {
-      if ((nextMode === 'free' || nextMode === 'letters') && creationMode !== nextMode) {
-        clearContacts();
-        for (const lane of lanes) {
-          lane.creationBoards.set(creationMode,{...captureFreeBoard(lane),freeUndo:lane.freeUndo,freeRedo:lane.freeRedo});
-          Object.assign(lane,lane.creationBoards.get(nextMode) ?? blankCreation());
-        }
-        creationMode = nextMode;
-      }
+      if(nextMode==='letters'){
+        syncPracticeOptions();
+        selectCreationPage('letters:'+age+':'+selectedGuide);
+      }else if(nextMode==='free')selectCreationPage('free');
+      if(nextMode==='free'||nextMode==='letters')creationMode=nextMode;
       mode = nextMode;
       room.dataset.mode = mode;
       const free = creating();
       room.toggleAttribute('data-creating',free);
       $('create-mode').hidden = !free;
       $('create-mode').value = creationMode;
-      letterGuide.hidden = mode !== 'letters';
-      if (mode === 'letters') syncPracticeOptions();
+      writingOptions.hidden=mode!=='letters';
+      if(mode!=='letters'){
+        thumbnails.hidden=true;
+        if(categoryPicker.menu?.matches(':popover-open'))categoryPicker.menu.hidePopover();
+      }
+      categoryPicker.sync();
       $('free').setAttribute('aria-pressed',String(free));
       $('exercises').setAttribute('aria-pressed',String(!free));
       $('mode').hidden = free;
@@ -1149,7 +1272,7 @@
         const nextOffset = (shapeOffsets.get(shapeRoundKey()) ?? 0)+ageCount(shapePairBase,age);
         shapeOffsets.set(shapeRoundKey(),nextOffset%stock.length);
       }
-      chooseMode(mode,restarting && creating());
+      chooseMode(mode,restarting && mode === 'free');
     }
 
     function leave() {
@@ -1207,7 +1330,7 @@
     function applyPointer(contact,event) {
       const {lane,stroke} = contact, box = lane.board.getBoundingClientRect();
       // Keep pointer ownership and the input bounds independent of art transforms.
-      if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom) {
+      if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom || !canTouchWritingGuide(lane,event)) {
         if (contact.last && stroke?.points) stroke.points.push(null);
         contact.engaged = false;
         contact.last = null;
@@ -1275,6 +1398,7 @@
       });
       lane.board.addEventListener('pointerdown',event => {
         if (demo || tapping() || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
+        if(!canTouchWritingGuide(lane,event))return;
         event.preventDefault();
         const contact = {lane,stroke:null,last:null,engaged:false,beamBefore:lane.activeBeam};
         if (tracing()) {
@@ -1285,7 +1409,8 @@
           const tool = mode === 'letters' ? 'writing' : lane.brush.value, box = lane.board.getBoundingClientRect();
           const anchor = {x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height};
           const reference = tool === 'line' ? lane.activeBeam : tool === 'dot' ? [anchor] : null;
-          lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[]});
+          lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[],
+            writingSize,erasing:tool==='writing'&&erasing});
         }
         contacts.set(event.pointerId,contact);
         try { lane.board.setPointerCapture(event.pointerId); } catch { /* Synthetic pointers may lack active capture. */ }
@@ -1428,10 +1553,24 @@
 
     $('mode').addEventListener('change',() => chooseMode($('mode').value));
     $('create-mode').addEventListener('change',() => chooseMode($('create-mode').value));
-    letterGuide.addEventListener('change',() => {
-      stopDemo(false);
-      updatePracticeGuides();
-      instructions();
+    category.addEventListener('change',()=>{
+      selectedGuide='';
+      categoryPicker.sync();
+      syncPracticeOptions();
+      showPracticePage(selectedGuide);
+    });
+    thumbnails.addEventListener('click',event=>{
+      const choice=event.target.closest('[data-character]');
+      if(choice)showPracticePage(choice.dataset.character);
+    });
+    directions.addEventListener('click',()=>{
+      showDirections=!showDirections;
+      directions.setAttribute('aria-pressed',String(showDirections));
+      for(const lane of lanes)lane.guideOrder.style.display=showDirections?'':'none';
+    });
+    eraser.addEventListener('click',()=>{
+      erasing=!erasing;
+      eraser.setAttribute('aria-pressed',String(erasing));
     });
     $('previous').addEventListener('click',() => setExercise(exercise-1));
     $('next').addEventListener('click',() => setExercise(exercise+1));
@@ -1470,19 +1609,21 @@
     }
 
     async function showWritingDemo(motion) {
-      const shapes = writingShapes(letterGuide.value || 'A');
-      probeSvg.append(...shapes);
-      const strokes = shapes.map(shape => {
-        if (shape.localName === 'circle') return [{x:shape.cx.baseVal.value,y:shape.cy.baseVal.value}];
-        const x = shape.transform.baseVal.getItem(0).matrix.e;
-        const length = shape.getTotalLength(), steps = Math.max(2,Math.ceil(length/2));
-        return Array.from({length:steps+1},(_,index) => {
-          const point = shape.getPointAtLength(length*index/steps);
+      const strokes=writing.tracingStrokes(selectedGuide||'A').map(({stroke,x})=>{
+        if(typeof stroke!=='string')return [{x:x+stroke[0],y:stroke[1]}];
+        probe.setAttribute('d',stroke);
+        const length=probe.getTotalLength(), steps=Math.max(2,Math.ceil(length/2));
+        return Array.from({length:steps+1},(_,index)=>{
+          const point=probe.getPointAtLength(length*index/steps);
           return {x:x+point.x,y:point.y};
         });
       });
-      shapes.forEach(shape => shape.remove());
-      const position = (lane,point) => pointOnBoard(boardFit(lane.sample,practiceFrame),point);
+      const position=(lane,point)=>{
+        if(!selectedGuide)return pointOnBoard(boardFit(lane.sample,{x:-42,y:-47,width:84,height:94}),point);
+        const p=pointOnBoard(boardFit(lane.guide,lane.writingFrame),point);
+        const board=lane.board.getBoundingClientRect(), guide=lane.guide.getBoundingClientRect();
+        return {x:p.x+guide.left-board.left,y:p.y+guide.top-board.top};
+      };
       const screen = (lane,point) => {
         const box = lane.board.getBoundingClientRect();
         const {x,y} = position(lane,point);

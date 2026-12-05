@@ -72,4 +72,163 @@
     '+':['M-35 -3H35','M0 -38V32'],'−':['M-35 -3H35'],'=':['M-35 -16H35','M-35 10H35'],
     '×':['M-28 -31L28 25','M28 -31L-28 25'],'÷':['M-35 -3H35',[0,-27,false],[0,21,false]]
   };
+  const alphabetExamples=['Apple','Bee','Car','Duck','Elephant','Fish','Grapes','House','Ice cream','Jellyfish','Koala','Ladybug','Milk','Nest','Octopus','Pizza','Queen','Rabbit','Sun','Tree','Umbrella','Volcano','Watermelon','Xylophone','Yarn','Zebra'];
+  function categoryPicker(guideSelect,label){
+    let guideTrigger=null,guideMenu=null;
+    if(typeof HTMLElement.prototype.showPopover==='function'){
+      guideTrigger=document.createElement('button');
+      guideTrigger.type='button';
+      guideTrigger.id=guideSelect.id+'-trigger';
+      guideTrigger.className='writing-category-trigger';
+      guideTrigger.hidden=true;
+      guideTrigger.setAttribute('aria-expanded','false');
+      guideTrigger.setAttribute('aria-controls',guideSelect.id+'-menu');
+      guideSelect.after(guideTrigger);
+      guideMenu=document.createElement('div');
+      guideMenu.id=guideSelect.id+'-menu';
+      guideMenu.className='writing-category-menu';
+      guideMenu.setAttribute('popover','auto');
+      guideMenu.setAttribute('role','group');
+      guideMenu.setAttribute('aria-label',label+' categories');
+      for(const option of guideSelect.options){
+        const choice=document.createElement('button');
+        choice.type='button';
+        choice.textContent=option.text;
+        choice.dataset.category=option.value;
+        choice.addEventListener('click',()=>{
+          guideSelect.value=option.value;
+          guideSelect.dispatchEvent(new Event('change'));
+          guideMenu.hidePopover();
+          guideTrigger.focus({preventScroll:true});
+        });
+        guideMenu.append(choice);
+      }
+      document.body.append(guideMenu);
+      guideTrigger.addEventListener('click',()=>{
+        if(guideMenu.matches(':popover-open')){guideMenu.hidePopover();return;}
+        updateGuidePicker();
+        const rect=guideTrigger.getBoundingClientRect();
+        guideMenu.style.width=rect.width+'px';
+        guideMenu.style.left=rect.left+'px';
+        const below=innerHeight-rect.bottom-6,above=rect.top-6;
+        guideMenu.style.maxHeight=Math.max(below,above)+'px';
+        const opensUp=below<guideMenu.children.length*36+2&&above>below;
+        guideMenu.style.top=opensUp?'auto':rect.bottom+3+'px';
+        guideMenu.style.bottom=opensUp?innerHeight-rect.top+3+'px':'auto';
+        guideMenu.showPopover();
+        guideMenu.querySelector('[aria-current="true"]').focus({preventScroll:true});
+      });
+      guideMenu.addEventListener('toggle',event=>guideTrigger.setAttribute('aria-expanded',String(event.newState==='open')));
+      window.addEventListener('resize',()=>{if(guideMenu.matches(':popover-open'))guideMenu.hidePopover();});
+    }
+    function updateGuidePicker(){
+      if(!guideTrigger)return;
+      const selected=guideSelect.selectedOptions[0].text;
+      guideTrigger.textContent=selected;
+      guideTrigger.setAttribute('aria-label',label+' category: '+selected);
+      for(const choice of guideMenu.children)choice.setAttribute('aria-current',String(choice.dataset.category===guideSelect.value));
+    }
+    return {trigger:guideTrigger,menu:guideMenu,sync:updateGuidePicker};
+  }
+
+  function renderExample(value,example,exampleImage,quantityGrid){
+    const isLetter=/^[A-Za-z]$/.test(value);
+    const quantity=/^[1-9][0-9]*$/.test(value)?Number(value):0;
+    const caption=example.querySelector('figcaption');
+    const kind=isLetter?'letter':quantity?'quantity':'';
+    example.dataset.kind=kind;
+    example.hidden=!kind;
+    exampleImage.hidden=!isLetter;
+    quantityGrid.hidden=!quantity;
+    quantityGrid.replaceChildren();
+    if(quantity){
+      const columns=Math.min(5,quantity);
+      quantityGrid.style.setProperty('--quantity-columns',String(columns));
+      quantityGrid.style.setProperty('--portrait-quantity-columns',String(Math.min(10,quantity)));
+      quantityGrid.append(...Array.from({length:quantity},()=>document.createElement('span')));
+      caption.textContent=quantity+(quantity===1?' apple':' apples');
+      return;
+    }
+    if(!isLetter){
+      caption.textContent='';
+      return;
+    }
+    const index=value.toUpperCase().charCodeAt(0)-65;
+    const first=index<16;
+    const tile=first?index:index-16;
+    const rows=first?4:3;
+    const word=alphabetExamples[index];
+    exampleImage.style.backgroundImage='url(alphabet-art-'+(first?'a-p':'q-z')+'.png)';
+    exampleImage.style.backgroundSize='400% '+rows*100+'%';
+    exampleImage.style.backgroundPosition=(tile%4)*100/3+'% '+Math.floor(tile/4)*100/(rows-1)+'%';
+    exampleImage.setAttribute('aria-label',word);
+    caption.textContent=value.toUpperCase()+' · '+word;
+  }
+  function tracingStrokes(value){
+    if(!value)return [];
+    return [...value].flatMap((character,i)=>{
+      const x=(i-(value.length-1)/2)*68;
+      return (window.sanaHandwriting[character]||[]).map((stroke,i)=>({x,stroke,step:i+1,earlyArrow:i===0&&/^[OoQ]$/.test(character)}));
+    });
+  }
+  function renderGuide(value,guideArt,guideOrder){
+    const strokes=tracingStrokes(value);
+    const shape=({x,stroke},className)=>typeof stroke==='string'
+      ?'<path class="'+className+'" transform="translate('+x+' 0)" d="'+stroke+'"/>'
+      :'<circle cx="'+(x+stroke[0])+'" cy="'+stroke[1]+'" r="5.2"/>';
+    guideArt.innerHTML=strokes.filter(({stroke})=>typeof stroke==='string').map(item=>shape(item,'guide-outline')).join('')
+      +strokes.map(item=>shape(item,'guide-interior')).join('');
+    guideOrder.innerHTML=strokes.map(item=>typeof item.stroke==='string'
+      ?shape(item,'guide-arrow guide-dashes'):'<g/>').join('');
+    const arrows=[],markers=[],positions=[];
+    for(const [i,node] of [...guideOrder.children].entries()){
+      const {x,step,earlyArrow,stroke}=strokes[i];
+      if(node.localName!=='path'){
+        if(stroke[2]!==false)markers.push(guideStepMarker(x+stroke[0],stroke[1],step));
+        continue;
+      }
+      const length=node.getTotalLength();
+      let start=node.getPointAtLength(0);
+      for(let distance=12;distance<length*.65&&positions.some(p=>Math.hypot(p.x-x-start.x,p.y-start.y)<11);distance+=6){
+        start=node.getPointAtLength(distance);
+      }
+      positions.push({x:x+start.x,y:start.y});
+      markers.push(guideStepMarker(x+start.x,start.y,step));
+      const arrow=length*(earlyArrow?.18:.87);
+      const tip=node.getPointAtLength(arrow);
+      const tail=node.getPointAtLength(Math.max(0,arrow-3));
+      const angle=Math.atan2(tip.y-tail.y,tip.x-tail.x)*180/Math.PI;
+      arrows.push('<path class="guide-arrow" d="M-4 -2.3L0 0L-4 2.3" transform="translate('+(x+tip.x)+' '+tip.y+') rotate('+angle+')"/>');
+    }
+    // Paint every label after every path so crossing strokes cannot obscure it.
+    guideOrder.insertAdjacentHTML('beforeend',arrows.join('')+markers.join(''));
+    return strokes;
+  }
+  function guideStepMarker(x,y,step){
+    return '<g transform="translate('+x+' '+y+')"><circle r="4.8"/><text>'+step+'</text></g>';
+  }
+  function surfaceControls(container,surface,initialPaper,onChange){
+    const paperButtons=[...container.querySelectorAll('[data-writing-paper]')];
+    const gridButton=container.querySelector('[data-writing-grid]');
+    let paper,grid;
+    function set(style){
+      paper=style?.paper==='black'?'black':'white';
+      grid=style?.grid===true;
+      surface.dataset.writingPaper=paper;
+      surface.toggleAttribute('data-writing-grid',grid);
+      for(const button of paperButtons)button.setAttribute('aria-pressed',String(button.dataset.writingPaper===paper));
+      gridButton.setAttribute('aria-pressed',String(grid));
+    }
+    for(const button of paperButtons)button.addEventListener('click',()=>{
+      set({paper:button.dataset.writingPaper,grid});
+      onChange?.({paper,grid});
+    });
+    gridButton.addEventListener('click',()=>{
+      set({paper,grid:!grid});
+      onChange?.({paper,grid});
+    });
+    set({paper:initialPaper,grid:false});
+    return {set};
+  }
+  window.SaNaWriting={categoryPicker,renderExample,renderGuide,tracingStrokes,surfaceControls};
 })();
