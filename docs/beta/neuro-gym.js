@@ -1631,7 +1631,8 @@
       };
       const brushes = lanes.map(lane => ({...makeBrush(lane),tool:'writing'}));
       const hands = [motion.point,motion.addPointer(screen(lanes[1],strokes[0][0]))];
-      hint('Demo: write on both boards together. Lift between strokes.');
+      hint(selectedGuide ? 'Demo: follow the numbered strokes on both boards. Lift between strokes.' :
+        'Demo: write on both blank boards. Choose a category and thumbnail to see a tracing guide.');
       for (const stroke of strokes) {
         lanes.forEach((lane,i) => hands[i](screen(lane,stroke[0])));
         motion.press(screen(lanes[0],stroke[0]));

@@ -2603,6 +2603,9 @@
       const shape=[...document.querySelectorAll('[data-cookie-shape]')].find(node=>node.dataset.cookieShape===params.get('shape'));
       shape?.click();
     }
+    if(room==='board'&&params.has('paper')){
+      boardStyle.set({paper:params.get('paper'),grid:params.get('grid')==='true'});
+    }
     if(room==='board'&&[...guideSelect.options].some(option=>option.value===params.get('guide'))){
       guideSelect.value=params.get('guide');
       updateGuidePicker();

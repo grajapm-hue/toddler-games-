@@ -40,6 +40,9 @@
       remember('full',$('#bubble-full-set')?.getAttribute('aria-pressed'));
     }
     if (room==='board') {
+      const board=$('#white-board');
+      remember('paper',board.dataset.writingPaper);
+      remember('grid',String(board.hasAttribute('data-writing-grid')));
       remember('guide',$('#white-board-guide').value);
       remember('character',$('[data-board-guide][aria-pressed="true"]')?.dataset.boardGuide);
     }
@@ -572,6 +575,19 @@
     if (!$('#app').hasAttribute('data-white-board')) await p.tap('.white-board-choice','Open White Board to draw or practice a character.');
     const surface='#white-board-surface';
     await p.choose('#white-board-guide','','Blank Board lets you draw anywhere.');
+    const background='#white-board-background';
+    const white=background+' [data-writing-paper="white"]', black=background+' [data-writing-paper="black"]';
+    const grid=background+' [data-writing-grid]';
+    const initialPaper=$('#white-board').dataset.writingPaper;
+    const initialGrid=$('#white-board').hasAttribute('data-writing-grid');
+    await p.tap(white,'Choose White for a pure white drawing surface.');
+    if (!initialGrid) await p.tap(grid,'Turn Grid on to add lines to the white board.');
+    else await p.tap(grid,'Grid can be turned off independently of the board color.');
+    if (initialGrid) await p.tap(grid,'Turn the grid back on.');
+    await p.tap(black,'Choose Black. The same grid stays on the black board.');
+    await p.tap(grid,'Turn Grid off to draw on pure black.');
+    if (initialPaper==='white') await p.tap(white,'Return to the color you started with.');
+    if (initialGrid) await p.tap(grid,'Bring back your grid before drawing.');
     await p.tap('[data-brush-size="medium"]','Use the medium brush for a freehand line.');
     await p.tap('#white-board-rainbow','Rainbow changes color along the stroke.');
     await p.drag(surface,[p.point(surface,.42,.30),p.point(surface,.55,.55),p.point(surface,.69,.35)],'Draw a rainbow line.',{from:p.point(surface,.27,.55)});

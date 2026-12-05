@@ -16,6 +16,10 @@
   const art = selector => preview(selector, {art: true, limit: 1});
   const boardMenu = ['#white-board-guide-trigger',preview('#white-board-guide',{hidden:true,menu:'#white-board-guide-trigger'})];
   const boardCharacters = sample('[data-board-guide]',5);
+  const practiceHelp = ['Letter Practice', ['#neuro-free',options('#neuro-create-mode')],
+    'Open Free Create and choose Letter Practice. Pick Blank Board, Uppercase, Lowercase, Numbers or Signs. Then tap a character thumbnail to load the same guide on both boards.'];
+  const neuroDemoHelp = ['Watch the two hands', required('#show-me'),
+    'Tap Demo to see the selected activity. Tap the board or press Escape to return to play.'];
   const boardCategory = name => required('#white-board-guide-menu [data-category="'+name+'"]');
 
   const shared = [
@@ -102,7 +106,7 @@
         ['Eraser on a guide', '#erase-paint', 'Rub over your ink to remove it. The gray outline stays ready for tracing. Tap a color or Rainbow to draw again.'],
         ['Undo and Redo', '#white-board-undo,#white-board-redo', 'Undo removes your last mark, erasure or clear action. Redo reapplies it. Each practice page has its own ink and history while you play.'],
         ['Clear board', '#white-board-clear', 'Clear the current page’s ink. The guide and its example stay. Use Undo to bring the ink back.'],
-        ['Board color and grid', '#white-board-background', 'Choose pure White or Black. Toggle Grid separately for either background. Your drawing stays in place.'],
+        ['Board color and grid', '#white-board-background button', 'Choose pure White or Black. Toggle Grid separately for either background. Demo shows how Grid stays on when you change the board color.'],
         ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off for supported devices.'],
         ['Board fullscreen', '#white-board-fullscreen,#exit-play', 'Expand the board. Tap the exit square to bring back the rest of the playroom.'],
         ['New on White Board', '#again', 'New clears the ink from the active page. The selected guide stays, and Undo can restore the ink.'],
@@ -112,17 +116,23 @@
     },
     neuro: {
       title: 'Little Hands Neuro Gym',
-      intro: 'Trace carved trails, match pictures and colors, or make your own glowing art on two separate boards.',
+      intro: 'Trace trails, match pictures and colors, make glowing art, or practice writing with both hands.',
       play: [
         ['Follow a carved trail', '.neuro-start-label,.neuro-finish-label', 'Match the Start label to the dot and the Finish label to the star. Follow the groove between them to fill it with color. Across the divider, each finger stays on its starting side until it lifts.'],
         ['Trace together or opposite', options('#neuro-mode'), 'Parallel Trails starts in the same direction. Opposite Trails starts on different ends. Pick Carved Trails to explore shapes, steps and spirals. From age 2 to age 5, each age adds about 20% more tracing distance. Look for long return runs, separate lanes, or open spirals. The grooves get narrower as the trails get longer.'],
         ['Match pictures, shapes and colors', options('#neuro-mode'), 'Tap the same item on both boards in Picture Pairs or Glossy Shapes. Glossy Shapes uses the eight Glossy Blocks categories. Tap New for more items in the same category. In Color Ladder, use the highlighted middle rung to pick a color on each side. The color choices grow from three to six on Level 1 and four to seven on Levels 2 and 3 across ages 2 to 5. Each age also adds more items or rungs. Tap together or one side at a time.'],
-        ['Watch the two hands', required('#show-me'), 'Tap Demo to see the current activity. Tap anywhere to return to play. SaNa gives feedback as you finish trails or find matches.']
+        practiceHelp,
+        neuroDemoHelp
       ],
       tools: [
         ['Exercise thumbnails and Free Create', ['#neuro-exercises','#neuro-free','.neuro-thumb'], 'Tap an exercise thumbnail to open it. Swipe the row or use Back and Next to see more. Free Create opens two independent drawing boards. Switching tabs keeps your work.'],
-        ['Letter Practice', ['#neuro-create-mode','#neuro-writing-category-trigger'], 'Open Free Create and choose Letter Practice. Write or draw on both boards at once. Open the White Board category menu, then choose an age-matched character from the thumbnail row. Follow the same numbered guides on both boards.'],
-        ['Choose colors on either board', '.neuro-color-row', 'Tap a named color square on either black board. Swipe the color row sideways if needed.'],
+        practiceHelp,
+        ['Writing categories and thumbnails', ['#neuro-writing-category-trigger',preview('#neuro-room[data-mode=letters] #neuro-writing-category',{hidden:true,menu:'#neuro-writing-category-trigger'}),sample('[data-character]',5)],
+          'Choose an age-matched character. Both hands can follow its numbered strokes at once. Blank Board lets you write and draw anywhere.'],
+        ['Writing background', '#neuro-writing-options .writing-background button', 'Choose White or Black. Turn Grid on or off with either board color.'],
+        ['Writing brush, Eraser and Directions', ['[data-writing-width]','#neuro-writing-eraser','#neuro-writing-directions'],
+          'Pick a brush size, erase marks, or toggle the start numbers and arrows. Directions appears when a tracing guide is selected.'],
+        ['Choose colors on either board', sample('.neuro-color-row button',5), 'Tap a color on either board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-brush'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
         ['Undo, Redo and Clear', ['#neuro-undo','#neuro-redo','.neuro-lane-clear',required('#again')], 'In Free Create, each board has its own Undo, Redo and Clear. New beside Demo clears both boards. Use the Undo at the top to restore the two drawings together. In tracing activities, Undo removes the last stroke and New restarts the exercise.']
@@ -456,6 +466,17 @@
     chip.dataset.guideSource = source.id ? '#' + source.id : spec.selector;
     copyStyle(chip,source);
     const name = controlName(source);
+    if (source.matches('.neuro-color-row button')) {
+      const swatch = element('span','guide-neuro-swatch');
+      swatch.setAttribute('aria-hidden','true');
+      const color = source.querySelector('.neuro-swatch');
+      Object.assign(swatch.style,{
+        display:'inline-block',width:'12px',height:'12px',borderRadius:'2px',
+        background:color.style.background,border:'1px solid #42596e'
+      });
+      chip.append(swatch,element('span','',name));
+      return chip;
+    }
     if (source.matches('input[type="color"],button[data-color],[data-paint],[data-glossy-colour]')) {
       const color = source.matches('input') ? source.value : source.dataset.color || source.dataset.paint || source.dataset.glossyColour;
       if (color && CSS.supports('color',color)) chip.style.backgroundColor = color;
@@ -570,7 +591,30 @@
       ['Progress','#game-results','Check what you’ve completed in this round.'],
       ['Retry art','#game-art-retry','Load the current game picture again when it fails to open.']
     ]);
-    fill(tabs[0].page,guide.play,source,{intro:guide.intro});
+    let play = guide.play, intro = guide.intro;
+    if (key === 'neuro') {
+      const mode = app.querySelector('#neuro-room').dataset.mode;
+      if (mode === 'letters') {
+        title.textContent += ' · Letter Practice';
+        intro = 'Practice writing letters, numbers and signs with both hands.';
+        play = [
+          practiceHelp,
+          ['Trace the numbered guides', [sample('[data-character]',5),art('.neuro-guide')],
+            'Start at the numbered dots and follow the arrows. Draw inside the guide on each board. In Blank Board, draw or write anywhere.'],
+          neuroDemoHelp
+        ];
+      } else if (mode === 'free') {
+        title.textContent += ' · Free Drawing';
+        intro = 'Make a different drawing with each hand, then turn each drawing independently.';
+        play = [
+          ['Choose a drawing tool', options('.neuro-brush'), 'Choose a glow pen or beam tool separately on either board. Draw with one finger on each side.'],
+          ['Turn either drawing', ['.neuro-set','.neuro-turn button'], 'Tap Set Left or Set Right, then drag to turn the drawing. Tap Edit to draw again.'],
+          practiceHelp,
+          neuroDemoHelp
+        ];
+      }
+    }
+    fill(tabs[0].page,play,source,{intro});
     fill(tabs[1].page,tools,source,{onlyVisible:key !== 'studio'});
     if (app) {
       let gameButtons = shared;
