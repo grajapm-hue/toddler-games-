@@ -374,14 +374,17 @@
     ['trace','Carved Trails'], ['together','Parallel Trails'], ['opposite','Opposite Trails'],
     ['match','Picture Pairs'], ['shapes','Glossy Shapes'], ['ladder','Color Ladder']
   ];
-  const drawingTools = [
+  const freeBrushTools = [
     ['pen','Brush','Drag to draw with the glow brush.','You made a glowing drawing!'],
     ['paint','Paint','Drag to paint with a smooth stroke.','You added a painted stroke!'],
-    ['erase','Erase','Rub over the marks you want to remove.'],
+    ['erase','Erase','Rub over the marks you want to remove.']
+  ];
+  const beamTools = [
     ['biometric','Biometric Beam Scan','Drag the scan ring to leave a glowing trail.','You drew a glowing scan trail!'],
     ['dot','Dot Beam','Touch to place a dot. Keep dragging to fan light out from it.','You spread light from a dot!'],
     ['line','Line Beam','Draw a line and lift. Draw a second path to spread light between them.','You joined two paths with light!']
   ];
+  const drawingTools = [...freeBrushTools,...beamTools];
   const defaultFrame = {x:0,y:0,width:100,height:100};
   const exerciseArrow = direction => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
     (direction < 0 ? 'M15 5 8 12l7 7' : 'm9 5 7 7-7 7') + '"/></svg>';
@@ -401,6 +404,7 @@
     room.setAttribute('aria-label','Little Hands Neuro Gym');
     room.innerHTML =
       '<div class="neuro-tools" role="group" aria-label="Neuro Gym tools">' +
+        '<div class="neuro-main-tools">' +
         '<div class="neuro-tabs" role="group" aria-label="Neuro Gym boards">' +
           '<button id="neuro-exercises" type="button" aria-pressed="true" aria-controls="neuro-boards">Exercises</button>' +
           '<button id="neuro-free" type="button" aria-pressed="false" aria-controls="neuro-boards">Free Create</button>' +
@@ -425,6 +429,7 @@
         '</div>' +
         '<div class="neuro-edit-group"><button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
         '<button id="neuro-redo" class="soft-button" type="button" aria-label="Redo drawing edit" hidden disabled>Redo</button></div>' +
+        '</div>' +
       '</div>' +
       '<div class="neuro-pages" role="group" aria-label="Choose an exercise">' +
         '<button id="neuro-previous" class="soft-button" type="button" aria-label="Previous exercise" title="Previous exercise">' +
@@ -470,11 +475,17 @@
       element.innerHTML =
         '<header class="neuro-lane-tools"><strong class="neuro-hand" role="status"></strong>' +
           '<div class="neuro-color-row" role="group" aria-label="' + side + ' brush colors"></div>' +
-          '<div class="neuro-drawing-tools" role="group" aria-label="' + side + ' brush and paint">' +
-            '<select class="neuro-brush" aria-label="' + side + ' drawing tool"></select>' +
-            '<select class="neuro-free-size" aria-label="' + side + ' brush and paint size">' +
-              '<option value="thin">Thin</option><option value="medium">Medium</option><option value="normal" selected>Normal</option>' +
-            '</select></div>' +
+          '<div class="neuro-drawing-tools" data-drawing-side="' + side.toLowerCase() + '" role="group" aria-label="' + side + ' Free Drawing controls">' +
+            '<div class="neuro-free-tools" role="group" aria-label="' + side + ' drawing tools">' +
+              freeBrushTools.map(([value,label])=>'<button type="button" data-free-tool="'+value+'" aria-pressed="false">'+label+'</button>').join('') +
+            '</div>' +
+            '<select class="neuro-beams" aria-label="' + side + ' beam tool"></select>' +
+            '<div class="neuro-free-sizes" role="group" aria-label="' + side + ' brush size">' +
+              '<span class="neuro-size-label" aria-hidden="true">Size</span>' +
+              '<button type="button" data-free-size="thin" aria-pressed="false">Thin</button>' +
+              '<button type="button" data-free-size="medium" aria-pressed="false">Medium</button>' +
+              '<button type="button" data-free-size="normal" aria-pressed="true">Normal</button>' +
+            '</div></div>' +
           '<button class="neuro-set" type="button" aria-pressed="false"></button>' +
           '<div class="neuro-turn" role="group" aria-label="' + side + ' spin and tilt controls">' +
             '<button class="neuro-spin" type="button" aria-label="Spin ' + side.toLowerCase() + ' drawing">Spin</button>' +
@@ -514,12 +525,18 @@
         return button;
       });
       colorRow.replaceChildren(...colorChoices);
-      const brush = find('brush');
-      brush.replaceChildren(...drawingTools.map(([value,name]) => new Option(name,value)));
-      brush.value='biometric';
+      const beams=find('beams');
+      const beamPlaceholder=new Option('Beam tools','');
+      beamPlaceholder.disabled=true;
+      beams.replaceChildren(beamPlaceholder,...beamTools.map(([value,name])=>new Option(name,value)));
+      beams.value='biometric';
       const lane = {
         index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
-        brush, freeSize:find('free-size'), set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
+        beams, freeTool:'biometric', freeSize:'normal',
+        freeToolButtons:[...find('free-tools').querySelectorAll('button')],
+        freeSizeButtons:[...find('free-sizes').querySelectorAll('button')],
+        drawingTools:find('drawing-tools'),
+        set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
         motif:find('motif'), field:find('field'), key:find('key'), callouts:find('callouts'),
         targets:find('targets'), scanTip:find('scan-tip'),
         undo:find('lane-undo'), redo:find('lane-redo'), clear:find('lane-clear'),
@@ -537,6 +554,9 @@
       });
       return lane;
     });
+    const mainTools=room.querySelector('.neuro-main-tools');
+    mainTools.before(lanes[0].drawingTools);
+    mainTools.after(lanes[1].drawingTools);
     let age = 2, exercise = 0, mode = 'trace', demo = null, pairGame = null, exerciseRound = null, currentExercises = [];
     let creationMode = 'free', creationPage = 'free';
     const creating = () => mode === 'free' || mode === 'letters';
@@ -841,7 +861,7 @@
     function makeBrush(lane) {
       const hue = lane.index ? 320 : 165;
       return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor,
-        sizeScale:freeSizeScales[lane.freeSize.value]};
+        sizeScale:freeSizeScales[lane.freeSize]};
     }
 
     function freeBrushWidth(canvas,brush) {
@@ -1206,7 +1226,8 @@
       lane.element.toggleAttribute('data-frozen',frozen);
       lane.set.setAttribute('aria-pressed',String(lane.frozen));
       lane.set.textContent = (lane.frozen ? 'Edit ' : 'Set ') + lane.side;
-      lane.brush.disabled = lane.freeSize.disabled = lane.frozen;
+      lane.beams.disabled=lane.frozen;
+      for(const button of [...lane.freeToolButtons,...lane.freeSizeButtons])button.disabled=lane.frozen;
       for (const color of lane.colorChoices) color.disabled = frozen;
       lane.spinButton.disabled = lane.tiltButton.disabled = !lane.frozen;
       lane.flat.disabled = !lane.frozen || (!lane.spin && !lane.tilt);
@@ -1509,9 +1530,20 @@
         lane.spin = lane.tilt = 0;
         updateTurn(lane);
       });
-      lane.brush.addEventListener('change',() => {
-        lane.activeBeam = null;
-        hint(drawingTools.find(([value]) => value === lane.brush.value)[2]);
+      const chooseTool=value=>{
+        lane.freeTool=value;
+        lane.activeBeam=null;
+        lane.beams.value=beamTools.some(([id])=>id===value)?value:'';
+        for(const button of lane.freeToolButtons){
+          button.setAttribute('aria-pressed',String(button.dataset.freeTool===value));
+        }
+        hint(drawingTools.find(([id])=>id===value)[2]);
+      };
+      lane.beams.addEventListener('change',()=>chooseTool(lane.beams.value));
+      for(const button of lane.freeToolButtons)button.addEventListener('click',()=>chooseTool(button.dataset.freeTool));
+      for(const button of lane.freeSizeButtons)button.addEventListener('click',()=>{
+        lane.freeSize=button.dataset.freeSize;
+        for(const choice of lane.freeSizeButtons)choice.setAttribute('aria-pressed',String(choice===button));
       });
       lane.board.addEventListener('pointerdown',event => {
         if (demo || tapping() || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
@@ -1523,7 +1555,7 @@
           const brush = {...makeBrush(lane),width:lane.grooveWidth*.72};
           lane.strokes.push(contact.stroke = {from:lane.progress,to:lane.progress,brush});
         } else if (!lane.frozen) {
-          const tool = mode === 'letters' ? 'writing' : lane.brush.value, box = lane.board.getBoundingClientRect();
+          const tool = mode === 'letters' ? 'writing' : lane.freeTool, box = lane.board.getBoundingClientRect();
           const anchor = {x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height};
           const reference = tool === 'line' ? lane.activeBeam : tool === 'dot' ? [anchor] : null;
           lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[],
@@ -1722,7 +1754,7 @@
         clearCanvas(lane.sample);
         lane.sample.style.transform = '';
         lane.set.removeAttribute('data-demo-target');
-        lane.brush.removeAttribute('data-demo-target');
+        for(const button of lane.freeToolButtons)button.removeAttribute('data-demo-target');
         for (const button of lane.targets.children) button.removeAttribute('data-demo-target');
       }
       demoState(false);
@@ -1785,12 +1817,19 @@
           hands[i](screen(lane,next));
         }));
       };
-      for(const lane of lanes)lane.brush.setAttribute('data-demo-target','');
-      hint('Demo: choose Brush for a glow or Paint for a solid stroke. Pick a size on each board.');
+      const highlightTools=erasing=>{
+        for(const lane of lanes){
+          const tool=erasing?'erase':lane.index?'paint':'pen';
+          for(const button of lane.freeToolButtons)button.toggleAttribute('data-demo-target',button.dataset.freeTool===tool);
+        }
+      };
+      highlightTools(false);
+      hint('Demo: tap Brush for a glow or Paint for a solid stroke. Tap Thin, Medium or Normal on either board.');
       if(!await motion.pause(950)||!await draw(false))return false;
-      hint('Demo: choose Erase and rub over a mark. Undo can bring it back.');
+      highlightTools(true);
+      hint('Demo: tap Erase and rub over a mark. Undo can bring it back.');
       if(!await motion.pause(750)||!await draw(true))return false;
-      for(const lane of lanes)lane.brush.removeAttribute('data-demo-target');
+      for(const lane of lanes)for(const button of lane.freeToolButtons)button.removeAttribute('data-demo-target');
       return motion.pause(400);
     }
 
