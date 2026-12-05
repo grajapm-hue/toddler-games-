@@ -140,7 +140,7 @@
 }
 .neuro-thumb .neuro-trail-preview path { fill:none; stroke:#2d725c; stroke-width:6; stroke-linecap:round; stroke-linejoin:round; }
 .neuro-thumb :is(.neuro-sprite,.neuro-thumb-colors) { width:27px; height:27px; flex:none; }
-.neuro-thumb-colors { border-radius:5px; background:linear-gradient(160deg,#f65463 30%,#fbe271 31% 62%,#58adf2 63%); }
+.neuro-thumb-colors { border-radius:5px; }
 .neuro-path-probe { position:absolute; visibility:hidden; pointer-events:none; }
 .neuro-pair {
   position:relative;
@@ -250,9 +250,9 @@
 }
 .neuro-swatch {
   flex:none;
-  width:12px;
-  height:12px;
-  border:1px solid #7d8fb0;
+  width:16px;
+  height:16px;
+  border:1px solid #42596e;
   border-radius:2px;
 }
 #neuro-room .neuro-set { inline-size:88px; }
@@ -431,11 +431,15 @@
 [data-mode="shapes"] .neuro-thumb .neuro-glossy-art { background:#000; border-radius:4px; }
 [data-mode="shapes"] .neuro-glossy-art > rect { display:none; }
 [data-mode="shapes"] .neuro-glossy-art text { fill:#fff; }
-.neuro-targets button[data-matched] { opacity:.48; }
+#neuro-room:is([data-mode="match"],[data-mode="shapes"]) .neuro-targets button { border:0; }
+#neuro-room:is([data-mode="match"],[data-mode="shapes"]) .neuro-targets button:focus-visible { outline:none; }
+#neuro-room:is([data-mode="match"],[data-mode="shapes"]) .neuro-targets button:is([aria-pressed="true"],[data-demo-target],:focus-visible)
+  :is(.neuro-sprite,.neuro-glossy-art) { filter:drop-shadow(0 0 5px #42ffc5) drop-shadow(0 0 2px #42ffc5); }
 .neuro-targets button[data-matched]::after {
-  content:"✓"; position:absolute; right:3px; bottom:0; color:#84f1ce; font-weight:900;
+  content:"✓"; position:absolute; right:6px; bottom:2px; color:#40ffbb;
+  font:900 clamp(14px,calc(var(--target-size,44px)*.12),26px) system-ui,sans-serif;
 }
-.neuro-targets button:is([aria-pressed="true"],[data-demo-target]) { outline:3px solid #16bdb2; outline-offset:1px; }
+[data-mode="ladder"] .neuro-targets button:is([aria-pressed="true"],[data-demo-target]) { outline:3px solid #16bdb2; outline-offset:1px; }
 [data-mode="ladder"] .neuro-targets button {
   border-radius:20%;
   padding:2px;
@@ -445,8 +449,7 @@
   position:absolute;
   inset:2px;
   border-radius:inherit;
-  background:radial-gradient(ellipse at 30% 15%,#ffffffa6,transparent 52%),var(--target-color);
-  box-shadow:inset 0 -4px 7px #050d414b;
+  background:var(--target-color);
   pointer-events:none;
 }
 [data-mode="ladder"] .neuro-targets button span {

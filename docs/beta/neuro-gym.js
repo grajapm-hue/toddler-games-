@@ -287,10 +287,14 @@
 
   const viewBoxFor = frame => Object.values(frame).join(' ');
   const palette = [
-    ['Rainbow','rainbow'], ['Mint','#00cbac'], ['Pink','#ed489e'], ['Blue','#3d7ffc'],
-    ['Gold','#f5ac14'], ['Purple','#9455f6'], ['Red','#f44358'], ['Green','#2cbc67']
+    ['Rainbow','rainbow'], ['Mint','#00e6c1'], ['Pink','#ff2496'], ['Blue','#1685ff'],
+    ['Gold','#ffc000'], ['Purple','#a43fff'], ['Red','#ff334b'], ['Green','#18d956']
   ];
-  const rainbowSwatch = 'conic-gradient(#ff6684,#ffde65,#2edabb,#6b83ff,#ff6684)';
+  const paintColors = Object.fromEntries(palette);
+  const rainbowOrder = ['Red','Gold','Green','Mint','Blue','Purple','Pink'];
+  const rainbowStep = 360/rainbowOrder.length;
+  const rainbowSwatch = 'conic-gradient('+rainbowOrder
+    .map((name,index) => paintColors[name]+' '+index*rainbowStep+'deg '+(index+1)*rainbowStep+'deg').join(',')+')';
   const ocean = ['Starfish','Crab','Seahorse','Sea Urchin','Stingray','Pufferfish','Squid','Sea Turtle'];
   const matchingThemes = [
     ['Ocean Friends',...ocean],
@@ -304,9 +308,43 @@
     .map(({name,id}) => [name,id]);
   const shapePairBase = 5;
 
+  const shapePaintOrder = ['Red','Gold','Green','Blue','Purple','Mint','Pink','Gold','Blue'];
+  const shapePaint = new Map(glossyBlocks.items('mixed',5).map(({id},index) =>
+    [id,paintColors[shapePaintOrder[index%shapePaintOrder.length]]]));
+
+  let shapeFinishSequence = 0;
+
+  function addShapeShine(image,color) {
+    const faces = image.querySelectorAll('[data-glossy-shape] > [fill]:not([fill="none"],[data-glossy-hit])');
+    if (!faces.length) return;
+    const id = 'neuro-shape-finish-'+(++shapeFinishSequence);
+    const defs = svg('defs',{});
+    const body = svg('radialGradient',{id:id+'-body',cx:'34%',cy:'24%',r:'86%'});
+    const highlight = svg('radialGradient',{id:id+'-shine',cx:'31%',cy:'20%',r:'24%'});
+    body.append(svg('stop',{offset:0,'stop-color':'color-mix(in srgb,'+color+' 68%,white)'}),
+      svg('stop',{offset:'.36','stop-color':color}),
+      svg('stop',{offset:'.83','stop-color':'color-mix(in srgb,'+color+' 82%,black)'}),
+      svg('stop',{offset:1,'stop-color':'color-mix(in srgb,'+color+' 92%,black)'}));
+    highlight.append(svg('stop',{offset:0,'stop-color':'#fff','stop-opacity':'.8'}),
+      svg('stop',{offset:'.38','stop-color':'#fff','stop-opacity':'.28'}),
+      svg('stop',{offset:1,'stop-color':'#fff','stop-opacity':0}));
+    defs.append(body,highlight);
+    image.prepend(defs);
+    for (const face of faces) {
+      face.setAttribute('fill','url(#'+id+'-body)');
+      face.setAttribute('stroke','color-mix(in srgb,'+color+' 76%,black)');
+      const sheen = face.cloneNode(false);
+      sheen.setAttribute('fill','url(#'+id+'-shine)');
+      sheen.setAttribute('stroke','none');
+      face.after(sheen);
+    }
+  }
+
   function glossyPairTile(item) {
     const image = svg('svg',{viewBox:'0 0 180 180',class:'neuro-glossy-art','aria-hidden':'true',focusable:'false'});
-    image.innerHTML = glossyBlocks.tile(item,'neuro-pairs');
+    const color = shapePaint.get(item.id);
+    image.innerHTML = glossyBlocks.tile(color ? {...item,color} : item,'neuro-pairs');
+    if (color) addShapeShine(image,color);
     return image;
   }
 
@@ -516,6 +554,7 @@
       } else {
         const colors = document.createElement('i');
         colors.className = 'neuro-thumb-colors';
+        colors.style.background = rainbowSwatch;
         colors.setAttribute('aria-hidden','true');
         button.append(colors);
       }
