@@ -468,7 +468,11 @@
       element.innerHTML =
         '<header class="neuro-lane-tools"><strong class="neuro-hand" role="status"></strong>' +
           '<div class="neuro-color-row" role="group" aria-label="' + side + ' brush colors"></div>' +
-          '<select class="neuro-brush" aria-label="' + side + ' drawing tool"></select>' +
+          '<div class="neuro-drawing-tools" role="group" aria-label="' + side + ' brush and paint">' +
+            '<select class="neuro-brush" aria-label="' + side + ' drawing tool"></select>' +
+            '<select class="neuro-free-size" aria-label="' + side + ' brush and paint size">' +
+              '<option value="thin">Thin</option><option value="medium">Medium</option><option value="normal" selected>Normal</option>' +
+            '</select></div>' +
           '<button class="neuro-set" type="button" aria-pressed="false"></button>' +
           '<div class="neuro-turn" role="group" aria-label="' + side + ' spin and tilt controls">' +
             '<button class="neuro-spin" type="button" aria-label="Spin ' + side.toLowerCase() + ' drawing">Spin</button>' +
@@ -512,7 +516,7 @@
       brush.replaceChildren(...drawingTools.map(([value,name]) => new Option(name,value)));
       const lane = {
         index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
-        brush, set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
+        brush, freeSize:find('free-size'), set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
         motif:find('motif'), field:find('field'), key:find('key'), callouts:find('callouts'),
         targets:find('targets'), scanTip:find('scan-tip'),
         undo:find('lane-undo'), redo:find('lane-redo'), clear:find('lane-clear'),
@@ -586,10 +590,34 @@
       practiceAge=age;
     }
 
+    const writingSampleStep = .75;
+    const writingWidths = {small:6.5,medium:9.5,large:12};
+    const freeSizeScales = {thin:.42,medium:.7,normal:1};
+
+    function sampleWritingStrokes(strokes,step) {
+      return strokes.map(({stroke,x}) => {
+        if(typeof stroke!=='string')return [{x:x+stroke[0],y:stroke[1]}];
+        probe.setAttribute('d',stroke);
+        const length=probe.getTotalLength(), segments=Math.max(1,Math.ceil(length/step));
+        return Array.from({length:segments+1},(_,index) => {
+          const point=probe.getPointAtLength(length*index/segments);
+          return {x:x+point.x,y:point.y};
+        });
+      });
+    }
+
+    function writingFit(lane) {
+      const fit=boardFit(lane.guide,lane.writingFrame);
+      const board=lane.board.getBoundingClientRect(), guide=lane.guide.getBoundingClientRect();
+      fit.x+=guide.left-board.left;
+      fit.y+=guide.top-board.top;
+      return fit;
+    }
+
     function writingGuide(lane) {
       const {guideArt,guideOrder,guide,example}=lane;
       guide.replaceChildren(guideArt,guideOrder);
-      writing.renderGuide(selectedGuide,guideArt,guideOrder);
+      lane.writingRoutes=sampleWritingStrokes(writing.renderGuide(selectedGuide,guideArt,guideOrder),writingSampleStep);
       writing.renderExample(selectedGuide,example,example.firstElementChild,example.children[1]);
       const sign=category.value==='signs' && selectedGuide;
       if (sign) {
@@ -643,6 +671,73 @@
         const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
         return shape.localName==='circle'?shape.isPointInFill(local):shape.isPointInStroke(local);
       });
+    }
+
+    function nearestWritingPoint(route,point,center,reach) {
+      const first=center===undefined?0:Math.max(0,center-reach);
+      const last=center===undefined?route.length-1:Math.min(route.length-1,center+reach);
+      let index=first, distance=Infinity;
+      for(let i=first;i<=last;i++){
+        const candidate=Math.hypot(point.x-route[i].x,point.y-route[i].y);
+        if(candidate<distance){index=i;distance=candidate;}
+      }
+      return {index,distance};
+    }
+
+    function drawWritingSegment(canvas,stroke,previous,next,fit) {
+      const end=pointOnBoard(fit,next);
+      const start=previous?pointOnBoard(fit,previous):{x:end.x+.05,y:end.y};
+      drawSegment(canvas,start,end,stroke,fit.scale);
+    }
+
+    function appendWritingPoint(lane,stroke,point,fit) {
+      drawWritingSegment(lane.ink,stroke,stroke.points.at(-1),point,fit);
+      stroke.points.push(point);
+    }
+
+    function followWritingGuide(contact,point,previous,finishTap=false) {
+      const {lane,stroke}=contact, fit=writingFit(lane);
+      if(!fit.scale)return;
+      const local={x:(point.x-fit.x)/fit.scale,y:(point.y-fit.y)/fit.scale};
+      contact.writingStart ??= local;
+      const origin=contact.writingStart, tolerance=age===2?7.5:6.7;
+      const travel=previous?Math.hypot(point.x-previous.x,point.y-previous.y)/fit.scale:0;
+      if(!contact.writingRoute){
+        const fromStart=Math.hypot(local.x-origin.x,local.y-origin.y);
+        if(!finishTap&&fromStart<1.15)return;
+        const reach=Math.ceil((Math.min(18,fromStart)+3)/writingSampleStep);
+        let best;
+        for(const route of lane.writingRoutes){
+          const entry=nearestWritingPoint(route,origin);
+          if(entry.distance>tolerance)continue;
+          const next=nearestWritingPoint(route,local,entry.index,reach);
+          if(next.distance>tolerance || (!finishTap&&next.index===entry.index&&route.length>1))continue;
+          const score=next.distance+entry.distance*.3;
+          if(!best||score<best.score)best={route,entry,next,score};
+        }
+        if(!best)return;
+        contact.writingRoute=best.route;
+        contact.writingIndex=best.entry.index;
+        appendWritingPoint(lane,stroke,best.route[best.entry.index],fit);
+        if(finishTap)return;
+        extendWritingTrace(contact,best.next.index,fit);
+        return;
+      }
+      const reach=Math.ceil((Math.min(18,travel)+4)/writingSampleStep);
+      const next=nearestWritingPoint(contact.writingRoute,local,contact.writingIndex,reach);
+      if(next.distance<=tolerance)extendWritingTrace(contact,next.index,fit);
+    }
+
+    function extendWritingTrace(contact,index,fit) {
+      const {lane,stroke,writingRoute,writingIndex}=contact;
+      const direction=Math.sign(index-writingIndex);
+      if(!direction||(contact.writingDirection&&direction!==contact.writingDirection))return;
+      contact.writingDirection=direction;
+      for(let i=writingIndex;i!==index;){
+        i+=direction;
+        appendWritingPoint(lane,stroke,writingRoute[i],fit);
+      }
+      contact.writingIndex=index;
     }
 
     function updatePracticeGuides() {
@@ -742,12 +837,13 @@
 
     function makeBrush(lane) {
       const hue = lane.index ? 320 : 165;
-      return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor};
+      return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor,
+        sizeScale:freeSizeScales[lane.freeSize.value]};
     }
 
     function drawSegment(canvas, from, to, brush, guideScale = 0) {
       const ctx = canvas.getContext('2d');
-      const width = guideScale ? guideScale * brush.width : clamp(canvas.clientWidth * .034,5,13);
+      const width = guideScale ? guideScale * brush.width : clamp(canvas.clientWidth * .034,5,13) * brush.sizeScale;
       if (!width) return;
       if (!guideScale) {
         if (brush.rainbow) brush.hue = renderer.rainbowStroke(ctx,from.x,from.y,to.x,to.y,width,brush.hue,true);
@@ -810,7 +906,7 @@
         return;
       }
       if (operation.tool === 'biometric') {
-        const radius = clamp(canvas.clientWidth*.087,12,29);
+        const radius = clamp(canvas.clientWidth*.087,12,29) * operation.sizeScale;
         const distance = Math.hypot(next.x-from.x,next.y-from.y);
         const samples = Math.max(1,Math.ceil(distance/(radius*.6)));
         for (let i=1;i<=samples;i++) {
@@ -822,14 +918,14 @@
       if (!reference?.length) return;
       if (operation.tool === 'dot') {
         const origin = normalPoint(canvas,reference[0]);
-        if (!index) { paintRadiation(ctx,origin,15,operation); return; }
+        if (!index) { paintRadiation(ctx,origin,15*operation.sizeScale,operation); return; }
         const samples = Math.max(1,Math.ceil(Math.hypot(next.x-from.x,next.y-from.y)/5));
         for (let i=1;i<=samples;i++) {
-          renderer.bridge(ctx,origin,{x:from.x+(next.x-from.x)*i/samples,y:from.y+(next.y-from.y)*i/samples},operation.hue,operation.color,operation.rainbow);
+          renderer.bridge(ctx,origin,{x:from.x+(next.x-from.x)*i/samples,y:from.y+(next.y-from.y)*i/samples},operation.hue,operation.color,operation.rainbow,2*operation.sizeScale);
         }
       } else {
         const origin = normalPoint(canvas,reference[Math.min(index,reference.length-1)]);
-        renderer.bridge(ctx,origin,next,operation.hue,operation.color,operation.rainbow);
+        renderer.bridge(ctx,origin,next,operation.hue,operation.color,operation.rainbow,2*operation.sizeScale);
       }
     }
 
@@ -839,7 +935,13 @@
         for (const stroke of lane.strokes) paintRoute(lane.ink,lane,stroke.from,stroke.to,{...stroke.brush,distance:0});
       } else if (creating()) {
         for (const stroke of lane.freeStrokes) {
-          const operation = {...stroke,hue:stroke.startHue};
+          const operation = {...stroke,hue:stroke.startHue,distance:0};
+          if(stroke.fitted){
+            const fit=writingFit(lane);
+            stroke.points.forEach((point,index) => drawWritingSegment(lane.ink,operation,stroke.points[index-1],point,fit));
+            stroke.distance=operation.distance;
+            continue;
+          }
           let previous = null;
           stroke.points.forEach((point,index) => {
             if (!point) { previous = null; return; }
@@ -965,7 +1067,7 @@
         if (changed) {
           for (const contact of contacts.values()) {
             if (contact.lane !== lane) continue;
-            if (contact.stroke?.points && contact.last) contact.stroke.points.push(null);
+            if (contact.stroke?.points && !contact.stroke.fitted && contact.last) contact.stroke.points.push(null);
             contact.last = null;
           }
           redraw(lane);
@@ -1043,6 +1145,10 @@
       lane.scanTip.hidden = true;
       if (!stroke) return;
       if (stroke.points) {
+        if(stroke.fitted&&!stroke.points.length){
+          if(comment&&contact.last)followWritingGuide(contact,contact.last,null,true);
+          if(!stroke.points.length){lane.freeStrokes.pop();return;}
+        }
         if (stroke.tool === 'line') lane.activeBeam = stroke.reference ? null : stroke.points.filter(Boolean);
         recordFreeEdit(lane,{stroke,beamBefore:contact.beamBefore,beamAfter:lane.activeBeam});
       } else {
@@ -1053,10 +1159,11 @@
         history.push(contact);
       }
       updateEditControls();
-      if (comment && !stroke.erasing && stroke.points?.filter(Boolean).length > 1 && !lane.thankedTools.has(stroke.tool) &&
+      if (comment && !stroke.erasing && (stroke.fitted ? stroke.points.length > 0 : stroke.points?.filter(Boolean).length > 1) && !lane.thankedTools.has(stroke.tool) &&
           (stroke.tool !== 'line' || stroke.reference)) {
         lane.thankedTools.add(stroke.tool);
-        praise(stroke.tool === 'writing' ? 'Look at the marks you made with your '+lane.side.toLowerCase()+' hand!' :
+        praise(stroke.fitted ? 'You followed the guide with your '+lane.side.toLowerCase()+' hand!' :
+          stroke.tool === 'writing' ? 'Look at the marks you made with your '+lane.side.toLowerCase()+' hand!' :
           drawingTools.find(([value]) => value === stroke.tool)[3]);
       }
     }
@@ -1091,7 +1198,7 @@
       lane.element.toggleAttribute('data-frozen',frozen);
       lane.set.setAttribute('aria-pressed',String(lane.frozen));
       lane.set.textContent = (lane.frozen ? 'Edit ' : 'Set ') + lane.side;
-      lane.brush.disabled = lane.frozen;
+      lane.brush.disabled = lane.freeSize.disabled = lane.frozen;
       for (const color of lane.colorChoices) color.disabled = frozen;
       lane.spinButton.disabled = lane.tiltButton.disabled = !lane.frozen;
       lane.flat.disabled = !lane.frozen || (!lane.spin && !lane.tilt);
@@ -1330,8 +1437,8 @@
     function applyPointer(contact,event) {
       const {lane,stroke} = contact, box = lane.board.getBoundingClientRect();
       // Keep pointer ownership and the input bounds independent of art transforms.
-      if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom || !canTouchWritingGuide(lane,event)) {
-        if (contact.last && stroke?.points) stroke.points.push(null);
+      if (event.clientX < box.left || event.clientX >= box.right || event.clientY < box.top || event.clientY >= box.bottom || (!stroke?.fitted && !canTouchWritingGuide(lane,event))) {
+        if (contact.last && stroke?.points && !stroke.fitted) stroke.points.push(null);
         contact.engaged = false;
         contact.last = null;
         lane.scanTip.hidden = true;
@@ -1346,6 +1453,8 @@
           lane.tilt = clamp(lane.tilt-(point.y-previous.y)*.75,-65,65);
           updateTurn(lane);
         }
+      } else if (stroke.fitted) {
+        followWritingGuide(contact,point,previous);
       } else if (stroke.points) {
         stroke.points.push({x:point.x/box.width,y:point.y/box.height});
         paintFreeSegment(lane.ink,stroke,previous,point,stroke.points.length-1);
@@ -1410,7 +1519,8 @@
           const anchor = {x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height};
           const reference = tool === 'line' ? lane.activeBeam : tool === 'dot' ? [anchor] : null;
           lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[],
-            writingSize,erasing:tool==='writing'&&erasing});
+            writingSize,erasing:tool==='writing'&&erasing,
+            fitted:tool==='writing'&&Boolean(selectedGuide)&&!erasing,width:writingWidths[writingSize]});
         }
         contacts.set(event.pointerId,contact);
         try { lane.board.setPointerCapture(event.pointerId); } catch { /* Synthetic pointers may lack active capture. */ }
@@ -1426,7 +1536,9 @@
       for (const type of ['pointerup','pointercancel','lostpointercapture']) {
         lane.board.addEventListener(type,event => {
           const contact = contacts.get(event.pointerId);
-          if (contact?.lane === lane) finishContact(event.pointerId,contact,type === 'pointerup');
+          if (contact?.lane !== lane) return;
+          if (type==='pointerup'&&contact.stroke?.fitted)applyPointer(contact,event);
+          finishContact(event.pointerId,contact,type==='pointerup');
         });
       }
       updateTurn(lane);
@@ -1609,27 +1721,16 @@
     }
 
     async function showWritingDemo(motion) {
-      const strokes=writing.tracingStrokes(selectedGuide||'A').map(({stroke,x})=>{
-        if(typeof stroke!=='string')return [{x:x+stroke[0],y:stroke[1]}];
-        probe.setAttribute('d',stroke);
-        const length=probe.getTotalLength(), steps=Math.max(2,Math.ceil(length/2));
-        return Array.from({length:steps+1},(_,index)=>{
-          const point=probe.getPointAtLength(length*index/steps);
-          return {x:x+point.x,y:point.y};
-        });
-      });
-      const position=(lane,point)=>{
-        if(!selectedGuide)return pointOnBoard(boardFit(lane.sample,{x:-42,y:-47,width:84,height:94}),point);
-        const p=pointOnBoard(boardFit(lane.guide,lane.writingFrame),point);
-        const board=lane.board.getBoundingClientRect(), guide=lane.guide.getBoundingClientRect();
-        return {x:p.x+guide.left-board.left,y:p.y+guide.top-board.top};
-      };
+      const guided=Boolean(selectedGuide);
+      const strokes=guided?lanes[0].writingRoutes:sampleWritingStrokes(writing.tracingStrokes('A'),2);
+      const position=(lane,point)=>pointOnBoard(guided?writingFit(lane):
+        boardFit(lane.sample,{x:-42,y:-47,width:84,height:94}),point);
       const screen = (lane,point) => {
         const box = lane.board.getBoundingClientRect();
         const {x,y} = position(lane,point);
         return {x:box.left+x,y:box.top+y};
       };
-      const brushes = lanes.map(lane => ({...makeBrush(lane),tool:'writing'}));
+      const brushes = lanes.map(lane => ({...makeBrush(lane),tool:'writing',width:writingWidths[writingSize],writingSize}));
       const hands = [motion.point,motion.addPointer(screen(lanes[1],strokes[0][0]))];
       hint(selectedGuide ? 'Demo: follow the numbered strokes on both boards. Lift between strokes.' :
         'Demo: write on both blank boards. Choose a category and thumbnail to see a tracing guide.');
@@ -1638,13 +1739,13 @@
         motion.press(screen(lanes[0],stroke[0]));
         if (!await motion.pause(150)) return false;
         let drawn = 0;
-        if (!await motion.animate(Math.max(170,stroke.length*18),progress => {
+        if (!await motion.animate(Math.max(170,stroke.length*(guided?7:18)),progress => {
           const end = Math.floor(progress*(stroke.length-1));
           for (; drawn <= end; drawn++) {
             for (const lane of lanes) {
-              const next = position(lane,stroke[drawn]);
-              const previous = drawn ? position(lane,stroke[drawn-1]) : null;
-              paintFreeSegment(lane.sample,brushes[lane.index],previous,next,drawn);
+              const previous = stroke[drawn-1];
+              if(guided)drawWritingSegment(lane.sample,brushes[lane.index],previous,stroke[drawn],writingFit(lane));
+              else paintFreeSegment(lane.sample,brushes[lane.index],previous?position(lane,previous):null,position(lane,stroke[drawn]),drawn);
             }
           }
           lanes.forEach((lane,i) => hands[i](screen(lane,stroke[end])));

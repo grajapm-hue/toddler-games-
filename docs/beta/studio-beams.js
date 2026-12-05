@@ -71,7 +71,7 @@
     target.restore();
   }
 
-  function bridge(target, start, end, hue, color, rainbow) {
+  function bridge(target, start, end, hue, color, rainbow, width = 2) {
     target.save();
     target.beginPath();
     target.moveTo(start.x, start.y);
@@ -79,7 +79,7 @@
     target.strokeStyle = rainbow
       ? `hsla(${hue % 360}, 95%, 52%, 0.4)`
       : (color === '#ffffff' ? 'rgba(255,255,255,0.4)' : `${color}55`);
-    target.lineWidth = 2;
+    target.lineWidth = width;
     target.stroke();
     target.restore();
   }
