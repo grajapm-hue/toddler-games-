@@ -375,10 +375,12 @@
     ['match','Picture Pairs'], ['shapes','Glossy Shapes'], ['ladder','Color Ladder']
   ];
   const drawingTools = [
+    ['pen','Brush','Drag to draw with the glow brush.','You made a glowing drawing!'],
+    ['paint','Paint','Drag to paint with a smooth stroke.','You added a painted stroke!'],
+    ['erase','Erase','Rub over the marks you want to remove.'],
     ['biometric','Biometric Beam Scan','Drag the scan ring to leave a glowing trail.','You drew a glowing scan trail!'],
     ['dot','Dot Beam','Touch to place a dot. Keep dragging to fan light out from it.','You spread light from a dot!'],
-    ['line','Line Beam','Draw a line and lift. Draw a second path to spread light between them.','You joined two paths with light!'],
-    ['pen','Glow Pen','Drag to draw with the glow pen.','You made a glowing drawing!']
+    ['line','Line Beam','Draw a line and lift. Draw a second path to spread light between them.','You joined two paths with light!']
   ];
   const defaultFrame = {x:0,y:0,width:100,height:100};
   const exerciseArrow = direction => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
@@ -514,6 +516,7 @@
       colorRow.replaceChildren(...colorChoices);
       const brush = find('brush');
       brush.replaceChildren(...drawingTools.map(([value,name]) => new Option(name,value)));
+      brush.value='biometric';
       const lane = {
         index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
         brush, freeSize:find('free-size'), set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
@@ -841,9 +844,13 @@
         sizeScale:freeSizeScales[lane.freeSize.value]};
     }
 
+    function freeBrushWidth(canvas,brush) {
+      return clamp(canvas.clientWidth*.034,5,13)*brush.sizeScale;
+    }
+
     function drawSegment(canvas, from, to, brush, guideScale = 0) {
       const ctx = canvas.getContext('2d');
-      const width = guideScale ? guideScale * brush.width : clamp(canvas.clientWidth * .034,5,13) * brush.sizeScale;
+      const width = guideScale ? guideScale * brush.width : freeBrushWidth(canvas,brush);
       if (!width) return;
       if (!guideScale) {
         if (brush.rainbow) brush.hue = renderer.rainbowStroke(ctx,from.x,from.y,to.x,to.y,width,brush.hue,true);
@@ -893,9 +900,10 @@
     function paintFreeSegment(canvas,operation,previous,next,index) {
       const from = previous || {x:next.x+.05,y:next.y};
       const ctx = canvas.getContext('2d');
-      if (operation.tool === 'writing') {
-        const width = clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9)*
-          ({small:.55,medium:1,large:1.7}[operation.writingSize] ?? 1);
+      const writing=operation.tool==='writing';
+      if(writing||operation.tool==='paint'||operation.erasing){
+        const width=writing?clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9)*
+          ({small:.55,medium:1,large:1.7}[operation.writingSize] ?? 1):freeBrushWidth(canvas,operation);
         if(operation.erasing){
           ctx.save();
           ctx.globalCompositeOperation='destination-out';
@@ -1519,7 +1527,7 @@
           const anchor = {x:(event.clientX-box.left)/box.width,y:(event.clientY-box.top)/box.height};
           const reference = tool === 'line' ? lane.activeBeam : tool === 'dot' ? [anchor] : null;
           lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[],
-            writingSize,erasing:tool==='writing'&&erasing,
+            writingSize,erasing:tool==='erase'||(tool==='writing'&&erasing),
             fitted:tool==='writing'&&Boolean(selectedGuide)&&!erasing,width:writingWidths[writingSize]});
         }
         contacts.set(event.pointerId,contact);
@@ -1714,6 +1722,7 @@
         clearCanvas(lane.sample);
         lane.sample.style.transform = '';
         lane.set.removeAttribute('data-demo-target');
+        lane.brush.removeAttribute('data-demo-target');
         for (const button of lane.targets.children) button.removeAttribute('data-demo-target');
       }
       demoState(false);
@@ -1752,6 +1761,37 @@
         })) return false;
       }
       return true;
+    }
+
+    async function showFreePaintDemo(motion,hands) {
+      const position=(lane,x,y)=>({x:lane.sample.clientWidth*x,y:lane.sample.clientHeight*y});
+      const screen=(lane,point)=>{
+        const box=lane.board.getBoundingClientRect();
+        return {x:box.left+point.x,y:box.top+point.y};
+      };
+      const draw=async (erasing)=>{
+        const brushes=lanes.map(lane=>({
+          ...makeBrush(lane),tool:erasing?'erase':lane.index?'paint':'pen',erasing
+        }));
+        const start=lanes.map(lane=>erasing?position(lane,.5,.15):position(lane,.27,.24));
+        const end=lanes.map(lane=>erasing?position(lane,.5,.35):position(lane,.73,.24));
+        const previous=start.slice();
+        lanes.forEach((lane,i)=>hands[i](screen(lane,start[i])));
+        motion.press(screen(lanes[0],start[0]));
+        return motion.animate(850,progress=>lanes.forEach((lane,i)=>{
+          const next={x:start[i].x+(end[i].x-start[i].x)*progress,y:start[i].y+(end[i].y-start[i].y)*progress};
+          paintFreeSegment(lane.sample,brushes[i],previous[i],next,0);
+          previous[i]=next;
+          hands[i](screen(lane,next));
+        }));
+      };
+      for(const lane of lanes)lane.brush.setAttribute('data-demo-target','');
+      hint('Demo: choose Brush for a glow or Paint for a solid stroke. Pick a size on each board.');
+      if(!await motion.pause(950)||!await draw(false))return false;
+      hint('Demo: choose Erase and rub over a mark. Undo can bring it back.');
+      if(!await motion.pause(750)||!await draw(true))return false;
+      for(const lane of lanes)lane.brush.removeAttribute('data-demo-target');
+      return motion.pause(400);
     }
 
     async function playDemo() {
@@ -1813,6 +1853,7 @@
           }
         })) return;
         if (!guided) {
+          if (!await showFreePaintDemo(motion,hands)) return;
           hint('Demo: Set Left and Set Right freeze each board for turning.');
           lanes.forEach((lane,i) => {
             lane.set.setAttribute('data-demo-target','');

@@ -134,7 +134,8 @@
           'Pick a brush size, erase marks, or toggle the start numbers and arrows. Directions appears when a tracing guide is selected.'],
         ['Choose colors on either board', sample('.neuro-color-row button',5), 'Tap a color on either board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-brush'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
-        ['Free Drawing brush size', options('.neuro-free-size'), 'Choose Thin, Medium or Normal separately on each board. Normal is the widest.'],
+        ['Brush, Paint and Erase', options('.neuro-brush'), 'Brush makes a glowing line. Paint lays down color without the glow. Erase removes marks, and Undo brings them back. Choose a tool separately on each board.'],
+        ['Free Drawing tool size', options('.neuro-free-size'), 'Thin, Medium and Normal change the width of Brush, Paint, Erase and the beam tools. Each board has its own size.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
         ['Undo, Redo and Clear', ['#neuro-undo','#neuro-redo','.neuro-lane-clear',required('#again')], 'In Free Create, each board has its own Undo, Redo and Clear. New beside Demo clears both boards. Use the Undo at the top to restore the two drawings together. In tracing activities, Undo removes the last stroke and New restarts the exercise.']
       ]
@@ -608,7 +609,7 @@
         title.textContent += ' · Free Drawing';
         intro = 'Make a different drawing with each hand, then turn each drawing independently.';
         play = [
-          ['Choose a tool and size', [options('.neuro-brush'),options('.neuro-free-size')], 'Choose a glow pen or beam, then pick Thin, Medium or Normal on either board. Draw with one finger on each side.'],
+          ['Choose a tool and size', [options('.neuro-brush'),options('.neuro-free-size')], 'Choose Brush, Paint, Erase or a beam tool on either board, then pick Thin, Medium or Normal. Draw with one finger on each side.'],
           ['Turn either drawing', ['.neuro-set','.neuro-turn button'], 'Tap Set Left or Set Right, then drag to turn the drawing. Tap Edit to draw again.'],
           practiceHelp,
           neuroDemoHelp
