@@ -110,6 +110,7 @@
   function mount({scene,hint,feedback,complete,onReset}){
     const room=document.createElement('section');room.id='robot-machines-room';room.hidden=true;
     room.setAttribute('aria-label','Machine assembly');
+    const paintPresets=window.SaNaPaint.picker();
     room.innerHTML=`<div id="robot-age-note" hidden>The machine assembly trial is ready at age 5. More age groups will be added later.</div>
       <div class="robot-workspace">
         <section class="robot-stores" aria-label="Stores">
@@ -123,7 +124,7 @@
             <h2 class="robot-assembly-heading">Assemble</h2><output id="robot-progress" class="robot-sr" aria-live="polite"></output>
             <div class="robot-tool-group"><button id="robot-look" type="button" class="soft-button" aria-pressed="false">Look</button><label class="robot-select-label">Select <select id="robot-selection-mode" aria-label="Selection shape"><option value="part">Tap part</option><option value="rect">Rectangle</option><option value="free">Free</option></select></label><button id="robot-view-fit" class="soft-button" type="button" aria-label="Fit the current assembly within the canvas" title="Fit assembly to screen">Fit</button><button id="robot-grid" class="soft-button" type="button" aria-pressed="false">Grid</button><button id="robot-done" type="button" class="soft-button" disabled>Done</button></div>
             <div class="robot-tool-group" role="group" aria-label="Zoom and save"><button id="robot-zoom-out" class="soft-button" type="button" aria-label="Zoom out">−</button><button id="robot-zoom-level" class="soft-button" type="button" aria-label="Reset canvas to reference 100 percent">100%</button><button id="robot-zoom-in" class="soft-button" type="button" aria-label="Zoom in">+</button><button id="robot-snapshot" type="button" class="soft-button" disabled aria-label="Save picture" title="Save picture">Save</button></div>
-            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selection counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selection clockwise 45 degrees">↷</button><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected parts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
+            <div class="robot-tool-group" role="group" aria-label="Selected part editing"><select id="robot-part-axis" aria-label="Part dimension"><option value="both">Both</option><option value="width">Width</option><option value="height">Height</option></select><button id="robot-rotate-left" class="soft-button" type="button" aria-label="Rotate selection counterclockwise 45 degrees">↶</button><button id="robot-rotate-right" class="soft-button" type="button" aria-label="Rotate selection clockwise 45 degrees">↷</button><button id="robot-bring-front" type="button" class="soft-button" aria-label="Bring to Front" title="Bring to Front" disabled>Bring to Front</button><button id="robot-copy" type="button" class="soft-button" disabled>Copy</button><button id="robot-paste" type="button" class="soft-button" disabled>Paste</button><button id="robot-remove" type="button" class="soft-button" aria-label="Remove" title="Remove selected parts" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Remove</span></button><button id="robot-clear" type="button" class="soft-button" disabled>Clear</button><div class="robot-color-presets" role="group" aria-label="Part color presets">${paintPresets.map(([name,color])=>`<button type="button" class="robot-paint-swatch" data-robot-paint="${color}" style="--robot-paint:${color}" aria-label="${name}" aria-pressed="false" disabled></button>`).join('')}</div><label class="robot-color-label">Color <input id="robot-color" type="color" value="#8c55e9" aria-label="Choose color for selected part"/></label><button id="robot-apply-color" type="button" class="soft-button" title="Apply this color again to the selected part">Apply</button><button id="robot-part-original" class="soft-button" type="button">Original</button><button id="robot-part-mirror" class="soft-button" type="button" aria-label="Mirror selection horizontally" aria-pressed="false" title="Flip the selection left or right">⇄ Mirror</button></div>
             <div id="robot-precision-tools" class="robot-precision-tools" role="group" aria-label="Precision transforms">
               <div id="robot-turn-controls" class="robot-precision-group">
                 <button id="robot-turn-minus" type="button" class="soft-button" aria-label="Rotate selection counterclockwise by one degree">−</button>
@@ -143,6 +144,7 @@
       </div>`;
     scene.after(room);
     const $=name=>room.querySelector('#robot-'+name),svg=$('board'),app=scene.closest('#app');
+    const partColor=$('color'),paintButtons=room.querySelectorAll('[data-robot-paint]');
     let state=create(),active=false,selected=null,storePick=null,storeModel=null;
     let page=0,pointer=null,ghost=null,look=false,demoMotion=null,demoActive=false,demoParts=[];
     let shelfPages=[[]],shelfScale=0,buildViewBeforeLook=null;
@@ -451,8 +453,12 @@
       $('remove').disabled=!targets.length||!!pointer;
       $('copy').disabled=!targets.length||!!pointer;
       $('paste').disabled=!clipboard||!canMoveCanvas()||groupMode||look||!!pointer;
-      $('color').disabled=!selectionTargets().length||!!pointer;
-       $('apply-color').disabled=!selectionTargets().length||!!pointer||state.locked;
+      partColor.disabled=!targets.length||!!pointer||state.locked;
+      $('apply-color').disabled=partColor.disabled;
+      paintButtons.forEach(button=>{
+        button.disabled=partColor.disabled;
+        button.setAttribute('aria-pressed',String(button.dataset.robotPaint===partColor.value));
+      });
       $('part-original').disabled=!!pointer||!targets.some(part=>part.originalAsset);
       $('part-mirror').disabled=!targets.length||!!pointer;
       $('part-mirror').setAttribute('aria-pressed',String(targets.length>0&&targets.every(at=>shapeOf(at).flipX)));
@@ -1175,7 +1181,15 @@
       finishTransform(before);
       hint(`${changes.length} selected part(s) recolored. Painted surfaces match the chosen color; details preserved.`);
     };
-    $('color').addEventListener('input',e=>{if(!state.locked)recolorSelection(e.target.value);});
+    partColor.addEventListener('input',()=>{
+      if(state.locked)return;
+      recolorSelection(partColor.value);
+      syncButtons();
+    });
+    paintButtons.forEach(button=>button.addEventListener('click',()=>{
+      partColor.value=button.dataset.robotPaint;
+      partColor.dispatchEvent(new Event('input'));
+    }));
     $('apply-color').addEventListener('click',()=>{if(!state.locked)recolorSelection($('color').value);});
     $('selection-mode').addEventListener('change',()=>{
       stopGesture();deselect();

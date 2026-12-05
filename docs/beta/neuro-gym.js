@@ -286,15 +286,8 @@
   }
 
   const viewBoxFor = frame => Object.values(frame).join(' ');
-  const palette = [
-    ['Rainbow','rainbow'], ['Red','#ff334b'], ['Green','#18d956'], ['Blue','#1685ff'],
-    ['Yellow','#ffff00'], ['Mint','#00e6c1'], ['Pink','#ff2496'], ['Gold','#ffc000'], ['Purple','#a43fff']
-  ];
-  const paintColors = Object.fromEntries(palette);
-  const rainbowOrder = ['Red','Gold','Green','Mint','Blue','Purple','Pink'];
-  const rainbowStep = 360/rainbowOrder.length;
-  const rainbowSwatch = 'conic-gradient('+rainbowOrder
-    .map((name,index) => paintColors[name]+' '+index*rainbowStep+'deg '+(index+1)*rainbowStep+'deg').join(',')+')';
+  const { colors: paintColors, picker, rainbowSwatch } = window.SaNaPaint;
+  const palette = [['Rainbow','rainbow'], ...picker(['Mint','Pink','Gold','Purple'])];
   const ocean = ['Starfish','Crab','Seahorse','Sea Urchin','Stingray','Pufferfish','Squid','Sea Turtle'];
   const matchingThemes = [
     ['Ocean Friends',...ocean],

@@ -159,6 +159,10 @@
 @media(max-width:420px){#robot-machines-room .robot-stores select{font-size:11px;padding:3px 1px}#robot-machines-room .robot-heading h2{font-size:13px}}
 
 /* v2.28 compact recolor control */
+.robot-color-presets{display:inline-flex;align-items:center;gap:4px}
+.robot-paint-swatch{width:28px;height:28px;flex:none;padding:0;border:1px solid #405f76;border-radius:6px;background:var(--robot-paint)}
+.robot-paint-swatch[aria-pressed="true"]{outline:2px solid #164253;outline-offset:1px}
+.robot-paint-swatch:disabled{border-style:dashed}
 .robot-color-label{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:12px;white-space:nowrap}.robot-color-label input{width:32px;height:29px;padding:1px;border-radius:7px;border:1px solid #688c90;background:#fff}.robot-toolbar .robot-select-label{display:inline-flex;align-items:center;gap:4px}
 
 /* v2.30: one compact selected-object tool row; no full-width Original button. */

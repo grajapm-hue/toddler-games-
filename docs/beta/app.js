@@ -149,8 +149,7 @@
   $('game-art-retry').addEventListener('click',prepareSceneArt);
   const ageProfiles=window.SaNaProfiles;
   const profile=()=>ageProfiles.preset(state.level);
-  const colors=['#df7f68','#edbf42','#629fca','#8d83c2','#65a58a','#405f76'];
-  const colorNames=['Coral','Yellow','Blue','Purple','Green','Ink'];
+  const artPalette=window.SaNaPaint.picker(['Coral','Purple','Ink']);
   const puppyTail='M650 253Q744 198 705 173L723 159Q779 204 660 273Z';
   const {shapes,ageLimits:shapeLevelLimits,primitive}=window.SaNaShapes;
   let shapeRound=0, shapeAge=null, shapeCompleted=0;
@@ -175,7 +174,7 @@
   if(ageProfiles.getAge()===null)ageProfiles.select(2);
   const preferences=()=>ageSettings[ageProfiles.getAge()??'common']??{};
   const initial=preferences();
-  const state={age:ageProfiles.getAge(),level:1,activity:null,done:false,pointer:null,selected:null,paintMode:false,paintColor:colors[0],brushColor:colors[4],strokes:[],shapes:[],bubbles:[],sliders:[],slideIndex:0,slideRevealed:false,dirt:[],sound:saved.sound===true,haptics:saved.haptics!==false};
+  const state={age:ageProfiles.getAge(),level:1,activity:null,done:false,pointer:null,selected:null,paintMode:false,paintColor:window.SaNaPaint.colors.Coral,brushColor:window.SaNaPaint.colors.Green,strokes:[],shapes:[],bubbles:[],sliders:[],slideIndex:0,slideRevealed:false,dirt:[],sound:saved.sound===true,haptics:saved.haptics!==false};
   Object.assign(state,{brushSize:profile().brushSize,erase:false,coverage:[],bubbleMode:profile().bubbleMode,bubbleSet:initial.bubbleSet==='full'||state.age===null?'full':'starter',bubbleHits:new Map(),bubblePops:0,bubbleRecent:[],bubbleEffects:[],bubbleSerial:0,bubbleWidth:1000});
   const picturePuzzle=window.SaNaPicturePuzzle.mount({app,scene,strip:$('item-progress-strip'),hint:words=>hint(words),complete:words=>{celebrate(words);applause();clearTimeout(rewardTimer);rewardTimer=setTimeout(()=>{$('celebrate').hidden=true;$('art-reward').hidden=true;},1500);},onReset:()=>{clearEffects();state.done=false;},status:words=>{$('game-results').hidden=false;$('result-score').hidden=false;$('result-score').textContent=words;$('progress').hidden=true;},readyChanged:()=>{if(state.activity==='puzzle')$('show-me').disabled=!gameReady();}});
   const countRoomPicker=$('count-room-picker'),cookieRoom=$('cookie-room');
@@ -635,7 +634,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v346';
+        frame.src='whiteboard-creative-studio.html?v359';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -1292,7 +1291,7 @@
   $('more-games').addEventListener('click',()=>{setChooserPage(1);cardGrid.querySelector('[data-activity="glossy"]').focus({preventScroll:true});});
   $('first-games').addEventListener('click',()=>{setChooserPage(0);cardGrid.querySelector('[data-activity]').focus({preventScroll:true});});
   setChooserPage(0);
-  $('paint-tools').insertAdjacentHTML('beforeend',colors.map((color,i)=>`<button class="paint-color" type="button" data-paint="${color}" style="--paint:${color}" aria-label="${colorNames[i]} paint" aria-pressed="${i===0}"></button>`).join(''));
+  $('erase-paint').insertAdjacentHTML('beforebegin',artPalette.map(([name,color])=>`<button class="paint-color" type="button" data-paint="${color}" data-paint-name="${name}" style="--paint:${color}" aria-label="${name} paint" aria-pressed="${color===state.paintColor}"></button>`).join(''));
   function clearEffects(){glossy.cancel();robots.cancel();clearObjectFeedback();stopDemo();clearTimeout(nextRoundTimer);nextRoundTimer=null;clearTimeout(rewardTimer);clearTimeout(guideTimer);$('celebrate').hidden=true;$('art-reward').hidden=true;scene.querySelector('[data-guide]')?.remove();}
   function cancelGesture(){
     glossy.cancel();
@@ -2061,7 +2060,7 @@
     document.querySelectorAll('[data-brush-size]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.brushSize===state.brushSize)));
     $('erase-paint').hidden=!state.paintMode;$('erase-paint').disabled=!state.paintMode;$('erase-paint').setAttribute('aria-pressed',String(state.paintMode&&state.erase));
     $('paint-tools').setAttribute('aria-label',state.paintMode?'Paint colour':'Brush colour');$('paint-tools').querySelector('.paint-label').textContent=state.paintMode?'Paint colour':'Brush colour';
-    document.querySelectorAll('[data-paint]').forEach((button,i)=>{button.setAttribute('aria-label',`${colorNames[i]} ${state.paintMode?'paint':'brush'}`);button.setAttribute('aria-pressed',String(!rainbowActive&&(!state.paintMode||!state.erase)&&button.dataset.paint===(state.paintMode?state.paintColor:state.brushColor)));});
+    document.querySelectorAll('[data-paint]').forEach(button=>{button.setAttribute('aria-label',`${button.dataset.paintName} ${state.paintMode?'paint':'brush'}`);button.setAttribute('aria-pressed',String(!rainbowActive&&(!state.paintMode||!state.erase)&&button.dataset.paint===(state.paintMode?state.paintColor:state.brushColor)));});
   }
   function strokePath(color,width){
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');

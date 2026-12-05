@@ -22,7 +22,7 @@
     #doneBtn,
     #dotCutBtn,
     #eraserBtn
-  ):not(:where(.paint-color, .color-btn, .rainbow-btn, [data-glossy-colour], #white-board-rainbow)) {
+  ):not(:where(.paint-color, .color-btn, .rainbow-btn, [data-glossy-colour], .robot-paint-swatch, #white-board-rainbow)) {
     background-color: var(--sana-toggle-bottom, var(--sana-toggle-off-bottom)) !important;
     background-image: linear-gradient(
       155deg,
@@ -63,11 +63,6 @@
     --sana-toggle-off-top: #fff2b9;
     --sana-toggle-off-bottom: #f9cd62;
     --sana-toggle-off-edge: #a58139;
-  }
-
-  /* Swatch highlights preserve the colour each control applies. */
-  :where(.paint-color, .color-btn, [data-glossy-colour]) {
-    background-image: linear-gradient(155deg, #ffffff55, #00000026) !important;
   }
 
   :where(.paint-color, .color-btn, .rainbow-btn, [data-glossy-colour], #white-board-rainbow):is([aria-pressed="true"], .active) {

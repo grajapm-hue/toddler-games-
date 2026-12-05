@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SaNa Creative Studio</title>
   <script src="game-input-guard.js?v335"></script>
+  <script src="paint-palette.js?v359"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -411,20 +412,13 @@
     .studio-demo-export{position:absolute;inset:9% 10%;margin:auto;max-width:80%;max-height:75%;z-index:14;border:4px solid #fff4b7;box-shadow:0 5px 20px #10292385;border-radius:11px;pointer-events:none}
     #studio-demo-stop span{position:absolute;bottom:54px;left:8px;padding:6px 9px;border:1px solid #9e7b36;border-radius:10px;background:#ffe795;color:#3b2b03;font:800 11px system-ui}
   </style>
-<link rel="stylesheet" href="toggle-states.css?v332">
+<link rel="stylesheet" href="toggle-states.css?v359">
 </head>
 <body>
 
   <div class="toolbar" id="toolbar">
     <div class="studio-tool-row">
       <label id="studio-tool-picker-wrap" hidden><span>Tools</span><select id="studio-tool-picker" aria-label="Creative Studio tools"><option value="beam">Light Beams</option><option value="turn">Move &amp; Turn</option></select></label>
-      <button type="button" class="color-btn active" style="background:#111111;" data-color="#111111" data-name="Black" aria-label="Black"></button>
-      <button type="button" class="color-btn" style="background:#ef4444;" data-color="#ef4444" data-name="Red" aria-label="Red"></button>
-      <button type="button" class="color-btn" style="background:#3b82f6;" data-color="#3b82f6" data-name="Blue" aria-label="Blue"></button>
-      <button type="button" class="color-btn" style="background:#22c55e;" data-color="#22c55e" data-name="Green" aria-label="Green"></button>
-      <button type="button" class="color-btn" style="background:#eab308;" data-color="#eab308" data-name="Yellow" aria-label="Yellow"></button>
-      <button type="button" class="color-btn" style="background:#a855f7;" data-color="#a855f7" data-name="Purple" aria-label="Purple"></button>
-      <button type="button" class="color-btn" style="background:#ffffff;" data-color="#ffffff" data-name="White" aria-label="White"></button>
       <button type="button" id="rainbowBtn" class="rainbow-btn"><span>Rainbow</span></button>
 
       <button type="button" id="undoBtn" class="btn btn-undo" disabled>Undo</button>
@@ -596,7 +590,7 @@
       let inspectYaw = 0;
       let inspectPitch = 0;
 
-      let currentColor = '#111111';
+      let currentColor = window.SaNaPaint.colors.Black;
       let currentColorName = 'Black';
       let brushSize = 10;
       let isEraser = false;
@@ -1987,8 +1981,21 @@
       clearAllBtn.addEventListener('click', clearEverything);
       refreshCutUi();
 
-      const colorBtns = document.querySelectorAll('.color-btn');
       const rainbowBtn = document.getElementById('rainbowBtn');
+      const colorBtns = window.SaNaPaint.picker(['Black', 'Purple', 'White']).map(([name, color]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'color-btn';
+        button.style.backgroundColor = color;
+        button.dataset.color = color;
+        button.dataset.name = name;
+        button.setAttribute('aria-label', name);
+        return button;
+      });
+      rainbowBtn.after(...colorBtns);
+      const defaultBrush = colorBtns.find(button => button.dataset.name === 'Black');
+      const redBrush = colorBtns.find(button => button.dataset.name === 'Red');
+      defaultBrush.classList.add('active');
       const eraserBtn = document.getElementById('eraserBtn');
       const brushSizeInput = document.getElementById('brushSize');
       const sizeVal = document.getElementById('sizeVal');
@@ -2104,9 +2111,9 @@
           eraserBtn.classList.add('active');
           setGuide('Eraser ON');
         } else {
-          colorBtns[0].classList.add('active');
-          currentColor = colorBtns[0].dataset.color;
-          currentColorName = colorBtns[0].dataset.name;
+          defaultBrush.classList.add('active');
+          currentColor = defaultBrush.dataset.color;
+          currentColorName = defaultBrush.dataset.name;
           setGuide(`Brush: ${currentColorName}`);
         }
       });
@@ -2435,7 +2442,7 @@
             const [start,,end]=area(second);
             if (!await demoDrag(lassoCanvas,start,end,'rectangle-drag','Drag a rectangle around part of the second photo.')) return;
             if (!await use(finishCutBtn,'finish-cut','Tap Confirm Selection to save both photo areas as separate pieces.')) return;
-            if (!await use(colorBtns[1],'draft-color','Choose a brush color to make your own drawing.')) return;
+            if (!await use(redBrush,'draft-color','Choose a brush color to make your own drawing.')) return;
             if (!await mark([at(.44,.82),at(.49,.76),at(.55,.84)],'draft','Draw your own mark on the board.')) return;
             if (!await use(nextAreaBtn,'next-area','Tap Next Area to select more. Your earlier pieces stay.')) return;
             if (!await use(freeCutBtn,'free-select','Choose Free Select to draw an outline by hand.')) return;
@@ -2595,7 +2602,7 @@
             if (!await use(bgWhiteBtn,'white','White returns to the plain background.')) return;
           } else {
             if (!await use(bgGridBtn,'background','Choose Grid to guide your strokes.')) return;
-            if (!await use(colorBtns[1],'solid','Tap a color dot for a solid line.')) return;
+            if (!await use(redBrush,'solid','Tap a color dot for a solid line.')) return;
             if (!await mark([at(.27,.26),at(.47,.26)],'solid-line','Drag to draw a solid line.')) return;
             if (!await use(rainbowBtn,'rainbow','Choose Rainbow to change color as you draw.')) return;
             motion.point(center(brushSizeInput));
