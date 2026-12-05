@@ -310,7 +310,8 @@
     return image;
   }
 
-  const ladderColors = palette.slice(1).filter(([name]) => ['Blue','Gold','Red','Green'].includes(name));
+  const ladderColors = ['Blue','Gold','Green','Red','Purple','Pink','Mint']
+    .map(name => palette.find(([color]) => color === name));
   const pictureVariants = {
     'blue-train':['train','Blue Train'],
     'dump-truck':['construction','Dump Truck']
@@ -669,15 +670,22 @@
       if (lane.targets.hidden || !lane.targets.childElementCount) return;
       const {clientWidth:w,clientHeight:h} = lane.board, count = lane.targets.childElementCount;
       const gap = clamp(Math.floor(Math.min(w,h)*.029),5,16);
-      let columns = 1, tile = 0;
+      const minLabelWidth = mode === 'ladder' ? 58 : 0;
+      let columns = 1, tile = 0, tileWidth = 0;
       for (let n=1;n<=count;n++) {
         const rows = Math.ceil(count/n);
-        const side = Math.floor(Math.min((w-gap*(n+1))/n,(h-gap*(rows+1))/rows));
-        if (side > tile) { columns = n; tile = side; }
+        const maxWidth = Math.floor((w-gap*(n+1))/n);
+        const side = Math.floor(Math.min(maxWidth,(h-gap*(rows+1))/rows));
+        const width = Math.min(maxWidth,Math.max(side,minLabelWidth));
+        const fitsLabel = width >= minLabelWidth, currentFitsLabel = tileWidth >= minLabelWidth;
+        if (fitsLabel && !currentFitsLabel || fitsLabel === currentFitsLabel && side > tile) {
+          columns = n; tile = side; tileWidth = width;
+        }
       }
       lane.targets.style.setProperty('--target-gap',gap+'px');
       lane.targets.style.setProperty('--target-size',tile+'px');
-      lane.targets.style.setProperty('--target-width',columns*tile+(columns-1)*gap+'px');
+      lane.targets.style.setProperty('--target-tile-width',tileWidth+'px');
+      lane.targets.style.setProperty('--target-width',columns*tileWidth+(columns-1)*gap+'px');
     }
 
     function layoutCallouts(lane) {
@@ -1128,8 +1136,8 @@
           items.set(item.id,item);
         }
       }
-      const colors = ladderColors.slice(0,isLadder && (exercise > 0 || age > 2) ? 4 : 3);
-      if (colors.length === 3) colors[2] = ladderColors[3];
+      const colorCount = age+1+Number(exercise > 0);
+      const colors = isLadder ? ladderColors.slice(0,colorCount) : [];
       const keys = isLadder ? colors.map(([,value]) => value) : isShapes ? [...items.keys()] : pictures.slice(0,count);
       const names = isLadder ? Object.fromEntries(colors.map(([name,value]) => [value,name])) :
         isShapes ? Object.fromEntries([...items].map(([key,item]) => [key,item.name])) : matchLabels;
@@ -1138,8 +1146,8 @@
       pairGame = {
         complete:new Set(), choice:[null,null], done:false, row:0, names, keys,
         rows:Array.from({length:isLadder ? count : 0},(_,i) => [
-          keys[(i + Math.floor(i/keys.length))%keys.length],
-          keys[(i*2+Math.floor(i/2)+1)%keys.length]
+          keys[i%keys.length],
+          orders[1][(i+1+Math.floor(i/keys.length))%keys.length]
         ])
       };
       for (const lane of lanes) {
