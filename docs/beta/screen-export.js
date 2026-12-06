@@ -67,6 +67,16 @@
     });
   }
 
+  function previewBlob(canvas) {
+    const scale = Math.min(1, 760 / canvas.width, 400 / canvas.height);
+    if (scale === 1) return canvasBlob(canvas, 'image/png');
+    const thumbnail = document.createElement('canvas');
+    thumbnail.width = Math.max(1, Math.round(canvas.width * scale));
+    thumbnail.height = Math.max(1, Math.round(canvas.height * scale));
+    thumbnail.getContext('2d').drawImage(canvas, 0, 0, thumbnail.width, thumbnail.height);
+    return canvasBlob(thumbnail, 'image/png');
+  }
+
   function screenFilename() {
     const title = app?.querySelector('#book-title:not([hidden])')?.textContent
       || (studio ? 'Creative Studio' : app ? 'Games' : 'Welcome');
@@ -74,11 +84,44 @@
     return 'sana-' + (slug || 'screen') + (app?.classList.contains('immersive') || document.fullscreenElement ? '-fullscreen' : '');
   }
 
-  function includeNode(node) {
+  function cookiePatterns() {
+    const visible = new Set();
+    if (!app?.hasAttribute('data-cookie-room')) return visible;
+    for (const node of app.querySelectorAll('#cookie-room [fill^="url(#cookie-art-"]')) {
+      const fill = node.getAttribute('fill');
+      visible.add(fill.slice(5, fill.indexOf(')')));
+    }
+    if (visible.size) visible.add('cookie-baked-texture');
+    return visible;
+  }
+
+  function includeNode(node, patterns) {
     if (node.nodeType !== Node.ELEMENT_NODE) return true;
     if (node.matches('script, link, noscript')) return false;
+    if (node.id === 'cookie-art-patterns') return patterns.size > 0;
+    if (node.parentElement?.id === 'cookie-art-patterns') return patterns.has(node.id);
     if (node.namespaceURI === 'http://www.w3.org/2000/svg') return true;
     return node.ownerDocument.defaultView.getComputedStyle(node).display !== 'none';
+  }
+
+  function shareLargeBackgrounds(clone) {
+    const byImage = new Map();
+    for (const node of [clone, ...clone.querySelectorAll('[style]')]) {
+      const image = node.style.backgroundImage;
+      if (!image || image.length < 32768 || !image.includes('data:image/')) continue;
+      if (!byImage.has(image)) byImage.set(image, []);
+      byImage.get(image).push(node);
+    }
+    let index = 0;
+    for (const [image, nodes] of byImage) {
+      if (nodes.length < 2) continue;
+      const property = '--sana-export-image-' + ++index;
+      clone.style.setProperty(property, image);
+      for (const node of nodes) {
+        const priority = node.style.getPropertyPriority('background-image');
+        node.style.setProperty('background-image', 'var(' + property + ')', priority);
+      }
+    }
   }
 
   async function capture() {
@@ -92,9 +135,11 @@
       bottom: Math.min(height, window.innerHeight - bounds.top)
     };
     const scale = Math.min(2, Math.sqrt(8000000 / (width * height)));
+    const patterns = cookiePatterns();
     const canvas = await window.modernScreenshot.domToCanvas(source, {
       width, height, scale, font: false, timeout: 12000, backgroundColor: '#fff',
-      filter: includeNode,
+      filter: node => includeNode(node, patterns),
+      onEmbedNode: shareLargeBackgrounds,
       features: { restoreScrollPosition: true },
       fetch: { requestInit: { cache: 'force-cache' } },
       style: { position: 'relative', inset: 'auto', margin: '0', transform: 'none', boxSizing: 'border-box' }
@@ -123,7 +168,7 @@
     app?.setAttribute('data-screen-export-open', '');
     try {
       const canvas = await capture();
-      const blob = await canvasBlob(canvas, 'image/png');
+      const blob = await previewBlob(canvas);
       if (run !== generation || !dialog.open) return;
       snapshot = canvas;
       previewUrl = URL.createObjectURL(blob);
