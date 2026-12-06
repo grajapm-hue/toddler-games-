@@ -97,6 +97,9 @@ body>#parent-guide{position:fixed;font:14px system-ui,sans-serif}
   .guide-tabs{padding-block:4px}
   #parent-guide .guide-tabs button,#guide-close{min-height:30px}
 }
-.guide-puzzle-tile{display:grid;place-items:center;width:26px;aspect-ratio:1;border:1px solid #799887;border-radius:4px;background-repeat:no-repeat;color:#173e35;text-shadow:0 0 4px white,0 0 4px white}
+.guide-puzzle-tile{position:relative;display:grid;place-items:center;width:42px;aspect-ratio:1;color:#173e35;text-shadow:0 0 2px white,0 0 4px white,0 0 4px white}
+.guide-puzzle-tile>span{position:relative}
+.guide-puzzle-tile[data-filled="false"] .puzzle-photo{visibility:hidden}
+.guide-puzzle-tile[data-filled="false"] .puzzle-edge{fill:#f6f8e9}
 
 .guide-picture-tile{display:block;width:32px;aspect-ratio:1;border-radius:5px;background-repeat:no-repeat}

@@ -228,10 +228,10 @@
       ]
     },
     puzzle: {
-      title: 'Picture Puzzle', intro: 'Build a picture from its pieces. The grid size follows the selected age.',
+      title: 'Picture Puzzle', intro: 'Fit the jigsaw pieces together to make a picture. The grid size follows the selected age.',
       play: [
         ['Choose a picture', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Tap SaNa for the built-in picture, or tap Picture to add one or more photos. Tap a thumbnail to play it.'],
-        ['Fit each piece', [sample('[data-puzzle-tile]:not([hidden])',2),sample('[data-puzzle-target]',2)], 'Drag a piece into its pocket, or tap the piece and then its matching pocket.']
+        ['Fit each piece', [sample('[data-puzzle-tile]:not([hidden])',2),sample('[data-puzzle-target]',2)], 'Match the tabs and slots. Drag a piece into its pocket, or tap the piece and then its matching pocket.']
       ],
       tools: [
         ['SaNa, Picture and thumbnails', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Switch between the built-in puzzle and photos from this device. Scroll the thumbnail row for more.'],
@@ -505,13 +505,10 @@
       return chip;
     }
     if (source.matches('[data-puzzle-tile],[data-puzzle-target]')) {
-      const style = source.ownerDocument.defaultView.getComputedStyle(source);
       const tile = element('span','guide-puzzle-tile');
-      for (const property of ['background-image','background-position','background-size','background-color']) {
-        tile.style.setProperty(property,style.getPropertyValue(property));
-      }
-      tile.textContent = name;
-      tile.dataset.filled = source.dataset.filled || '';
+      const piece = source.querySelector('.puzzle-piece-art').cloneNode(true);
+      tile.dataset.filled = source.dataset.filled ?? 'true';
+      tile.append(piece,element('span','',name));
       chip.append(tile);
       return chip;
     }

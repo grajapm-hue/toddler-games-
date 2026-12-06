@@ -22,7 +22,7 @@
     #doneBtn,
     #dotCutBtn,
     #eraserBtn
-  ):not(:where(.paint-color, .color-btn, .rainbow-btn, [data-glossy-colour], .robot-paint-swatch, #white-board-rainbow)) {
+  ):not(:where(.paint-color, .color-btn, .rainbow-btn, [data-glossy-colour], .robot-paint-swatch, #white-board-rainbow, .puzzle-tile)) {
     background-color: var(--sana-toggle-bottom, var(--sana-toggle-off-bottom)) !important;
     background-image: linear-gradient(
       155deg,

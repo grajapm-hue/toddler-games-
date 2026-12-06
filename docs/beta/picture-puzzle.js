@@ -12,13 +12,49 @@
     if(!Number.isInteger(value)||value<1||value>board.size*board.size||board.placed[value-1])return false;
     board.placed[value-1]=true;return true;
   }
-  const core={solved,create,place};
+  const bleedX=.30,bleedY=.38,cornerRadius=.045;
+  // The rounded cap and its neck are symmetric so a neighbor can use the same cut in reverse.
+  const tab=[
+    [[.355,0],[.386,.042],[.365,.108]],
+    [[.351,.152],[.34,.155],[.34,.194]],
+    [[.34,.285],[.414,.354],[.50,.354]],
+    [[.586,.354],[.66,.285],[.66,.194]],
+    [[.66,.155],[.649,.152],[.635,.108]],
+    [[.614,.042],[.645,0],[.715,0]]
+  ];
+  const coords=(x,y)=>[x,y].map(value=>Number(value.toFixed(4))).join(' ');
+  function edge(x,y,dx,dy,out,inset=0){
+    const depth=dx?1:.78;
+    const point=([t,n])=>coords(x+dx*t+dy*n*out*depth,y+dy*t-dx*n*out*depth);
+    const end=' L'+point([1-inset,0]);
+    if(!out)return end;
+    return ' L'+point([.285,0])+tab.map(curve=>' C'+curve.map(point).join(' ')).join('')+end;
+  }
+  function jigsawPath(size,value){
+    const x=(value-1)%size,y=Math.floor((value-1)/size);
+    const top=y===0,right=x===size-1,bottom=y===size-1,left=x===0;
+    const tabDirection=(x+y)%2?-1:1;
+    const tl=top&&left?cornerRadius:0,tr=top&&right?cornerRadius:0;
+    const br=bottom&&right?cornerRadius:0,bl=bottom&&left?cornerRadius:0;
+    const curve=(radius,cx,cy,endX,endY)=>radius?' Q'+coords(cx,cy)+' '+coords(endX,endY):'';
+    return 'M'+coords(x+tl,y)
+      +edge(x,y,1,0,top?0:tabDirection,tr)+curve(tr,x+1,y,x+1,y+tr)
+      +edge(x+1,y,0,1,right?0:-tabDirection,br)+curve(br,x+1,y+1,x+1-br,y+1)
+      +edge(x+1,y+1,-1,0,bottom?0:tabDirection,bl)+curve(bl,x,y+1,x,y+1-bl)
+      +edge(x,y+1,0,-1,left?0:-tabDirection,tl)+curve(tl,x,y,x+tl,y)+' Z';
+  }
+  const core={solved,create,place,jigsawPath};
   if(typeof module==='object'&&module.exports){module.exports={core};return;}
   function mount({app,scene,strip,hint,complete,status,readyChanged,onReset}){
     const panel=document.createElement('section');panel.id='picture-puzzle';panel.hidden=true;panel.setAttribute('aria-label','Picture Puzzle');
+    panel.style.setProperty('--puzzle-bleed-x',bleedX*100+'%');
+    panel.style.setProperty('--puzzle-bleed-y',bleedY*100+'%');
     panel.innerHTML='<div class="puzzle-stage"><div id="puzzle-caption-slot"></div><section class="puzzle-half" aria-label="Scrambled pieces"><span class="puzzle-panel-label">Pieces</span><div class="puzzle-canvas"><div id="puzzle-board" class="puzzle-grid" data-puzzle-side="pieces" role="group" aria-label="Choose a picture piece" data-ready="false"></div></div></section><section class="puzzle-half" aria-label="Your picture"><span class="puzzle-panel-label">Your picture</span><div class="puzzle-canvas"><div id="puzzle-target-board" class="puzzle-grid" data-puzzle-side="picture" role="group" aria-label="Drop pieces here to make the picture"></div><img id="puzzle-reference" class="puzzle-reference" alt="Complete picture to help make your picture" hidden></div></section><div id="puzzle-demo-hand" hidden aria-hidden="true">☝️</div></div><span id="puzzle-message" class="visually-hidden" role="status" aria-live="polite"></span>';
     scene.after(panel);
     const $=id=>panel.querySelector('#'+id),boardNode=$('puzzle-board'),targetNode=$('puzzle-target-board'),stage=panel.querySelector('.puzzle-stage'),halves=[...stage.querySelectorAll(':scope>.puzzle-half')],reference=$('puzzle-reference'),hand=$('puzzle-demo-hand'),message=$('puzzle-message');
+    const definitions=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    definitions.classList.add('puzzle-definitions');definitions.setAttribute('aria-hidden','true');panel.append(definitions);
+    let artwork=null,geometrySize=0;
     const file=document.createElement('input');file.type='file';file.multiple=true;file.accept='image/*';file.id='puzzle-file';file.hidden=true;panel.append(file);
     let active=false,age=2,board=null,picture=null,numbers=true,preview=false,busy=true,generation=0,demoToken=0,demoTimer=null,demoResolve=null,demoSaved=null,winTimer=null,won=false,selected=null,drag=null,ghost=null,ignoreClick=false;
     const statusHome=document.getElementById('game-status-top'),statusNode=document.getElementById('game-results'),caption=$('puzzle-caption-slot'),statusLabel=statusHome.getAttribute('aria-label');
@@ -111,16 +147,42 @@
       strip.querySelector('#puzzle-numbers').setAttribute('aria-pressed',String(numbers));strip.querySelector('#puzzle-default').disabled=busy||(activeImage==='sana'&&!!picture);renderGallery();
       status(`${age} × ${age} · ${placedCount()} / ${age*age} placed`);
     }
-    function paintPosition(node,value,position){
-      const source=value-1;node.style.setProperty('--tile-x',position%age);node.style.setProperty('--tile-y',Math.floor(position/age));node.style.backgroundPosition=`${source%age/(age-1)*100}% ${Math.floor(source/age)/(age-1)*100}%`;
+    function updateArtwork(){
+      if(geometrySize!==age){
+        const paths=Array.from({length:age*age},(_,i)=>{
+          const value=i+1,d=jigsawPath(age,value);
+          return `<path id="puzzle-shape-${value}" d="${d}" vector-effect="non-scaling-stroke"/>
+            <clipPath id="puzzle-clip-${value}"><path d="${d}"/></clipPath>`;
+        }).join('');
+        definitions.innerHTML=`<defs><image id="puzzle-artwork" width="${age}" height="${age}" preserveAspectRatio="none"/>${paths}</defs>`;
+        artwork=definitions.querySelector('image');geometrySize=age;
+      }
+      if(artwork.getAttribute('href')!==picture.src)artwork.setAttribute('href',picture.src);
+    }
+    function pieceButton(value,pocket=false){
+      const x=(value-1)%age,y=Math.floor((value-1)/age);
+      const kind=pocket?'pocket':'tile',key=pocket?'target':'tile';
+      return `<button type="button" class="puzzle-${kind}" data-puzzle-${key}="${value}">
+        <svg class="puzzle-piece-art" aria-hidden="true" preserveAspectRatio="none"
+          viewBox="${coords(x-bleedX,y-bleedY)} ${coords(1+2*bleedX,1+2*bleedY)}">
+          <use class="puzzle-photo" href="#puzzle-artwork" clip-path="url(#puzzle-clip-${value})"/>
+          <use class="puzzle-edge" href="#puzzle-shape-${value}"/>
+        </svg><span>${value}</span></button>`;
+    }
+    function positionPiece(node,position){
+      node.style.setProperty('--tile-x',position%age);
+      node.style.setProperty('--tile-y',Math.floor(position/age));
     }
     function render(){
       if(!active||!board||!picture)return;
       const done=solved(board);Object.assign(boardNode.dataset,{size:String(age),order:JSON.stringify(board.tiles),placed:JSON.stringify(board.placed),done:String(done),source:picture.custom?'custom':'default',image:activeImage,ready:String(!busy),numbers:String(numbers)});
-      panel.dataset.numbers=String(numbers);targetNode.dataset.numbers=String(numbers);targetNode.dataset.done=String(done);panel.style.setProperty('--grid',age);panel.style.setProperty('--puzzle-image',`url("${picture.src}")`);
-      if(boardNode.children.length!==age*age){boardNode.innerHTML=board.tiles.map(value=>`<button type="button" class="puzzle-tile" data-puzzle-tile="${value}"><span>${value}</span></button>`).join('');targetNode.innerHTML=Array.from({length:age*age},(_,i)=>`<button type="button" class="puzzle-pocket" data-puzzle-target="${i+1}"><span>${i+1}</span></button>`).join('');}
-      for(const node of boardNode.children){const value=Number(node.dataset.puzzleTile),position=board.tiles.indexOf(value);paintPosition(node,value,position);node.hidden=board.placed[value-1];node.classList.toggle('is-selected',selected===value);node.setAttribute('aria-pressed',String(selected===value));node.setAttribute('aria-label',`Picture piece ${value}. Move it to the picture grid.`);node.disabled=busy||done;}
-      for(const node of targetNode.children){const value=Number(node.dataset.puzzleTarget),filled=board.placed[value-1];paintPosition(node,value,value-1);node.dataset.filled=String(filled);node.dataset.highlight=String(selected===value&&!filled);node.setAttribute('aria-label',filled?`Piece ${value} placed`:`Place picture piece ${value} here`);node.tabIndex=selected===value&&!filled?0:-1;node.disabled=busy||done||filled;}
+      panel.dataset.numbers=String(numbers);targetNode.dataset.numbers=String(numbers);targetNode.dataset.done=String(done);panel.style.setProperty('--grid',age);updateArtwork();
+      if(boardNode.children.length!==age*age){
+        boardNode.innerHTML=board.tiles.map(value=>pieceButton(value)).join('');
+        targetNode.innerHTML=Array.from({length:age*age},(_,i)=>pieceButton(i+1,true)).join('');
+      }
+      for(const node of boardNode.children){const value=Number(node.dataset.puzzleTile),position=board.tiles.indexOf(value);positionPiece(node,position);node.hidden=board.placed[value-1];node.classList.toggle('is-selected',selected===value);node.setAttribute('aria-pressed',String(selected===value));node.setAttribute('aria-label',`Picture piece ${value}. Move it to the picture grid.`);node.disabled=busy||done;}
+      for(const node of targetNode.children){const value=Number(node.dataset.puzzleTarget),filled=board.placed[value-1];positionPiece(node,value-1);node.dataset.filled=String(filled);node.dataset.highlight=String(selected===value&&!filled);node.setAttribute('aria-label',filled?`Piece ${value} placed`:`Place picture piece ${value} here`);node.tabIndex=selected===value&&!filled?0:-1;node.disabled=busy||done||filled;}
       reference.src=picture.src;reference.alt=picture.custom?'Your complete picture':'Curious SaNa eating a banana';reference.hidden=!(preview||won);boardNode.inert=targetNode.inert=preview||done||busy;syncStrip();fit();readyChanged();
     }
     function shuffle(){removing=false;clearTimeout(winTimer);cancelDrag();onReset();won=false;preview=false;selected=null;board=create(age);rounds.set(roundKey(),board);boardNode.replaceChildren();targetNode.replaceChildren();render();say('Picture ready. Move the pieces on the left onto the picture grid.');}
@@ -188,7 +250,7 @@
       if(!pocket||selected===null)return;
       const target=Number(pocket.dataset.puzzleTarget);
       if(target===selected)put(selected);
-      else say(`This piece fits in box ${selected}.`);
+      else say(numbers?`This piece fits in pocket ${selected}.`:'Try another pocket for this piece.');
     });
     boardNode.addEventListener('keydown',event=>{const node=event.target.closest('[data-puzzle-tile]'),directions={ArrowLeft:-1,ArrowRight:1,ArrowUp:-age,ArrowDown:age};if(!node||!(event.key in directions))return;event.preventDefault();const nodes=[...boardNode.children],index=nodes.indexOf(node);let next=index+directions[event.key];while(next>=0&&next<nodes.length&&nodes[next].hidden)next+=directions[event.key];nodes[next]?.focus({preventScroll:true});});
     boardNode.addEventListener('pointerdown',event=>{ignoreClick=false;const node=event.target.closest('[data-puzzle-tile]');if(!node||event.button>0||event.isPrimary===false||!canPlay())return;const value=Number(node.dataset.puzzleTile);select(value);drag={id:event.pointerId,node,value,start:localPoint(event),moving:false};try{node.setPointerCapture(event.pointerId);}catch{}event.preventDefault();});
