@@ -54,7 +54,6 @@
 #puzzle-board[data-ready="false"]{opacity:.5;pointer-events:none}
 .puzzle-reference{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#e8f0dd;border-radius:9px;box-shadow:0 0 0 3px #d8b98e;pointer-events:none}
 .puzzle-drag-piece{position:absolute;width:calc(var(--puzzle-width)/var(--grid));height:calc(var(--puzzle-height)/var(--grid));z-index:5;transform:translate(-50%,-50%);pointer-events:none}
-.puzzle-drag-piece .puzzle-piece-art{filter:drop-shadow(0 3px 5px #173e3577)}
 .puzzle-demo-pair{position:absolute;inset:0;display:flex;gap:10px;pointer-events:none}
 #puzzle-demo-hand{position:absolute;z-index:6;pointer-events:none;font-size:34px;line-height:1;transform:translate(-50%,0);filter:drop-shadow(0 1px 1px #173e35)}
 #app.narrow[data-view="puzzle"] #item-progress-strip{gap:3px!important;padding:3px 4px!important}
