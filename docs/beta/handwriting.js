@@ -158,7 +158,7 @@
     const tile=first?index:index-16;
     const rows=first?4:3;
     const word=alphabetExamples[index];
-    exampleImage.style.backgroundImage='url(alphabet-art-'+(first?'a-p':'q-z')+'.png)';
+    exampleImage.style.backgroundImage='url(alphabet-art-'+(first?'a-p':'q-z')+'-transparent-v374.png)';
     exampleImage.style.backgroundSize='400% '+rows*100+'%';
     exampleImage.style.backgroundPosition=(tile%4)*100/3+'% '+Math.floor(tile/4)*100/(rows-1)+'%';
     exampleImage.setAttribute('aria-label',word);

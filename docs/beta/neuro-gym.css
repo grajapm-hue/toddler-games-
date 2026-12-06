@@ -394,7 +394,7 @@
 }
 #neuro-room .writing-example-image { width:100%; max-width:34vh; aspect-ratio:1; margin-inline:auto; background-repeat:no-repeat; }
 #neuro-room .writing-quantity { display:grid; grid-template-columns:repeat(var(--quantity-columns,5),minmax(0,1fr)); gap:2px; margin-bottom:4px; }
-#neuro-room .writing-quantity span { aspect-ratio:1; background:url('alphabet-art-a-p.png') 0 0/400% 400% no-repeat; }
+#neuro-room .writing-quantity span { aspect-ratio:1; background:url('alphabet-art-a-p-transparent-v374.png') 0 0/400% 400% no-repeat; }
 #neuro-room .neuro-writing-example figcaption { margin-top:4px; }
 #neuro-room .neuro-writing-art .guide-outline { stroke:#8d9c98; stroke-width:16; }
 #neuro-room .neuro-writing-art .guide-interior { stroke:var(--writing-guide,#d8e6ef); stroke-width:13; }
