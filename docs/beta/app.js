@@ -596,7 +596,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v370';
+        frame.src='whiteboard-creative-studio.html?v371';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -1819,7 +1819,7 @@
   function bubbleTick(now){
     if(state.activity!=='bubbles'||document.hidden){bubbleFrame=null;return;}
     bubbleFrame=requestAnimationFrame(bubbleTick);
-    if(demoActive){lastBubbleTime=now;return;}
+    if(demoActive||app.hasAttribute('data-screen-export-open')){lastBubbleTime=now;return;}
     const elapsed=lastBubbleTime?Math.min(.05,(now-lastBubbleTime)/1000):0;lastBubbleTime=now;
     fitBubbleField();
     for(const bubble of state.bubbles){

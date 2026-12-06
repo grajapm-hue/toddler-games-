@@ -33,7 +33,8 @@
     ['Touch feedback', required('#vibration-toggle'), 'Turn touch vibration on or off where the device supports it.'],
     ['Fullscreen', '#fullscreen,#exit-play', 'Expand the playing area using the square. Use the fullscreen exit square to bring the header back.'],
     ['Home and SaNa', required('#home,.brand'), 'Return to the SaNa welcome screen.'],
-    ['Update app', required('#update-app'), 'Check for an app update. The number shows the release running on this device.']
+    ['Update app', required('#update-app'), 'Check for an app update. The number shows the release running on this device.'],
+    ['Print / Save', '.screen-export-trigger', 'Tap the printer to print the screen or save it as a JPEG, PNG, SVG or PDF. It captures the normal or fullscreen view you are using.']
   ];
 
   const rooms = {

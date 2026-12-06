@@ -1,0 +1,44 @@
+.screen-export-trigger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  box-sizing: border-box; min-width: 38px; min-height: 36px; padding: 4px 7px;
+  border: 1px solid #628d83; border-radius: 9px; background: #edf8f2;
+  color: #173e35; font: 800 13px system-ui, sans-serif; cursor: pointer;
+}
+.screen-export-trigger svg { flex: none; width: 19px; height: 19px; }
+.screen-export-trigger:focus-visible, #screen-export-dialog button:focus-visible {
+  outline: 3px solid #226b75; outline-offset: 2px;
+}
+#app:not([data-view="home"]) .screen-export-home,
+#app:not(.immersive) .screen-export-full { display: none; }
+#app.immersive .screen-export-full {
+  position: absolute; z-index: 110; bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%); box-shadow: 0 2px 8px #10262342;
+}
+#app.immersive #sana-immersive-notice { bottom: max(54px, calc(env(safe-area-inset-bottom) + 44px)) !important; }
+#app .screen-export-game { flex: none; min-width: 42px; min-height: 38px; }
+@media (max-width: 850px), (max-height: 540px) {
+  .screen-export-trigger span { display: none; }
+}
+@media (max-width: 380px) {
+  #app.portrait #game-mid-controls .screen-export-game { min-width: 34px; padding-inline: 4px; }
+  #app.portrait .screen-export-home { min-width: 33px; padding-inline: 4px; }
+}
+#screen-export-dialog {
+  box-sizing: border-box; width: min(430px, calc(100% - 24px)); max-height: calc(100% - 24px);
+  padding: 18px; overflow: auto; border: 1px solid #628d83; border-radius: 16px;
+  color: #173e35; background: #f5fcf7; box-shadow: 0 12px 42px #082b3663;
+  font: 600 14px/1.4 system-ui, sans-serif;
+}
+#screen-export-dialog::backdrop { background: #0d252b8c; }
+#screen-export-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#screen-export-dialog h2 { margin: 0; font-size: 20px; }
+#screen-export-dialog button {
+  min-height: 40px; padding: 6px 10px; border: 1px solid #628d83;
+  border-radius: 8px; background: #e1f1ea; color: #173e35; font: 750 14px system-ui, sans-serif; cursor: pointer;
+}
+#screen-export-dialog button:disabled { opacity: .55; cursor: default; }
+#screen-export-dialog button[data-export="print"] { width: 100%; background: #ffe49a; }
+#screen-export-dialog .screen-export-formats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+#screen-export-dialog .screen-export-status { min-height: 1.4em; margin: 10px 0 6px; }
+#screen-export-dialog .screen-export-preview { display: block; width: 100%; max-height: min(30vh, 200px); object-fit: contain; margin: 10px 0; }
+#screen-export-dialog .screen-export-preview[hidden] { display: none; }
