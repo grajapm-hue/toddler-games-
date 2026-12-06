@@ -84,8 +84,9 @@
  #app.portrait #game-mid-controls{gap:3px}
  #app.portrait #game-home{padding:4px 5px;font-size:13px}
 }
-@media(max-width:359px){
+@media(max-width:479px){
  #app.portrait[data-view="puzzle"] #activity-view .play-mat>#item-progress-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,44px)!important;height:98px!important;min-height:98px!important;max-height:98px!important}
+ #app.portrait[data-view="puzzle"] #puzzle-upload{grid-column:span 2}
 }
 /* A brief visual touch cue complements vibration and remains useful on browsers without the Vibration API. */
 .sana-touch-feedback-layer{position:fixed;inset:0;z-index:2147483647;overflow:hidden;pointer-events:none}

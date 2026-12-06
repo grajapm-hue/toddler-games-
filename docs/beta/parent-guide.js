@@ -145,7 +145,7 @@
       intro: 'Add photos or draw, then turn individual pieces in 2.5D.',
       play: [
         ['Choose a tool set', [preview('#white-board-studio-tools',{parent:true,options:true}),options('#studio-tool-picker')], 'Open Tools beside Creative Studio. Light Beams has the glowing brushes. Move & Turn lets you select, move, resize and turn photos or drawings.'],
-        ['Draw or add a photo', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color, drag to draw, or tap + Photo to pick an image on your device.'],
+        ['Draw or add a picture', '#rainbowBtn,#addPhotoBtn', 'Choose a brush color and drag to draw. In Move & Turn, tap the picture button to choose your own picture.'],
         ['Select and confirm areas', ['#dotCutBtn','#rectCutBtn','#freeCutBtn','#finishCutBtn','#nextAreaBtn'], 'Outline a photo, drawing, or both. Tap Confirm Selection in the toolbar to turn the outlines into individual pieces. Tap Next Area to outline more.'],
         ['Turn one item', '#item-select,#rotY,#rotX,#doneBtn', 'Choose an item, then use Spin Y or Tilt X. In Done, tap a different piece and drag to turn it. Tap Edit to move or resize again.'],
         ['Make a light bridge on a touchscreen', required('#beam-bridge'), 'Tap Two-Finger Beam. Put two fingers on the board together, hold one still, and move the other.'],
@@ -161,7 +161,7 @@
         ['Eraser', '#eraserBtn', 'Tap Eraser, then rub the area to remove. Choose a color or Rainbow to draw again.'],
         ['Drawing history', '#undoBtn,#redoBtn', 'Undo and Redo step through drawing, photo, background and angle changes. In Dot Cut mode, these buttons become Undo dot and Redo dot.'],
         ['Background', '#bgWhiteBtn,#bgBlackBtn,#bgGridBtn', 'Choose White, Black or Grid. Black makes the beam easier to see, and Grid gives you lines to draw against.'],
-        ['Add Photo', '#addPhotoBtn', 'Tap + Photo and use the device picker. Add another image while one is selected, or pick several files together. Each photo is its own item.'],
+        ['Choose your own picture', '#addPhotoBtn', 'Tap the picture button to choose your own picture. You can choose several pictures, and each one becomes its own item.'],
         ['Green start and red cut points', '#dotCutBtn', 'Tap Dot Cut. Tap once for the green start, then tap around the picture to place red points. Use Undo dot and Redo dot to adjust the outline.'],
         ['Rectangle Cut', '#rectCutBtn', 'Drag from one corner of the area to the other. You can draw several rectangles before confirming.'],
         ['Free Select', '#freeCutBtn', 'Hold and drag around a photo or drawing. Lift to keep that outline. Draw more outlines or confirm the selection.'],
@@ -230,11 +230,11 @@
     puzzle: {
       title: 'Picture Puzzle', intro: 'Fit the jigsaw pieces together to make a picture. The grid size follows the selected age.',
       play: [
-        ['Choose a picture', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Tap SaNa for the built-in picture, or tap Picture to add one or more photos. Tap a thumbnail to play it.'],
+        ['Choose a picture', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Tap the picture button to choose your own picture. You can choose several photos. Tap a thumbnail to play it, or tap SaNa for the built-in picture.'],
         ['Fit each piece', [sample('[data-puzzle-tile]:not([hidden])',2),sample('[data-puzzle-target]',2)], 'Match the tabs and slots. Drag a piece into its pocket, or tap the piece and then its matching pocket.']
       ],
       tools: [
-        ['SaNa, Picture and thumbnails', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Switch between the built-in puzzle and photos from this device. Scroll the thumbnail row for more.'],
+        ['SaNa, your pictures and thumbnails', ['#puzzle-default','#puzzle-upload',sample('#puzzle-gallery [data-puzzle-choice]')], 'Switch between the built-in puzzle and photos from your device. Scroll the thumbnail row for more.'],
         ['Look and Play', '#puzzle-preview', 'Look shows the full picture. Tap Play to return to the pieces.'],
         ['Numbers', '#puzzle-numbers', 'Show or hide matching numbers on the pieces and pockets.'],
         ['Grid and Placed', '#puzzle-grid-label,#puzzle-placed', 'Ages 2–5 use grids from 2×2 to 5×5. Placed shows how many pieces have been fitted.'],

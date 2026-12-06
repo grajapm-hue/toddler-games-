@@ -172,7 +172,8 @@
 
     .btn-undo { background: #e0e7ff; color: #1e1b4b; border-color: #a5b4fc; }
     .btn-redo { background: #e0e7ff; color: #1e1b4b; border-color: #a5b4fc; }
-    .btn-photo { background: #7c3aed; color: #ffffff; border-color: #6d28d9; }
+    .btn-photo { display: inline-flex; align-items: center; gap: 6px; text-align: left; line-height: 1.15; background: #7c3aed; color: #ffffff; border-color: #6d28d9; }
+    .btn-photo img { flex: none; width: 24px; height: 20px; object-fit: contain; }
     .btn-cut { background: #d97706; color: #ffffff; border-color: #b45309; }
     .btn-finish { background: #16a34a; color: #ffffff; border-color: #15803d; }
     .btn-scan { background: #06b6d4; color: #082f49; border-color: #0891b2; }
@@ -463,6 +464,11 @@
         </div>
       </div>
       <div class="studio-tool-panel" id="studio-turn-tools" data-inactive inert>
+        <input type="file" id="imageInput" accept="image/*" multiple>
+        <button type="button" id="addPhotoBtn" class="btn btn-photo" title="Tap to choose your own picture">
+          <img src="picture-picker.svg" alt="" width="24" height="20">
+          <span>Tap to choose<br>your own picture</span>
+        </button>
         <div class="tool-group">
           <label for="rotY">Spin Y:</label>
           <input type="range" id="rotY" min="-360" max="360" value="0" style="width:68px;">
@@ -476,8 +482,6 @@
           <button type="button" id="centerBtn" class="btn" style="padding:3px 6px; font-size:11px;">0°</button>
         </div>
 
-        <input type="file" id="imageInput" accept="image/*" multiple>
-        <button type="button" id="addPhotoBtn" class="btn btn-photo">+ Photo</button>
         <button type="button" id="dotCutBtn" class="btn btn-cut" aria-pressed="false">Dot Cut</button>
         <button type="button" id="rectCutBtn" class="btn btn-cut" aria-pressed="false">Rectangle Cut</button>
         <button type="button" id="freeCutBtn" class="btn btn-cut" aria-pressed="false">Free Select</button>
@@ -2389,7 +2393,7 @@
           }
           if (topic==='cut') {
             motion.point(center(addPhotoBtn));
-            phase('photo','Use + Photo to pick an image. Here is a sample from SaNa.');
+            phase('photo','Tap the picture button to choose your own picture. Here is a sample from SaNa.');
             if (!await motion.pause(1150)) return;
             const image=new Image();
             image.src='sana-puppy-v199-192.png';
@@ -2633,6 +2637,6 @@
 
     })();
   </script>
-  <script src="parent-guide.js?v346"></script>
+  <script src="parent-guide.js?v370"></script>
 </body>
 </html>

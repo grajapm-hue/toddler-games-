@@ -654,7 +654,7 @@
 
 
   tours.puzzle = async p => {
-    await p.tap('#puzzle-upload','Use Picture to choose a photo. This is a SaNa practice photo.',{
+    await p.tap('#puzzle-upload','Tap the picture button to choose your own picture. This is a SaNa practice photo.',{
       action:()=>game.puzzlePhoto(),after:850
     });
     await p.waitFor(game.ready,7000);
