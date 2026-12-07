@@ -9,12 +9,12 @@ window.SaNaMonkeyForest = {
     const animalArt=['monkey-drinking','monkey-sleeping','monkey-reaching','mallard','ducklings','stream-fish',...visitors];
     const landscape=root.querySelector('[data-forest-landscape]');
     const pool=root.querySelector('[data-forest-pool]');
+    const poolVisuals=root.querySelector('[data-forest-pool-visuals]');
     const trail=root.querySelector('[data-forest-trail]');
     const actor=root.querySelector('[data-forest-actor]');
     const rock=root.querySelector('[data-forest-rock]');
     const butterflyButton=root.querySelector('[data-forest-butterfly]');
-    const butterflyLabel=butterflyButton.querySelector('span');
-    const butterflyTarget=butterflyButton.querySelector('img');
+    const butterflyTarget=pool.querySelector('.forest-pool-butterfly img');
     const heldButterfly=actor.querySelector('[data-forest-held-butterfly]');
     const flight=root.querySelector('[data-forest-flight]');
     const visitorImages=[...pool.querySelectorAll('[data-forest-visitor]')];
@@ -48,7 +48,7 @@ window.SaNaMonkeyForest = {
       actorY=y;
       root.dataset.pose=pose;
       actor.style.setProperty('--actor-x',x+'%');
-      actor.style.setProperty('--actor-y',y+'%');
+      actor.style.setProperty('--actor-y',y/100);
       const poseImage={drink:'monkey-drinking',rest:'monkey-sleeping',catch:'monkey-reaching'}[pose];
       if(poseImage)monkeyImage.src=wildlife+poseImage+'.webp';
       else monkeyImage.src=pose==='walk'?existing+'monkey-walk.webp':art+'monkey-rest.webp';
@@ -57,7 +57,7 @@ window.SaNaMonkeyForest = {
     function setButterfly(onHand) {
       landed=onHand;
       root.toggleAttribute('data-butterfly-landed',landed);
-      butterflyLabel.textContent=landed?'Release butterfly':'Catch butterfly';
+      butterflyButton.textContent=landed?'Release butterfly':'Catch butterfly';
     }
 
     function clearCatch() {
@@ -68,10 +68,10 @@ window.SaNaMonkeyForest = {
 
     function positionSleep() {
       if(stage!=='pool'||pose!=='rest')return;
-      const scene=root.getBoundingClientRect(),stone=rock.getBoundingClientRect();
+      const scene=poolVisuals.getBoundingClientRect(),stone=rock.getBoundingClientRect();
       if(!scene.height||!stone.height)return;
       actorY=(stone.top-scene.top+stone.height*.24)/scene.height*100;
-      actor.style.setProperty('--actor-y',actorY+'%');
+      actor.style.setProperty('--actor-y',actorY/100);
     }
 
     new ResizeObserver(positionSleep).observe(root);
@@ -214,7 +214,7 @@ window.SaNaMonkeyForest = {
 
     function visibleActions() {
       const activeSection=stage==='pool'?pool:trail;
-      return [...activeSection.querySelectorAll('button:not([hidden]):not([disabled])')];
+      return [...activeSection.querySelectorAll('button[data-forest-action]:not([hidden]):not([disabled])')];
     }
 
     function focusFirst() {
@@ -289,9 +289,12 @@ window.SaNaMonkeyForest = {
     }
 
     root.addEventListener('click',event=>{
-      const button=event.target.closest('button[data-forest-action]');
+      const button=event.target.closest('button[data-forest-action],button[data-forest-target]');
       if(!stage||demo||isBlocked()||!button||button.hidden)return;
-      const action=button.dataset.forestAction;
+      const action=button.dataset.forestAction||button.dataset.forestTarget;
+      if(button.dataset.forestTarget){
+        pool.querySelector('[data-forest-action="'+action+'"]')?.focus({preventScroll:true});
+      }
       if(action==='trail')startTrail();
       else if(action==='return'||action==='skip')returnToCanopy();
       else if(action==='food')pickFood(button);

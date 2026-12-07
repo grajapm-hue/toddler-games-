@@ -117,13 +117,13 @@
     },
     jump: {
       title: 'Jump and Move · Monkey Climb',
-      intro: 'Cross 15 banana trees, relax at the Forest Pool, then search for food and return to the canopy.',
+      intro: 'Climb through three levels with checkpoints at 15, 30, and 45 trees. Choose the Forest Pool or keep climbing at each checkpoint.',
       play: [
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
         ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],
         ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. On the ground, Up also hops when you are away from a tree.'],
-        ['Reach the Forest Pool', '[data-monkey-crossed]', 'Cross 15 banana trees. Watch SaNa sip from the pool or sleep on the rock. Tap Catch butterfly to bring it to SaNa’s hand, then tap Release butterfly. Choose Food Trail to explore or Skip to Bananas to return right away.'],
-        ['Complete the Food Trail', '[data-forest-food-count]', 'Find figs, berries, nuts, or seeds. Ages 4 and 5 use a picture clue and look behind plants. Finish the trail to return to the Banana Canopy.'],
+        ['Reach the Forest Pool', '[data-monkey-crossed]', 'At 15, 30, and 45 crossed trees, choose Play Forest Pool or Skip Pool. At the pool, use Drink, Rest, and Catch butterfly along the bottom. Choose Food Trail to explore or Skip to Bananas to return right away.'],
+        ['Complete the Food Trail', '[data-forest-food-count]', 'Find figs, berries, nuts, or seeds. Ages 4 and 5 use a picture clue and look behind plants. Finish the trail to return to the Banana Canopy. At 45 trees, the next adventure begins at Level 1.'],
         ['Use the keyboard', [], 'In the Forest Pool and Food Trail, press Left or Right to choose a spot. Press Up, Enter, or Space to use it. The number pad arrows also work.'],
         ['Watch a demo', required('#show-me'), 'Watch the hand demonstrate the current activity. Your progress stays ready to continue.']
       ],
