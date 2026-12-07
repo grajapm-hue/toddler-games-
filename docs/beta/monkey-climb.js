@@ -752,6 +752,19 @@ window.SaNaMonkeyClimb = {
       birdUp:'bird-wings-up.webp',
       birdLevel:'bird-wings-level.webp'
     };
+    const wildlifePath='./game-book-art/v376/jump-and-move/';
+    const wildlifeFiles={
+      limeSapling:'lime-sapling.webp',
+      broadleafSapling:'broadleaf-sapling.webp',
+      floweringShrub:'flowering-shrub.webp',
+      bee:'honeybee.webp',
+      dragonflyBlue:'blue-dragonfly.webp',
+      dragonflyAmber:'amber-dragonfly.webp'
+    };
+    const sceneArtwork=[
+      ...Object.entries(artFiles).map(([id,file])=>[id,artPath+file]),
+      ...Object.entries(wildlifeFiles).map(([id,file])=>[id,wildlifePath+file])
+    ];
     const art={};
     let artPromise=null;
     const available=image=>Boolean(image?.complete&&image.naturalWidth);
@@ -762,9 +775,9 @@ window.SaNaMonkeyClimb = {
       if(artPromise)return artPromise;
       room.dataset.monkeyArt='loading';
       hint('Getting Monkey Climb ready…');
-      artPromise=Promise.all(Object.entries(artFiles).map(async ([id,file])=>{
+      artPromise=Promise.all(sceneArtwork.map(async ([id,url])=>{
         const image=new Image();
-        image.src=artPath+file;
+        image.src=url;
         await image.decode();
         art[id]=image;
       })).then(()=>{
@@ -817,6 +830,84 @@ window.SaNaMonkeyClimb = {
 
     const flowers=['flowerCoral','flowerGold','flowerOrchid'];
     const butterflies=['butterflyAmber','butterflyBlue'];
+
+    // Roots sit at varied depths down the bank, below the walkable edge.
+    const hillsideGardens=[
+      {tree:[94,154,99],shade:[259,258,85],shrub:[166,213,72]},
+      {tree:[211,144,110],shade:[69,259,86],shrub:[289,198,69]},
+      {tree:[103,219,94],shade:[253,142,94],shrub:[159,273,76]},
+      {tree:[185,237,115],shade:[63,139,81],shrub:[286,219,72]},
+      {tree:[124,227,103],shade:[273,135,94],shrub:[48,195,71]}
+    ];
+
+    function drawBankPlant(sprite,x,y,tall,sway) {
+      const wide=tall*sprite.naturalWidth/sprite.naturalHeight;
+      if(x<camX-wide||x>camX+width+wide||y<camY||y-tall>camY+height)return;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.fillStyle='rgba(9,25,10,.38)';
+      ctx.beginPath();
+      ctx.ellipse(0,0,wide*.29,Math.max(3,wide*.065),0,0,Math.PI*2);
+      ctx.fill();
+      ctx.rotate(sway);
+      ctx.drawImage(sprite,-wide/2,3-tall,wide,tall);
+      ctx.restore();
+    }
+
+    function drawBankGarden({xStart,index},time) {
+      const {tree,shade,shrub}=hillsideGardens[index%hillsideGardens.length];
+      const scatter=[
+        [art.limeSapling,tree,.035],
+        [art.broadleafSapling,shade,.03],
+        [art.floweringShrub,shrub,.055],
+        [art[flowers[index%flowers.length]],[34+index%4*21,97+index%3*18,43],.079],
+        [art[flowers[(index+2)%flowers.length]],[238+index%3*26,274-index%3*18,51],.072]
+      ];
+      for(const [slot,[sprite,[offset,depth,tall],sway]] of scatter.entries()){
+        const x=xStart+offset;
+        const y=groundHeightAt(x)+depth;
+        drawBankPlant(sprite,x,y,tall,Math.sin(time*1.41+index*1.7+slot*2.1)*sway);
+      }
+    }
+
+    function drawFlyingInsect(sprite,{x,y,wide,heading,tilt,flutter}) {
+      const tall=wide*sprite.naturalHeight/sprite.naturalWidth;
+      if(x<camX-wide||x>camX+width+wide||y<camY-tall||y>camY+height+tall)return;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(heading,flutter);
+      ctx.rotate(tilt);
+      ctx.drawImage(sprite,-wide/2,-tall/2,wide,tall);
+      ctx.restore();
+    }
+
+    function drawBee({xStart,index},time) {
+      const [offset,depth,shrubHeight]=hillsideGardens[index%hillsideGardens.length].shrub;
+      const shrubX=xStart+offset;
+      const phase=time*1.74+index*2.06;
+      drawFlyingInsect(art.bee,{
+        x:shrubX+Math.sin(phase)*43,
+        y:groundHeightAt(shrubX)+depth-shrubHeight-9+Math.cos(phase*1.45)*15+Math.sin(phase*3.7)*5,
+        wide:27+index%3*2,
+        heading:Math.cos(phase)>=0?1:-1,
+        tilt:Math.sin(phase*2)*.22,
+        flutter:.88+.12*Math.cos(time*28+index)
+      });
+    }
+
+    function drawDragonfly({xStart,index},time) {
+      if(index%3===2)return;
+      const phase=time*.8+index*1.69+.55;
+      const x=xStart+TIER_WIDTH*.53+Math.sin(phase)*214;
+      const nearBank=index%2===0;
+      const y=groundHeightAt(x)+(nearBank?105:-123)+Math.sin(phase*1.66)*46;
+      drawFlyingInsect(nearBank?art.dragonflyBlue:art.dragonflyAmber,{
+        x,y,wide:nearBank?57:48,
+        heading:Math.cos(phase)>=0?1:-1,
+        tilt:Math.cos(phase*1.66)*.27,
+        flutter:.87+.13*Math.sin(time*27+index)
+      });
+    }
 
     function drawFlowers({xStart,index},time) {
       const anchors=[44,112,276];
@@ -1074,9 +1165,14 @@ window.SaNaMonkeyClimb = {
       ctx.translate(-camX,-camY);
       const visible=tiers.filter(tier=>tier.xEnd>=camX-140&&tier.xStart<=camX+width+140);
       drawTerrain();
+      for(const tier of visible)drawBankGarden(tier,time);
       for(const tier of visible)drawFlowers(tier,time);
       for(const tier of visible)drawBananaTree(tier);
-      for(const tier of visible)drawButterflies(tier,time);
+      for(const tier of visible){
+        drawButterflies(tier,time);
+        drawBee(tier,time);
+        drawDragonfly(tier,time);
+      }
       drawMonkey();
 
 
