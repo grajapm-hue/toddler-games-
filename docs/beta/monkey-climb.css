@@ -99,7 +99,7 @@
   font: 750 clamp(12px, 1.05vw, 18px)/1.2 system-ui, sans-serif;
 }
 
-.monkey-climb-hud :is(h2, output) {
+.monkey-climb-hud output {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -110,8 +110,6 @@
   margin: 0;
   font: inherit;
 }
-
-.monkey-climb-hud h2 { background: #d9f1e9; }
 
 .monkey-climb-hud img {
   width: clamp(14px, 2vw, 24px);
