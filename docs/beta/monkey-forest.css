@@ -14,15 +14,15 @@
   display: flex;
   overflow: auto;
   padding: 10px;
-  background: rgb(13 36 24 / 52%);
+  background: rgb(13 36 24 / 22%);
   text-align: center;
 }
 
 .monkey-level-card {
   flex: 0 1 auto;
-  max-width: 100%;
+  max-width: min(100%, 410px);
   margin: auto;
-  padding: clamp(10px, 2vw, 26px) clamp(12px, 3vw, 36px);
+  padding: clamp(9px, 1.4vw, 16px) clamp(10px, 2vw, 20px);
   border: 2px solid #e5c779;
   border-radius: 18px;
   background: #fff7df;
@@ -34,16 +34,19 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
+.monkey-level-actions .soft-button { min-height: 40px; }
+
 .monkey-level-clear h2 {
-  margin: 0 0 7px;
-  font-size: clamp(21px, 3vw, 46px);
+  margin: 0 0 4px;
+  font-size: clamp(20px, 2.4vw, 32px);
 }
 
 .monkey-level-clear p {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
+  font-size: clamp(13px, 2.6vmin, 16px);
   font-weight: 750;
 }
 
@@ -99,12 +102,12 @@
 
 .monkey-level-card .monkey-medal {
   position: relative;
-  width: clamp(48px, 13vmin, 98px);
-  height: clamp(48px, 13vmin, 98px);
-  margin-top: clamp(12px, 3vmin, 20px);
-  border-width: clamp(3px, .7vmin, 6px);
+  width: clamp(43px, 8vmin, 64px);
+  height: clamp(43px, 8vmin, 64px);
+  margin-top: clamp(8px, 1.5vmin, 13px);
+  border-width: clamp(3px, .55vmin, 4px);
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 72%), 0 4px 0 rgb(26 36 25 / 16%);
-  font-size: clamp(24px, 7vmin, 51px);
+  font-size: clamp(22px, 4.4vmin, 34px);
   line-height: 1;
   animation: monkey-medal-pop .55s ease-out both;
 }
@@ -112,23 +115,23 @@
 .monkey-level-card .monkey-medal::before {
   position: absolute;
   inset: auto 19% calc(100% - 2px);
-  height: clamp(13px, 3vmin, 24px);
+  height: clamp(10px, 2vmin, 16px);
   background: linear-gradient(90deg, #3d617b 30%, #f3eddf 30% 43%, #3d617b 43% 57%, #f3eddf 57% 70%, #3d617b 70%);
   clip-path: polygon(0 0, 100% 0, 77% 100%, 23% 100%);
   content: "";
 }
 
 .monkey-level-clear .monkey-medal-name {
-  margin: 7px 0 11px;
+  margin: 4px 0 6px;
   color: var(--medal-ink, #26463a);
-  font-size: clamp(13px, 2.5vmin, 17px);
+  font-size: clamp(12px, 2.2vmin, 14px);
   font-weight: 850;
 }
 
 .monkey-level-clear .monkey-level-praise {
   margin: 0 0 3px;
   color: #245d4a;
-  font-size: clamp(14px, 3vmin, 22px);
+  font-size: clamp(13px, 2.7vmin, 17px);
   font-weight: 850;
 }
 
@@ -561,7 +564,7 @@
   position: absolute;
   top: var(--bank-y);
   left: var(--bank-x);
-  width: clamp(59px, 12vw, 177px);
+  width: clamp(46px, var(--bank-size, 11vw), 162px);
   transform: translate(-50%, -94%);
 }
 
@@ -572,9 +575,12 @@
   filter: drop-shadow(1px 3px 3px rgb(17 36 20 / 45%));
 }
 
-.forest-visitor:nth-child(1) { --bank-x: 29%; --bank-y: 49.4%; }
-.forest-visitor:nth-child(2) { --bank-x: 71%; --bank-y: 46.5%; }
-.forest-visitor:has([data-species="deer-drinking"]) { width: clamp(48px, 10vw, 143px); }
+.forest-visitor:nth-child(1) { --bank-x: 26%; --bank-y: 51.8%; }
+.forest-visitor:nth-child(2) { --bank-x: 53%; --bank-y: 46.5%; --bank-size: 8.2vw; }
+.forest-visitor:nth-child(3) { --bank-x: 75%; --bank-y: 50.4%; }
+[data-forest-pool][data-layout="2"] .forest-visitor:nth-child(2) { --bank-x: 48%; }
+[data-forest-pool][data-layout="3"] .forest-visitor:nth-child(2) { --bank-x: 56%; }
+.forest-visitor:has([data-species="deer-drinking"]) { width: clamp(38px, calc(var(--bank-size, 11vw) * .85), 136px); }
 
 .forest-visitor > span {
   position: absolute;
@@ -589,24 +595,30 @@
 }
 
 .forest-visitor:nth-child(2) > span { animation-delay: -1s; }
+.forest-visitor:nth-child(3) > span { animation-delay: -1.8s; }
 .forest-visitor:has([data-species="horse-drinking"]) > span { left: 94%; }
 
 .forest-shore-animal {
   position: absolute;
   z-index: 1;
-  left: 12%;
-  top: 86%;
+  left: var(--shore-x, 14%);
+  top: var(--shore-y, 90%);
   width: clamp(32px, 5vw, 90px);
   transform: translate(-50%, -95%);
   animation: forest-bank-roam 7.5s ease-in-out infinite alternate;
 }
 
 .forest-shore-animal:nth-child(2) {
-  left: 84%;
-  top: 88%;
-  --roam: -14vw;
+  --shore-x: 88%;
+  --shore-y: 87%;
+  --roam: -10vw;
   animation-delay: -3s;
 }
+
+[data-forest-pool][data-layout="2"] .forest-shore-animal:first-child { --shore-x: 26%; --shore-y: 92%; }
+[data-forest-pool][data-layout="2"] .forest-shore-animal:last-child { --shore-x: 83%; --shore-y: 92%; }
+[data-forest-pool][data-layout="3"] .forest-shore-animal:first-child { --shore-x: 22%; --shore-y: 88%; }
+[data-forest-pool][data-layout="3"] .forest-shore-animal:last-child { --shore-x: 93%; --shore-y: 84%; }
 
 .forest-shore-animal img {
   display: block;
@@ -631,13 +643,16 @@
 
 .forest-swimmer {
   position: absolute;
-  top: var(--swim-y);
-  left: var(--swim-start);
+  top: calc(var(--swim-y) + var(--swim-offset-y, 0%));
+  left: calc(var(--swim-start) + var(--swim-offset-x, 0%));
   width: var(--swim-width);
   transform: translate(-50%, -60%);
   animation: forest-swim var(--swim-time) linear infinite;
-  animation-delay: var(--swim-delay);
+  animation-delay: calc(var(--swim-delay) + var(--swim-offset-time, 0s));
 }
+
+[data-forest-pool][data-layout="2"] .forest-water { --swim-offset-x: 7%; --swim-offset-time: -8s; }
+[data-forest-pool][data-layout="3"] .forest-water { --swim-offset-x: -5%; --swim-offset-y: 1.5%; --swim-offset-time: -4s; }
 
 .forest-swimmer img {
   display: block;
@@ -663,13 +678,13 @@
 .forest-swimmer.fish { opacity: .66; filter: saturate(.88) contrast(.96); }
 
 @keyframes forest-swim {
-  0% { left: var(--swim-start); transform: translate(-50%, -60%) scaleX(1); }
+  0% { left: calc(var(--swim-start) + var(--swim-offset-x, 0%)); transform: translate(-50%, -60%) scaleX(1); }
   25% { transform: translate(-50%, -73%) scaleX(1); }
-  49.9% { left: var(--swim-end); transform: translate(-50%, -60%) scaleX(1); }
-  50% { left: var(--swim-end); transform: translate(-50%, -60%) scaleX(-1); }
+  49.9% { left: calc(var(--swim-end) + var(--swim-offset-x, 0%)); transform: translate(-50%, -60%) scaleX(1); }
+  50% { left: calc(var(--swim-end) + var(--swim-offset-x, 0%)); transform: translate(-50%, -60%) scaleX(-1); }
   75% { transform: translate(-50%, -70%) scaleX(-1); }
-  99.9% { left: var(--swim-start); transform: translate(-50%, -60%) scaleX(-1); }
-  100% { left: var(--swim-start); transform: translate(-50%, -60%) scaleX(1); }
+  99.9% { left: calc(var(--swim-start) + var(--swim-offset-x, 0%)); transform: translate(-50%, -60%) scaleX(-1); }
+  100% { left: calc(var(--swim-start) + var(--swim-offset-x, 0%)); transform: translate(-50%, -60%) scaleX(1); }
 }
 
 @media (max-width: 460px) {
@@ -677,7 +692,7 @@
   .forest-spot span { padding-inline: 4px; }
   .forest-header-actions .soft-button { min-height: 34px; padding-inline: 6px; font-size: 12px; }
   .forest-visitor:nth-child(1) { --bank-x: 23%; }
-  .forest-visitor:nth-child(2) { --bank-x: 78%; }
+  .forest-visitor:nth-child(3) { --bank-x: 78%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

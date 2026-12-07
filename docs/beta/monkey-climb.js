@@ -2,8 +2,10 @@
 
 window.SaNaMonkeyClimb = {
   mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,touchFeedback,isBlocked}) {
+    const app=room.closest('#app');
     const canvas=room.querySelector('canvas');
     const levelClear=room.querySelector('.monkey-level-clear');
+    const levelCard=levelClear.querySelector('.monkey-level-card');
     const poolNext=room.querySelector('[data-monkey-pool-next]');
     const poolSkip=room.querySelector('[data-monkey-pool-skip]');
     const demoMenu=room.querySelector('#monkey-demo-menu');
@@ -587,7 +589,7 @@ window.SaNaMonkeyClimb = {
       playTreeCrossedFanfare();
       if(!demoSession){
         const next=goal===finalGoal?'start again':goal===summitGoal?'go downhill':'keep climbing';
-        say(levelPraise.textContent+' '+levelTitle.textContent+' Choose the pool or '+next+'.');
+        say(levelPraise.textContent+' '+levelTitle.textContent+' Tap outside the card to '+next+'.');
         poolNext.focus({preventScroll:true});
       }
     }
@@ -595,7 +597,7 @@ window.SaNaMonkeyClimb = {
     function enterPool() {
       if(phase!=='clear'||isBlocked())return;
       setPhase('forest');
-      forest.start(age,poolVisit++,{focus:!demoSession,autoplay:!demoSession});
+      forest.start(age,poolVisit++,{focus:!demoSession,autoplay:!demoSession,layout:goal/treesPerLevel});
     }
 
     function resumeCanopy({fromFood=false}={}) {
@@ -644,6 +646,11 @@ window.SaNaMonkeyClimb = {
 
     poolNext.addEventListener('click',()=>{if(!demoSession)enterPool();});
     poolSkip.addEventListener('click',()=>{if(!demoSession)resumeCanopy();});
+    app.addEventListener('click',event=>{
+      if(!active||phase!=='clear'||demoSession||isBlocked()||event.defaultPrevented)return;
+      if(levelCard.contains(event.target)||event.target.closest?.(interactive))return;
+      resumeCanopy();
+    });
 
     function resetRound({keepTotals=false}={}) {
       forest.leave();
@@ -879,7 +886,7 @@ window.SaNaMonkeyClimb = {
           }
         }else{
           setPhase('forest');
-          forest.start(age,poolVisit,{focus:false,autoplay:false});
+          forest.start(age,poolVisit,{focus:false,autoplay:false,layout:goal/treesPerLevel});
           say('Let’s visit the Forest Pool.',true);
           if(!await motion.pause(650))return;
         }

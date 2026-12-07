@@ -9,7 +9,7 @@ window.SaNaMonkeyForest = {
     const mealPoseImage=new Image();
     const visitors=['deer-drinking','zebra-drinking','horse-drinking'];
     const shoreAnimals={rabbit:'./count-art/rabbit.webp',squirrel:'./monkey-pool-squirrel-v388.webp'};
-    const shoreGroups=[['rabbit'],['squirrel'],['rabbit','squirrel']];
+    const shoreSpecies=Object.keys(shoreAnimals);
     const poolActions=['drink','rest','butterfly'];
     const poolDestinations={drink:[27,73],rest:[53,78],butterfly:[75,81]};
     const animalArt=['monkey-drinking','monkey-sleeping','monkey-reaching','mallard','ducklings','stream-fish',...visitors];
@@ -445,7 +445,7 @@ window.SaNaMonkeyForest = {
       }
     }
 
-    function start(nextAge,nextCycle,{focus=true,autoplay=true}={}) {
+    function start(nextAge,nextCycle,{focus=true,autoplay=true,layout=1}={}) {
       stopDemo();
       stage='pool';
       autoAdvance=autoplay;
@@ -462,26 +462,20 @@ window.SaNaMonkeyForest = {
       root.dataset.room='pool';
       root.dataset.age=String(age);
       root.classList.toggle('forest-alternate',cycle%2===0);
+      pool.dataset.layout=String(layout);
       pool.hidden=false;
       trail.hidden=true;
       landscape.src=art+'forest-pool.webp';
       rock.src=art+'mossy-rock.webp';
       for(const [index,image] of visitorImages.entries()){
-        const visitor=visitors[(cycle-1+index)%visitors.length];
+        const visitor=visitors[(layout-1+index)%visitors.length];
         image.dataset.species=visitor;
         image.src=wildlife+visitor+'.webp';
       }
-      const group=shoreGroups[(cycle-1)%shoreGroups.length];
       for(const [index,image] of shoreImages.entries()){
-        const animal=group[index];
-        image.parentElement.hidden=!animal;
-        if(animal){
-          image.src=shoreAnimals[animal];
-          image.dataset.species=animal;
-        }else{
-          image.removeAttribute('src');
-          delete image.dataset.species;
-        }
+        const animal=shoreSpecies[(layout-1+index)%shoreSpecies.length];
+        image.src=shoreAnimals[animal];
+        image.dataset.species=animal;
       }
       setActor('stand',11,85);
       say('SaNa can find the shore, rock, and butterflies. Touch a spot to guide SaNa.');
