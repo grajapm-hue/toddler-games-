@@ -117,7 +117,7 @@
     },
     jump: {
       title: 'Jump and Move · Monkey Climb',
-      intro: 'Climb through three levels with checkpoints at 15, 30, and 45 trees. Choose the Forest Pool or keep climbing at each checkpoint.',
+      intro: 'Start on flat ground and climb uphill to 30 trees. Follow the downhill slope in Level 3, then start a fresh banana hunt on flat ground after 45 trees.',
       play: [
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
         ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],
