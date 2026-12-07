@@ -8,6 +8,10 @@ window.SaNaMonkeyForest = {
     const mealPoseSource='./monkey-food-eat-v386.webp';
     const mealPoseImage=new Image();
     const visitors=['deer-drinking','zebra-drinking','horse-drinking'];
+    const shoreAnimals={rabbit:'./count-art/rabbit.webp',squirrel:'./monkey-pool-squirrel-v388.webp'};
+    const shoreGroups=[['rabbit'],['squirrel'],['rabbit','squirrel']];
+    const poolActions=['drink','rest','butterfly'];
+    const poolDestinations={drink:[27,73],rest:[53,78],butterfly:[75,81]};
     const animalArt=['monkey-drinking','monkey-sleeping','monkey-reaching','mallard','ducklings','stream-fish',...visitors];
     const landscape=root.querySelector('[data-forest-landscape]');
     const pool=root.querySelector('[data-forest-pool]');
@@ -15,27 +19,30 @@ window.SaNaMonkeyForest = {
     const trail=root.querySelector('[data-forest-trail]');
     const actor=root.querySelector('[data-forest-actor]');
     const rock=root.querySelector('[data-forest-rock]');
-    const butterflyButton=root.querySelector('[data-forest-butterfly]');
-    const butterflyTarget=pool.querySelector('.forest-pool-butterfly img');
+    const butterflyButton=pool.querySelector('[data-forest-action="butterfly"]');
+    const shoreImages=[...pool.querySelectorAll('[data-forest-shore-animal]')];
     const heldButterfly=actor.querySelector('[data-forest-held-butterfly]');
     const flight=root.querySelector('[data-forest-flight]');
     const visitorImages=[...pool.querySelectorAll('[data-forest-visitor]')];
     const monkeyImage=actor.querySelector('[data-forest-monkey]');
     const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-    let catchMotion=null;
+    const completedPoolActions=new Set();
+    const holdActions='[data-food],[data-forest-action="rest"]';
+    let poolTask=null,catchMotion=null,caughtTarget=null,heldControl=null,heldClick=null,queuedFood=null;
+    let autoAdvance=false,nextActionIn=0;
     const trailHeading=trail.querySelector('h2');
     const foodCount=trail.querySelector('[data-forest-food-count]');
     const heldFood=root.querySelector('[data-forest-held-food]');
     const foodButtons=[...trail.querySelectorAll('[data-food]')];
     const foods=['figs','berries','nuts','seeds'];
     const prefetched=[];
-    const slots=[[16,73],[38,61],[62,74],[84,63]];
+    const slots=[[30,88],[47,82],[65,90],[84,83]];
     const targetsByAge={2:2,3:3,4:3,5:4};
     const foodNames={figs:'the fig',berries:'the berries',nuts:'the nuts',seeds:'the seeds'};
     const collected=new Set();
-    const trailPrompt='Tap or click a food for SaNa. You can also choose with the arrows and press Up.';
+    const trailPrompt='SaNa is going to eat the food. Tap or hold a food to choose which one comes next.';
     let stage=null,age=2,cycle=1,foodOrder=[];
-    let meal=null,demo=null,finishTime=0,landed=false,pose='walk',actorX=11,actorY=86,facing=1;
+    let meal=null,demo=null,finishTime=0,pose='walk',actorX=11,actorY=86,facing=1;
     let instruction='';
 
     function say(text) {
@@ -62,16 +69,28 @@ window.SaNaMonkeyForest = {
       else monkeyImage.src=pose==='walk'?existing+'monkey-walk.webp':art+'monkey-rest.webp';
     }
 
-    function setButterfly(onHand) {
-      landed=onHand;
-      root.toggleAttribute('data-butterfly-landed',landed);
-      butterflyButton.textContent=landed?'Release butterfly':'Catch butterfly';
+    function showHeldButterfly(held) {
+      root.toggleAttribute('data-butterfly-landed',held);
     }
 
-    function clearCatch() {
+    function clearFlight() {
       catchMotion=null;
       flight.hidden=true;
       root.removeAttribute('data-butterfly-in-flight');
+    }
+
+    function clearCatch() {
+      clearFlight();
+      caughtTarget?.removeAttribute('data-catching');
+      caughtTarget=null;
+      showHeldButterfly(false);
+    }
+
+    function clearPoolAction() {
+      poolTask=null;
+      root.removeAttribute('data-pool-step');
+      root.removeAttribute('data-pool-action');
+      clearCatch();
     }
 
     function positionSleep() {
@@ -93,68 +112,113 @@ window.SaNaMonkeyForest = {
       };
     }
 
-    function butterflyFlight(releasing) {
-      catchMotion={step:'fly',time:0,release:releasing};
+    function butterflyFlight(release) {
+      catchMotion={time:0,release};
       root.setAttribute('data-butterfly-in-flight','');
       flight.hidden=reducedMotion.matches;
+      showHeldButterfly(false);
     }
 
     function updateButterfly(dt) {
       const moving=catchMotion;
-      if(!moving)return;
       moving.time+=dt;
-      if(moving.step==='raise'){
-        if(moving.time<(reducedMotion.matches?.05:.48))return;
-        setActor('catch',75,82);
-        catchMotion={step:'ready',time:0,release:false};
-        return;
-      }
-      if(moving.step==='ready'){
-        if(!monkeyImage.complete||!monkeyImage.naturalWidth)return;
-        butterflyFlight(false);
-        return;
-      }
-      const t=Math.min(1,moving.time/(reducedMotion.matches?.19:.62));
+      const t=Math.min(1,moving.time/(reducedMotion.matches ? .14 : .48));
       if(!flight.hidden){
-        const leaving=flightPoint(moving.release?heldButterfly:butterflyTarget);
-        const arriving=flightPoint(moving.release?butterflyTarget:heldButterfly);
-        const smoothly=t*t*(3-2*t);
-        const x=leaving.x+(arriving.x-leaving.x)*smoothly;
-        const y=leaving.y+(arriving.y-leaving.y)*smoothly-Math.sin(t*Math.PI)*48;
+        const target=caughtTarget.querySelector('img');
+        const leaving=flightPoint(moving.release?heldButterfly:target);
+        const arriving=flightPoint(moving.release?target:heldButterfly);
+        const amount=t*t*(3-2*t);
+        const x=leaving.x+(arriving.x-leaving.x)*amount;
+        const y=leaving.y+(arriving.y-leaving.y)*amount-Math.sin(t*Math.PI)*48;
         flight.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) rotate('+Math.sin(t*11)*17+'deg)';
       }
       if(t<1)return;
-      clearCatch();
-      setButterfly(!moving.release);
-      say(landed?'The butterfly landed on SaNa’s raised hand. Tap again to let it fly.':'There it goes! The butterfly is flying again.');
-      feedback('butterfly');
+      clearFlight();
+      if(moving.release){
+        say('SaNa lets the butterfly fly away.');
+        completePoolAction();
+      }else{
+        showHeldButterfly(true);
+        say('The butterfly lands on SaNa’s hand.');
+        feedback('butterfly');
+        setPoolStep('release');
+      }
     }
 
-    function poolAction(action) {
-      if(action==='butterfly'){
-        if(catchMotion)return;
-        if(landed){
-          butterflyFlight(true);
-          setButterfly(false);
-          say('SaNa lets the butterfly fly away.');
-        }else{
-          setActor('ready',75,82);
-          catchMotion={step:'raise',time:0};
-          say('SaNa lifts a hand. Watch the butterfly land.');
-        }
+    function setPoolStep(step) {
+      poolTask.step=step;
+      poolTask.elapsed=0;
+      root.dataset.poolStep=step;
+    }
+
+    function beginPoolAction(action,target=butterflyButton) {
+      if(!poolActions.includes(action)||poolTask?.action===action)return;
+      clearPoolAction();
+      let [x,y]=poolDestinations[action];
+      if(action==='butterfly'&&target!==butterflyButton){
+        const point=flightPoint(target);
+        x=Math.max(13,Math.min(87,point.x/root.clientWidth*100));
+        y=Math.max(66,Math.min(87,point.y/root.clientHeight*100+26));
+      }
+      poolTask={action,target,x,y,fromX:actorX,fromY:actorY};
+      root.dataset.poolAction=action;
+      setActor('walk',actorX,actorY,x<actorX?-1:1);
+      setPoolStep('walk');
+      const destination={drink:'the shore',rest:'the mossy rock',butterfly:'the butterfly'};
+      say('SaNa walks toward '+destination[action]+'.');
+    }
+
+    function completePoolAction() {
+      if(!demo)completedPoolActions.add(poolTask.action);
+      clearPoolAction();
+      nextActionIn=.75;
+    }
+
+    function updatePool(dt) {
+      if(!poolTask){
+        if(!autoAdvance||demo||(heldControl&&!heldControl.fired))return;
+        nextActionIn-=dt;
+        if(nextActionIn>0)return;
+        const action=poolActions.find(action=>!completedPoolActions.has(action));
+        if(action)beginPoolAction(action);
+        else startTrail({focus:pool.contains(document.activeElement)});
         return;
       }
-      clearCatch();
-      setButterfly(false);
-      if(action==='drink'){
-        setActor('drink',27,72);
-        say('SaNa bends down to sip water with the other animals.');
-      }else{
-        setActor('rest',53,78);
-        positionSleep();
-        say('SaNa curls up and sleeps on the mossy rock.');
+      if(catchMotion){updateButterfly(dt);return;}
+      const task=poolTask;
+      task.elapsed+=dt;
+      if(task.step==='walk'){
+        const t=reducedMotion.matches?1:Math.min(1,task.elapsed/.83);
+        const eased=t*t*(3-2*t);
+        placeActor(task.fromX+(task.x-task.fromX)*eased,task.fromY+(task.y-task.fromY)*eased);
+        if(t<1)return;
+        if(task.action==='drink'){
+          setActor('drink',task.x,task.y);
+          say('SaNa bends down to sip from the pool.');
+          feedback('drink');
+          setPoolStep('drink');
+        }else if(task.action==='rest'){
+          setActor('rest',task.x,task.y);
+          positionSleep();
+          say('SaNa curls up on the rock for a short nap.');
+          feedback('rest');
+          setPoolStep('rest');
+        }else{
+          caughtTarget=task.target;
+          const butterflyImage=caughtTarget.querySelector('img');
+          flight.src=butterflyImage.src;
+          heldButterfly.src=butterflyImage.src;
+          caughtTarget.setAttribute('data-catching','');
+          setActor('catch',task.x,task.y);
+          say('SaNa raises a hand to catch the butterfly.');
+          setPoolStep('catch');
+          butterflyFlight(false);
+        }
+      }else if(task.step==='release'){
+        if(task.elapsed>=.18)butterflyFlight(true);
+      }else if(task.elapsed>=(task.step==='drink'?2.2:2.55)){
+        completePoolAction();
       }
-      feedback(action);
     }
 
     function foodSlot(index) {
@@ -208,11 +272,18 @@ window.SaNaMonkeyForest = {
       };
     }
 
+    function foodPoint(image) {
+      const {clientWidth:width,clientHeight:height,naturalWidth,naturalHeight}=image;
+      if(!height||!naturalWidth)return flightPoint(image);
+      const drawnHeight=Math.min(height,width*naturalHeight/naturalWidth);
+      return flightPoint(image,.5,1-drawnHeight/(2*height));
+    }
+
     function pickFood(button,{preview=false}={}) {
       const {food}=button.dataset;
       if(meal||button.hidden||!foodOrder.includes(food)||collected.has(food))return;
       const foodImage=button.querySelector('[data-food-image]');
-      const point=flightPoint(foodImage);
+      const point=foodPoint(foodImage);
       const direction=point.x/root.clientWidth*100>=actorX?1:-1;
       const reach=monkeyImage.offsetHeight;
       const x=Math.max(7,Math.min(93,(point.x-direction*reach*.44)/root.clientWidth*100));
@@ -235,7 +306,7 @@ window.SaNaMonkeyForest = {
         const amount=reduce?1:eased;
         placeActor(fromX+(x-fromX)*amount,fromY+(y-fromY)*amount);
         if(t<1)return;
-        meal.from=flightPoint(foodImage);
+        meal.from=foodPoint(foodImage);
         setActor('food-reach',x,y,facing);
         heldFood.src=foodImage.src;
         positionFood(meal.from,1.38);
@@ -281,32 +352,38 @@ window.SaNaMonkeyForest = {
         collected.add(food);
         renderFood();
         if(collected.size===foodOrder.length){
-          say('Food Trail complete! Back to the banana trees.');
+          say('Food Trail complete! SaNa is going back to the banana trees.');
           finishTime=1.05;
           trailHeading.tabIndex=-1;
           trailHeading.focus({preventScroll:true});
         }else{
-          say('SaNa ate '+foodNames[food]+'! Choose another food.');
-          focusFirst();
+          say('SaNa ate '+foodNames[food]+'!');
+          nextActionIn=.58;
+          if(document.activeElement===document.body||trail.contains(document.activeElement))focusFirst();
         }
       }
     }
 
+    function visibleFood() {
+      return foodButtons.filter(button=>!button.hidden).sort((left,right)=>
+        parseFloat(left.style.getPropertyValue('--spot-x'))-parseFloat(right.style.getPropertyValue('--spot-x')));
+    }
+
     function visibleActions() {
-      const activeSection=stage==='pool'?pool:trail;
-      const actions=[...activeSection.querySelectorAll('button[data-forest-action]:not([hidden]):not([disabled])')];
-      if(stage!=='trail')return actions;
-      const food=actions.filter(button=>button.dataset.forestAction==='food');
-      food.sort((left,right)=>parseFloat(left.style.getPropertyValue('--spot-x'))-parseFloat(right.style.getPropertyValue('--spot-x')));
-      return [...food,...actions.filter(button=>button.dataset.forestAction!=='food')];
+      const section=stage==='pool'?pool:trail;
+      const actions=[...section.querySelectorAll('button[data-forest-action]:not([hidden]):not([disabled])')];
+      const first=stage==='trail'?visibleFood():actions.filter(button=>button.matches('.forest-pool-object'));
+      return [...first,...actions.filter(button=>!first.includes(button))];
     }
 
     function focusFirst() {
       visibleActions()[0]?.focus({preventScroll:true});
     }
 
-    function startTrail() {
-      stopDemo();
+    function startTrail({focus=true}={}) {
+      clearPoolAction();
+      heldControl=null;
+      heldClick=null;
       stage='trail';
       root.dataset.room='trail';
       pool.hidden=true;
@@ -316,12 +393,40 @@ window.SaNaMonkeyForest = {
       foodOrder=Array.from({length:targetsByAge[age]},(_,index)=>foods[(offset+index)%foods.length]);
       collected.clear();
       clearMeal();
-      clearCatch();
-      setButterfly(false);
+      queuedFood=null;
+      finishTime=0;
+      nextActionIn=1.15;
       setActor('walk',10,88);
       renderFood();
       say(trailPrompt);
-      focusFirst();
+      if(focus)focusFirst();
+    }
+
+    function chooseFood(button) {
+      if(button.hidden||meal?.button===button||collected.has(button.dataset.food))return;
+      if(meal){
+        queuedFood=button;
+        say('SaNa will eat '+foodNames[button.dataset.food]+' next.');
+      }else{
+        queuedFood=null;
+        pickFood(button);
+      }
+    }
+
+    function updateTrail(dt) {
+      if(meal){updateMeal(dt);return;}
+      if(demo||!autoAdvance)return;
+      if(finishTime>0){
+        finishTime-=dt;
+        if(finishTime<=0)returnToCanopy({fromFood:true});
+        return;
+      }
+      if(heldControl&&!heldControl.fired)return;
+      nextActionIn-=dt;
+      if(nextActionIn>0)return;
+      const next=queuedFood&&!queuedFood.hidden?queuedFood:visibleFood()[0];
+      queuedFood=null;
+      if(next)pickFood(next);
     }
 
     function preload() {
@@ -329,7 +434,8 @@ window.SaNaMonkeyForest = {
       mealPoseImage.src=mealPoseSource;
       const urls=[
         ...['forest-pool','food-trail','mossy-rock','monkey-rest',...foods].map(name=>art+name+'.webp'),
-        ...animalArt.map(name=>wildlife+name+'.webp')
+        ...animalArt.map(name=>wildlife+name+'.webp'),
+        ...Object.values(shoreAnimals)
       ];
       for(const url of urls){
         const image=new Image();
@@ -339,14 +445,19 @@ window.SaNaMonkeyForest = {
       }
     }
 
-    function start(nextAge,nextCycle,{focus=true}={}) {
+    function start(nextAge,nextCycle,{focus=true,autoplay=true}={}) {
       stopDemo();
       stage='pool';
+      autoAdvance=autoplay;
       clearMeal();
+      clearPoolAction();
+      heldControl=null;
+      completedPoolActions.clear();
       preload();
       age=Number(nextAge)||2;
       cycle=nextCycle;
       finishTime=0;
+      nextActionIn=1.1;
       root.hidden=false;
       root.dataset.room='pool';
       root.dataset.age=String(age);
@@ -360,32 +471,78 @@ window.SaNaMonkeyForest = {
         image.dataset.species=visitor;
         image.src=wildlife+visitor+'.webp';
       }
-      clearCatch();
-      setButterfly(false);
-      setActor('walk',11,85);
-      say('Welcome to the Forest Pool. Drink, rest, or catch and release a butterfly.');
-      if(focus)pool.querySelector('[data-forest-action="drink"]').focus({preventScroll:true});
+      const group=shoreGroups[(cycle-1)%shoreGroups.length];
+      for(const [index,image] of shoreImages.entries()){
+        const animal=group[index];
+        image.parentElement.hidden=!animal;
+        if(animal){
+          image.src=shoreAnimals[animal];
+          image.dataset.species=animal;
+        }else{
+          image.removeAttribute('src');
+          delete image.dataset.species;
+        }
+      }
+      setActor('stand',11,85);
+      say('SaNa can find the shore, rock, and butterflies. Touch a spot to guide SaNa.');
+      if(focus)pool.querySelector('h2').focus({preventScroll:true});
+    }
+
+    function interactive() {
+      return stage&&!demo&&!isBlocked()&&!inputLocked();
     }
 
     function update(dt) {
-      if(stage==='pool')updateButterfly(dt);
-      else if(stage==='trail')updateMeal(dt);
-      if(!finishTime||demo)return;
-      finishTime=Math.max(0,finishTime-dt);
-      if(finishTime===0)returnToCanopy();
+      if(heldControl&&interactive()){
+        heldControl.elapsed+=dt;
+        if(heldControl.elapsed>=.28&&!heldControl.fired){
+          const {button}=heldControl;
+          heldControl.fired=true;
+          if(!button.hidden){
+            if(stage==='trail')chooseFood(button);
+            else beginPoolAction('rest');
+          }
+        }
+      }
+      if(stage==='pool')updatePool(dt);
+      else if(stage==='trail')updateTrail(dt);
     }
 
-    root.addEventListener('click',event=>{
-      const button=event.target.closest('button[data-forest-action],button[data-forest-target]');
-      if(!stage||demo||isBlocked()||inputLocked()||!button||button.hidden)return;
-      const action=button.dataset.forestAction||button.dataset.forestTarget;
-      if(button.dataset.forestTarget){
-        pool.querySelector('[data-forest-action="'+action+'"]')?.focus({preventScroll:true});
+    root.addEventListener('pointerdown',event=>{
+      heldClick=null;
+      const button=event.target.closest(holdActions);
+      if(interactive()&&button&&event.isPrimary&&event.button===0){
+        heldControl={button,pointer:event.pointerId,x:event.clientX,y:event.clientY,elapsed:0,fired:false};
       }
+    });
+    window.addEventListener('pointermove',event=>{
+      if(heldControl?.pointer===event.pointerId&&Math.hypot(event.clientX-heldControl.x,event.clientY-heldControl.y)>14)heldControl=null;
+    });
+    for(const type of ['pointerup','pointercancel']){
+      window.addEventListener(type,event=>{
+        if(heldControl?.pointer!==event.pointerId)return;
+        if(type==='pointerup'&&heldControl.fired)heldClick=heldControl.button;
+        heldControl=null;
+      });
+    }
+    window.addEventListener('blur',()=>{heldControl=null;heldClick=null;});
+
+    root.addEventListener('click',event=>{
+      const target=event.target.closest('button[data-forest-action],[data-forest-flier]');
+      if(!interactive()||!target||target.hidden)return;
+      if(heldClick===target&&(event.detail>0||event.pointerType)){
+        heldClick=null;
+        return;
+      }
+      if(target.hasAttribute('data-forest-flier')){
+        if(stage==='pool')beginPoolAction('butterfly',target);
+        return;
+      }
+      const action=target.dataset.forestAction;
       if(action==='trail')startTrail();
       else if(action==='skip')returnToCanopy();
-      else if(action==='food')pickFood(button);
-      else poolAction(action);
+      else if(action==='food')chooseFood(target);
+      else beginPoolAction(action);
     });
 
     window.addEventListener('keydown',event=>{
@@ -406,37 +563,46 @@ window.SaNaMonkeyForest = {
 
     function stopDemo() {
       if(!demo)return;
-      const previous=demo;
+      const session=demo;
       demo=null;
-      previous.motion.stop();
-      previous.highlighted?.removeAttribute('data-forest-demo');
-      clearCatch();
+      session.motion.stop();
+      session.highlighted?.removeAttribute('data-forest-demo');
+      clearPoolAction();
       clearMeal();
-      setActor(previous.pose,previous.x,previous.y,previous.facing);
-      setButterfly(previous.landed);
+      nextActionIn=session.delay;
+      queuedFood=session.queued;
+      setActor(session.pose,session.x,session.y,session.facing);
       if(stage==='trail')renderFood();
       demoState(false);
       stopSpeaking();
-      say(previous.instruction);
+      say(session.instruction);
+      if(session.poolAction)beginPoolAction(session.poolAction.action,session.poolAction.target);
+      if(session.foodButton)pickFood(session.foodButton);
     }
 
     async function showDemo() {
       if(demo){stopDemo();return;}
-      if(!stage||isBlocked()||catchMotion||meal||finishTime)return;
+      if(!stage||isBlocked()||finishTime>0)return;
       const motion=window.SaNaDemoMotion.start('monkey-forest');
-      const session={motion,pose,x:actorX,y:actorY,facing,landed,instruction,highlighted:null};
+      const session={motion,pose,x:actorX,y:actorY,facing,instruction,highlighted:null,
+        delay:nextActionIn,queued:queuedFood,poolAction:poolTask,foodButton:meal?.button};
       demo=session;
+      heldControl=null;
+      clearPoolAction();
+      clearMeal();
+      if(stage==='trail')renderFood();
       demoState(true);
       let origin=window.SaNaDemoMotion.center(demoButton);
       motion.point(origin);
-      const highlightedFood=foodOrder.find(food=>!collected.has(food));
       const steps=stage==='pool'?[
-        ['drink','Tap here to see SaNa sip water.'],['rest','Tap the rock to see SaNa sleep.'],['butterfly','Tap to bring the butterfly to SaNa’s hand.'],['trail','Open the Food Trail when you’re ready.'],['skip','Skip to Bananas takes you straight back.']
-      ]:[['food','Tap a food. SaNa walks over, picks it up, and eats it.']];
+        ['drink','Tap the shore to watch SaNa walk over and drink.'],
+        ['rest','Hold a finger on the rock to watch SaNa take a nap.'],
+        ['butterfly','Tap a butterfly. SaNa catches it, then lets it fly.'],
+        ['trail','SaNa goes to the Food Trail automatically.']
+      ]:[['food','Hold a finger on a food to choose it next.']];
       try{
         for(const [action,text] of steps){
-          const button=action==='food'?foodButtons.find(node=>!node.hidden&&node.dataset.food===highlightedFood)
-            :root.querySelector('[data-forest-action="'+action+'"]');
+          const button=action==='food'?visibleFood()[0]:pool.querySelector('[data-forest-action="'+action+'"]');
           if(!button)continue;
           hint(text);
           speak(text);
@@ -447,16 +613,10 @@ window.SaNaMonkeyForest = {
           session.highlighted=button;
           button.setAttribute('data-forest-demo','');
           motion.press(target);
-          if(stage==='pool'&&['drink','rest','butterfly'].includes(action)){
-            if(action==='butterfly')setButterfly(false);
-            poolAction(action);
-          }else if(stage==='trail'&&action==='food'){
-            pickFood(button,{preview:true});
-            while(meal){if(!await motion.pause(55))return;}
-            hint('Eat the last food to return to the banana trees.');
-            speak('Eat the last food to return to the banana trees.');
-          }
-          if(!await motion.pause(action==='butterfly'?1450:820))return;
+          if(action==='food')pickFood(button,{preview:true});
+          else if(action!=='trail')beginPoolAction(action);
+          while(poolTask||meal){if(!await motion.pause(55))return;}
+          if(!await motion.pause(490))return;
           button.removeAttribute('data-forest-demo');
           session.highlighted=null;
         }
@@ -467,22 +627,33 @@ window.SaNaMonkeyForest = {
 
     function leave() {
       stopDemo();
-      clearCatch();
+      clearPoolAction();
       clearMeal();
-      setButterfly(false);
+      heldControl=null;
+      heldClick=null;
+      queuedFood=null;
       root.hidden=true;
       stage=null;
+      autoAdvance=false;
       finishTime=0;
     }
 
     function demoPoolAction(action) {
-      if(stage==='pool')poolAction(action);
+      if(stage==='pool')beginPoolAction(action);
     }
 
-    function butterflyAtHand(expected) {
-      return !catchMotion&&landed===expected;
+    function demoOpenTrail() {
+      if(stage==='pool')startTrail({focus:false});
     }
 
-    return {start,update,leave,showDemo,stopDemo,preload,demoPoolAction,butterflyAtHand};
+    function demoPickFood(button) {
+      if(stage==='trail')pickFood(button,{preview:true});
+    }
+
+    function demoActionRunning() {
+      return Boolean(poolTask||meal);
+    }
+
+    return {start,update,leave,showDemo,stopDemo,preload,demoPoolAction,demoOpenTrail,demoPickFood,demoActionRunning};
   }
 };

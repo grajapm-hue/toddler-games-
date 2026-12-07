@@ -191,11 +191,6 @@
   background: #213620;
   color: #123c32;
   --forest-panel: #fff7df;
-  --pool-controls-height: 0px;
-}
-
-#monkey-forest-scene[data-room="pool"] {
-  --pool-controls-height: clamp(44px, 6.5vh, 60px);
 }
 
 .monkey-forest-landscape {
@@ -203,7 +198,7 @@
   inset: 0;
   z-index: -2;
   width: 100%;
-  height: calc(100% - var(--pool-controls-height));
+  height: 100%;
   object-fit: cover;
   object-position: center center;
   pointer-events: none;
@@ -239,6 +234,7 @@
 }
 
 .forest-header h2 { font-size: clamp(15px, 2vw, 28px); }
+.forest-header h2:focus { outline: none; }
 
 .forest-food-heading {
   display: inline-flex;
@@ -248,10 +244,11 @@
 }
 
 .forest-spot {
+  --food-art-height: clamp(39px, 14vh, 104px);
   position: absolute;
   top: var(--spot-y);
   left: var(--spot-x);
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -100%);
   z-index: 2;
   display: grid;
   justify-items: center;
@@ -286,35 +283,7 @@
 
 .forest-pool-visuals {
   position: absolute;
-  inset: 0 0 var(--pool-controls-height);
-}
-
-.forest-pool-controls {
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 4;
-  height: var(--pool-controls-height);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-  background: #203824;
-}
-
-.forest-pool-controls button {
-  min-width: 0;
-  padding: 4px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: #fff;
-  font: 800 clamp(12px, 1.4vw, 23px)/1.1 system-ui, sans-serif;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.forest-pool-controls button:is(:focus-visible, [data-forest-demo]) {
-  outline: 2px solid #f4d981;
-  outline-offset: -4px;
+  inset: 0;
 }
 
 .forest-pool-object {
@@ -335,12 +304,27 @@
   height: auto;
 }
 
+.forest-pool-object:is(:focus-visible, [data-forest-demo]) {
+  outline: 3px solid #fff0a6;
+  outline-offset: 3px;
+  border-radius: 14px;
+}
+
 .forest-water-spot {
   top: 72%;
   left: 29%;
-  width: clamp(44px, 10vw, 135px);
-  height: 44px;
+  width: clamp(64px, 13vw, 188px);
+  height: clamp(48px, 8vh, 92px);
   transform: translate(-50%, -50%);
+}
+
+.forest-water-spot::after {
+  position: absolute;
+  inset: 34% 16%;
+  border: 1px solid rgb(199 240 215 / 46%);
+  border-radius: 50%;
+  box-shadow: 0 1px 6px rgb(181 234 201 / 34%);
+  content: '';
 }
 
 .forest-pool-butterfly {
@@ -355,12 +339,13 @@
   animation: monkey-forest-flutter 1.6s ease-in-out infinite alternate;
 }
 
-#monkey-forest-scene:is([data-butterfly-landed], [data-butterfly-in-flight]) .forest-pool-butterfly {
-  pointer-events: none;
-}
+[data-catching] { pointer-events: none !important; }
+[data-catching] img { visibility: hidden; }
 
-#monkey-forest-scene:is([data-butterfly-landed], [data-butterfly-in-flight]) .forest-pool-butterfly img {
-  visibility: hidden;
+#monkey-forest-scene[data-room="pool"] .forest-flier[data-forest-flier]:not([data-catching]) {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 @keyframes monkey-forest-flutter {
@@ -368,9 +353,24 @@
   to { transform: translate(6px, -7px) rotate(13deg) scaleX(1); }
 }
 
+.forest-spot[data-forest-action="food"]::before {
+  position: absolute;
+  top: calc(var(--food-art-height) + 1px);
+  left: 23%;
+  right: 23%;
+  height: 7px;
+  border-radius: 50%;
+  background: rgb(15 27 13 / 30%);
+  filter: blur(2px);
+  pointer-events: none;
+  content: '';
+}
+
 .forest-spot[data-forest-action="food"] img {
+  position: relative;
   width: clamp(44px, 8vw, 115px);
-  height: clamp(39px, 14vh, 104px);
+  height: var(--food-art-height);
+  object-position: center bottom;
   filter: drop-shadow(0 3px 4px rgb(11 26 12 / 60%));
 }
 
@@ -401,7 +401,7 @@
 
 .forest-actor {
   position: absolute;
-  top: calc((100% - var(--pool-controls-height)) * var(--actor-y, .85));
+  top: calc(100% * var(--actor-y, .85));
   left: var(--actor-x, 11%);
   z-index: 2;
   width: max-content;
@@ -411,10 +411,10 @@
 }
 
 
-#monkey-forest-scene[data-room="trail"] .forest-actor { transition: none; }
+#monkey-forest-scene:is([data-room="trail"], [data-pool-step="walk"]) .forest-actor { transition: none; }
 .forest-actor[data-facing="left"] { transform: translate(-50%, -100%) scaleX(-1); }
 
-#monkey-forest-scene[data-food-step="walk"] .forest-monkey {
+#monkey-forest-scene:is([data-food-step="walk"], [data-pool-step="walk"]) .forest-monkey {
   transform-origin: bottom center;
   animation: forest-food-step .27s ease-in-out infinite alternate;
 }
@@ -509,6 +509,7 @@
 
 .forest-air,
 .forest-visitors,
+.forest-shore-wildlife,
 .forest-water {
   position: absolute;
   inset: 0;
@@ -516,6 +517,7 @@
 }
 
 .forest-air { z-index: 1; }
+#monkey-forest-scene[data-room="pool"] .forest-air { z-index: 2; }
 
 .forest-flier {
   position: absolute;
@@ -589,6 +591,39 @@
 .forest-visitor:nth-child(2) > span { animation-delay: -1s; }
 .forest-visitor:has([data-species="horse-drinking"]) > span { left: 94%; }
 
+.forest-shore-animal {
+  position: absolute;
+  z-index: 1;
+  left: 12%;
+  top: 86%;
+  width: clamp(32px, 5vw, 90px);
+  transform: translate(-50%, -95%);
+  animation: forest-bank-roam 7.5s ease-in-out infinite alternate;
+}
+
+.forest-shore-animal:nth-child(2) {
+  left: 84%;
+  top: 88%;
+  --roam: -14vw;
+  animation-delay: -3s;
+}
+
+.forest-shore-animal img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(1px 3px 3px rgb(17 36 20 / 48%));
+}
+
+.forest-shore-animal:has([data-species="rabbit"]) { width: clamp(26px, 4vw, 69px); }
+
+@keyframes forest-bank-roam {
+  0%, 12% { transform: translate(-50%, -95%) scaleX(1); }
+  48% { transform: translate(calc(-50% + var(--roam, 12vw)), -99%) scaleX(1); }
+  54% { transform: translate(calc(-50% + var(--roam, 12vw)), -95%) scaleX(-1); }
+  88%, 100% { transform: translate(-50%, -95%) scaleX(-1); }
+}
+
 .forest-water {
   clip-path: ellipse(44% 16% at 51% 62%);
   z-index: 1;
@@ -647,9 +682,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .forest-actor { transition: none; }
-  #monkey-forest-scene[data-food-step="walk"] .forest-monkey { animation: none; }
+  #monkey-forest-scene:is([data-food-step="walk"], [data-pool-step="walk"]) .forest-monkey { animation: none; }
   .forest-pool-butterfly img,
-  .forest-flier, .forest-flier img, .forest-swimmer, .forest-sip-ripple, .forest-visitor > span,
+  .forest-flier, .forest-flier img, .forest-swimmer, .forest-sip-ripple, .forest-visitor > span, .forest-shore-animal,
   #monkey-forest-scene[data-pose="rest"] .forest-monkey { animation: none; }
 }
 
