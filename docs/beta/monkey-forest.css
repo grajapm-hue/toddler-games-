@@ -199,46 +199,245 @@
   pointer-events: none;
 }
 
+.forest-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.forest-header-actions [data-forest-action="skip"] {
+  background: #fff7df;
+}
+
 .forest-actor {
   position: absolute;
   top: var(--actor-y, 85%);
   left: var(--actor-x, 11%);
-  z-index: 1;
-  width: clamp(59px, 13vw, 185px);
+  z-index: 2;
+  width: max-content;
   transform: translate(-50%, -100%);
-  transition: left .5s ease-out, top .5s ease-out;
+  transition: left .46s ease-out, top .46s ease-out;
   pointer-events: none;
 }
 
-.forest-actor > img:first-child {
+.forest-monkey {
   display: block;
-  width: 100%;
-  height: clamp(56px, 23vh, 166px);
-  object-fit: contain;
-  object-position: center bottom;
-  transform-origin: bottom center;
-  filter: drop-shadow(2px 4px 4px rgb(13 29 16 / 60%));
+  height: min(clamp(56px, 23vh, 166px), clamp(48px, 12vw, 166px));
+  width: auto;
+  max-width: none;
+  filter: drop-shadow(2px 4px 4px rgb(13 29 16 / 55%));
 }
 
-#monkey-forest-scene[data-pose="drink"] .forest-actor > img:first-child { transform: rotate(11deg) scaleY(.82); }
+#monkey-forest-scene[data-pose="drink"] .forest-monkey {
+  height: min(clamp(54px, 17vh, 140px), clamp(49px, 15vw, 140px));
+}
 
-.forest-actor > img:last-child {
+#monkey-forest-scene[data-pose="rest"] .forest-actor {
+  transition: none;
+}
+
+#monkey-forest-scene[data-pose="rest"] .forest-monkey {
+  width: clamp(61px, 11vw, 188px);
+  height: auto;
+  transform-origin: bottom center;
+  animation: forest-sleep 3.5s ease-in-out infinite alternate;
+}
+
+@keyframes forest-sleep {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(1.034); }
+}
+
+.forest-held-butterfly,
+.forest-catch-flight {
+  position: absolute;
+  width: clamp(18px, 2.65vw, 41px);
+  height: auto;
+  pointer-events: none;
+}
+
+.forest-held-butterfly {
+  top: 6%;
+  left: 91%;
+  transform: translate(-50%, -65%) rotate(-12deg);
+  visibility: hidden;
+}
+
+#monkey-forest-scene[data-butterfly-landed] .forest-held-butterfly { visibility: visible; }
+
+.forest-catch-flight {
+  top: 0;
+  left: 0;
+  z-index: 5;
+}
+
+#monkey-forest-scene[data-butterfly-in-flight] .forest-spot[data-forest-action="butterfly"] img {
+  visibility: hidden;
+}
+
+.forest-sip-ripple {
   display: none;
   position: absolute;
-  bottom: 10%;
-  left: 77%;
-  width: clamp(18px, 3vw, 39px);
-  transform: rotate(-17deg);
+  left: 88%;
+  top: 95%;
+  width: clamp(16px, 3.5vw, 55px);
+  height: clamp(6px, 1vw, 15px);
+  border: 2px solid #dcf7e9;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: forest-sip 1.6s ease-out infinite;
 }
 
-#monkey-forest-scene[data-butterfly-landed] .forest-actor > img:last-child { display: block; }
+#monkey-forest-scene[data-pose="drink"] .forest-sip-ripple { display: block; }
+
+@keyframes forest-sip {
+  from { opacity: .82; transform: translate(-50%, -50%) scale(.32); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(1.35); }
+}
+
+.forest-air,
+.forest-visitors,
+.forest-water {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.forest-air { z-index: 1; }
+
+.forest-flier {
+  position: absolute;
+  top: var(--y1);
+  left: var(--x1);
+  width: clamp(24px, 4.2vw, 64px);
+  animation: forest-roam var(--flight-time) ease-in-out infinite alternate;
+  animation-delay: var(--flight-offset);
+  transform: translate(-50%, -50%);
+}
+
+.forest-flier img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(1px 3px 3px rgb(8 25 12 / 52%));
+}
+
+.forest-flier.butterfly img { animation: forest-flap .49s ease-in-out infinite alternate; }
+
+.forest-flier.dragonfly img { animation: forest-flap .37s ease-in-out infinite alternate; }
+
+.forest-flier.a { --x1: 13%; --y1: 40%; --x2: 36%; --y2: 28%; --x3: 45%; --y3: 49%; --flight-time: 10s; --flight-offset: -3s; }
+.forest-flier.b { --x1: 40%; --y1: 25%; --x2: 53%; --y2: 35%; --x3: 68%; --y3: 24%; --flight-time: 11s; --flight-offset: -5s; }
+.forest-flier.c { --x1: 84%; --y1: 44%; --x2: 74%; --y2: 26%; --x3: 95%; --y3: 52%; --flight-time: 9s; --flight-offset: -2s; }
+.forest-flier.d { --x1: 18%; --y1: 56%; --x2: 47%; --y2: 42%; --x3: 68%; --y3: 56%; --flight-time: 8s; --flight-offset: -5s; }
+.forest-flier.e { --x1: 88%; --y1: 32%; --x2: 67%; --y2: 61%; --x3: 38%; --y3: 48%; --flight-time: 12s; --flight-offset: -8s; }
+
+@keyframes forest-roam {
+  0% { left: var(--x1); top: var(--y1); transform: translate(-50%, -50%) rotate(-13deg); }
+  53% { left: var(--x2); top: var(--y2); transform: translate(-50%, -50%) rotate(14deg); }
+  100% { left: var(--x3); top: var(--y3); transform: translate(-50%, -50%) rotate(-4deg); }
+}
+
+@keyframes forest-flap {
+  from { transform: scaleX(.67); }
+  to { transform: scaleX(1); }
+}
+
+.forest-visitor {
+  position: absolute;
+  top: var(--bank-y);
+  left: var(--bank-x);
+  width: clamp(59px, 12vw, 177px);
+  transform: translate(-50%, -94%);
+}
+
+.forest-visitor img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(1px 3px 3px rgb(17 36 20 / 45%));
+}
+
+.forest-visitor:nth-child(1) { --bank-x: 29%; --bank-y: 49.4%; }
+.forest-visitor:nth-child(2) { --bank-x: 71%; --bank-y: 46.5%; }
+.forest-visitor:has([data-species="deer-drinking"]) { width: clamp(48px, 10vw, 143px); }
+
+.forest-visitor > span {
+  position: absolute;
+  top: 97%;
+  left: 7%;
+  width: clamp(12px, 3vw, 36px);
+  height: clamp(4px, .75vw, 10px);
+  border: 1px solid #c5efdd;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: forest-sip 2.5s ease-out infinite;
+}
+
+.forest-visitor:nth-child(2) > span { animation-delay: -1s; }
+.forest-visitor:has([data-species="horse-drinking"]) > span { left: 94%; }
+
+.forest-water {
+  clip-path: ellipse(44% 16% at 51% 62%);
+  z-index: 1;
+}
+
+.forest-swimmer {
+  position: absolute;
+  top: var(--swim-y);
+  left: var(--swim-start);
+  width: var(--swim-width);
+  transform: translate(-50%, -60%);
+  animation: forest-swim var(--swim-time) linear infinite;
+  animation-delay: var(--swim-delay);
+}
+
+.forest-swimmer img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.forest-swimmer:not(.fish)::after {
+  content: '';
+  position: absolute;
+  inset: auto -13% -5%;
+  height: 17%;
+  border-radius: 50%;
+  border-bottom: 2px solid rgb(221 244 221 / 57%);
+}
+
+.forest-mallard { --swim-y: 61%; --swim-start: 27%; --swim-end: 72%; --swim-width: clamp(40px, 6.4vw, 105px); --swim-time: 24s; --swim-delay: -5s; }
+.forest-ducklings { --swim-y: 61.8%; --swim-start: 17%; --swim-end: 65%; --swim-width: clamp(33px, 5.1vw, 85px); --swim-time: 24s; --swim-delay: -5.4s; }
+.forest-fish-near { --swim-y: 66.4%; --swim-start: 39%; --swim-end: 74%; --swim-width: clamp(28px, 4.4vw, 72px); --swim-time: 12s; --swim-delay: -6s; }
+.forest-fish-far { --swim-y: 57.3%; --swim-start: 25%; --swim-end: 62%; --swim-width: clamp(22px, 3.6vw, 62px); --swim-time: 13s; --swim-delay: -11s; }
+.forest-fish-front { --swim-y: 71%; --swim-start: 22%; --swim-end: 66%; --swim-width: clamp(23px, 4vw, 67px); --swim-time: 14s; --swim-delay: -2s; }
+
+.forest-swimmer.fish { opacity: .66; filter: saturate(.88) contrast(.96); }
+
+@keyframes forest-swim {
+  0% { left: var(--swim-start); transform: translate(-50%, -60%) scaleX(1); }
+  25% { transform: translate(-50%, -73%) scaleX(1); }
+  49.9% { left: var(--swim-end); transform: translate(-50%, -60%) scaleX(1); }
+  50% { left: var(--swim-end); transform: translate(-50%, -60%) scaleX(-1); }
+  75% { transform: translate(-50%, -70%) scaleX(-1); }
+  99.9% { left: var(--swim-start); transform: translate(-50%, -60%) scaleX(-1); }
+  100% { left: var(--swim-start); transform: translate(-50%, -60%) scaleX(1); }
+}
 
 @media (max-width: 460px) {
   .forest-header h2, .forest-food-progress, .forest-clue { padding: 4px 7px; }
   .forest-spot span { padding-inline: 4px; }
+  .forest-header-actions .soft-button { min-height: 34px; padding-inline: 6px; font-size: 12px; }
+  .forest-visitor:nth-child(1) { --bank-x: 23%; }
+  .forest-visitor:nth-child(2) { --bank-x: 78%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .forest-actor { transition: none; }
-  .forest-spot[data-forest-action="butterfly"] img { animation: none; }
+  .forest-spot[data-forest-action="butterfly"] img,
+  .forest-flier, .forest-flier img, .forest-swimmer, .forest-sip-ripple, .forest-visitor > span,
+  #monkey-forest-scene[data-pose="rest"] .forest-monkey { animation: none; }
 }
