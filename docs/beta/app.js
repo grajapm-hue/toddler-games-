@@ -237,7 +237,7 @@
       button.querySelector('.button-label').textContent=active?'Stop Demo':'Demo';
       button.setAttribute('aria-label',active?'Stop Demo':'Demo');
     },
-    soundEnabled:()=>state.sound,touchFeedback:()=>state.haptics,
+    soundEnabled:()=>state.sound,ambienceAllowed:()=>!playSettings.open,touchFeedback:()=>state.haptics,
     isBlocked:()=>['parent-guide','sana-update-shade'].some(id=>$(id)?.hidden===false)||$('screen-export-dialog')?.open
   });
   playSettings.addEventListener('toggle',()=>{if(playSettings.open)monkeyClimb.pause();});
@@ -285,6 +285,7 @@
   // Plain bubbles have a finite, age-appropriate collection, just like the other modes.
   const plainGoal=()=>Math.max(1,Number(profile().bubbleCount)||4);
   const brushWidths={small:18,medium:38,large:72};
+  const activeSounds=new Set();
   let audio=null,lastTone=0,rewardTimer=null,guideTimer=null,bubbleFrame=null,lastBubbleTime=0,roundSerial=0,nextRoundTimer=null;
   // One cancellable transition for every completed round or picture batch.
   // Again, navigation and age/mode changes invalidate the previous board's work.
@@ -354,16 +355,29 @@
       prepare?.();resetRound();
     },feedbackActionAt===null?PLAY_PAUSE_MS:Math.max(0,PLAY_PAUSE_MS-(performance.now()-feedbackActionAt)));
   }
-  const save=()=>{
+  const save=({soundChanged=false}={})=>{
     const key=state.age??'common',current={level:state.level,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,bubbleSet:state.bubbleSet};ageSettings[key]=current;
     if(window.SaNaTour?.isSample)return;
     try{
       const latest=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'null'),other=latest?.ageSettings;
       const merged={...ageSettings,...(other&&typeof other==='object'&&!Array.isArray(other)?other:{}),[key]:current};Object.assign(ageSettings,merged);
-      localStorage.setItem('sanaLittleHandsV1',JSON.stringify({level:state.level,sound:state.sound,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,ageSettings}));
+      const sound=soundChanged||typeof latest?.sound!=='boolean'?state.sound:latest.sound;
+      localStorage.setItem('sanaLittleHandsV1',JSON.stringify({level:state.level,sound,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,ageSettings}));
     }catch{/* Play and per-age preferences also work in memory when storage is unavailable. */}
   };
   const hint=text=>{$('hint-copy').textContent=text;};
+  function trackSound(source,gain){
+    activeSounds.add(source);
+    source.onended=()=>{activeSounds.delete(source);source.disconnect();gain.disconnect();};
+  }
+  function stopAppSounds(){
+    for(const source of activeSounds){
+      source.disconnect();
+      try{source.stop();}catch{/* The source has already ended. */}
+    }
+    activeSounds.clear();
+    if(audio?.state==='running')audio.suspend().catch(()=>{});
+  }
   function tone(frequency=590,win=false){
     if(!state.sound||document.hidden)return;
     if(!win&&performance.now()-lastTone<90)return;lastTone=performance.now();
@@ -374,7 +388,7 @@
         const oscillator=audio.createOscillator(),gain=audio.createGain(),start=audio.currentTime+i*.12;
         oscillator.type='sine';oscillator.frequency.value=frequency*(win?[1,1.25,1.5][i]:1);
         gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.20,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.18);
-        oscillator.connect(gain);gain.connect(audio.destination);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};oscillator.start(start);oscillator.stop(start+.2);
+        oscillator.connect(gain);gain.connect(audio.destination);trackSound(oscillator,gain);oscillator.start(start);oscillator.stop(start+.2);
       }
     }catch{/* Unsupported audio never blocks play. */}
   }
@@ -402,7 +416,7 @@
       for(let i=0;i<8;i++){
         const source=audio.createBufferSource(),gain=audio.createGain(),start=audio.currentTime+i*.16;
         source.buffer=buffer;gain.gain.setValueAtTime(.18,start);gain.gain.exponentialRampToValueAtTime(.001,start+.12);
-        source.connect(gain);gain.connect(audio.destination);source.onended=()=>{source.disconnect();gain.disconnect();};source.start(start);
+        source.connect(gain);gain.connect(audio.destination);trackSound(source,gain);source.start(start);
       }
     }catch{/* Applause is optional when sound is unavailable. */}
   }
@@ -2509,7 +2523,31 @@
   document.querySelectorAll('[data-brush-size]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();state.brushSize=button.dataset.brushSize;updateArtTools();}));
   $('erase-paint').addEventListener('click',()=>{cancelGesture();state.erase=!state.erase;updateArtTools();hint(onWhiteBoard()?(state.erase?'Rub over your marks to erase.':'Write or draw anywhere on the White Board.'):state.erase?'Rub over the paint to erase. The picture stays safe.':`Choose a color and paint inside the ${artPicture().name}.`);});
   function soundButton(){$('sound').setAttribute('aria-pressed',String(state.sound));$('sound').setAttribute('aria-label',state.sound?'All sound on':'All sound off');$('sound').title=state.sound?'Sound on · gentle touch chirps enabled':'Sound off · turn on for gentle touch chirps';$('sound').style.opacity='1';window.dispatchEvent(new CustomEvent('sana-sound-change',{detail:{enabled:state.sound}}));}
-  $('sound').addEventListener('click',()=>{state.sound=!state.sound;save();soundButton();if(state.sound)tone(600);else{demoVoiceCancel?.();if(audio?.state==='running')audio.suspend().catch(()=>{});}});
+  function setSound(enabled){
+    state.sound=enabled;
+    if(!enabled){
+      stopAppSounds();
+      demoVoiceCancel?.();
+      try{window.speechSynthesis?.cancel();}catch{/* Some browsers disable speech. */}
+    }
+    soundButton();
+  }
+  function readSharedSound(){
+    try{
+      const enabled=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'null')?.sound===true;
+      if(enabled!==state.sound)setSound(enabled);
+    }catch{/* Keep the current state if settings storage is unavailable. */}
+  }
+  $('sound').addEventListener('click',()=>{
+    setSound(!state.sound);
+    save({soundChanged:true});
+    if(state.sound)tone(600);
+  });
+  window.addEventListener('storage',event=>{
+    if(event.key===null||event.key==='sanaLittleHandsV1')readSharedSound();
+  });
+  window.addEventListener('pageshow',readSharedSound);
+  window.addEventListener('focus',readSharedSound);
   function fitFrame(){
     const visual=window.visualViewport,w=Math.min(visual?.width||innerWidth,innerWidth),h=Math.min(visual?.height||innerHeight,innerHeight);
     if(visual&&Math.abs(visual.scale-1)>.01)return;
@@ -2603,8 +2641,8 @@
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&app.classList.contains('immersive'))immersiveMode(false);else if(event.key==='Escape'&&playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}});
   window.addEventListener('resize',scheduleFrameFit);window.visualViewport?.addEventListener('resize',scheduleFrameFit);window.addEventListener('orientationchange',scheduleFrameFit);
   window.addEventListener('pageshow',scheduleFrameFit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFrameFit();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();if(audio?.state==='running')audio.suspend().catch(()=>{});}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
-  window.addEventListener('pagehide',()=>{monkeyClimb.pause();stopBubbles();cancelGesture();clearEffects();if(audio?.state==='running')audio.suspend().catch(()=>{});});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();stopAppSounds();}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
+  window.addEventListener('pagehide',()=>{monkeyClimb.pause();stopBubbles();cancelGesture();clearEffects();stopAppSounds();});
   app.addEventListener('sana-guide-open',()=>{
     stopDemo();
     monkeyClimb.pause();

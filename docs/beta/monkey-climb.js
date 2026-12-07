@@ -1,7 +1,7 @@
 'use strict';
 
 window.SaNaMonkeyClimb = {
-  mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,touchFeedback,isBlocked}) {
+  mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,ambienceAllowed,touchFeedback,isBlocked}) {
     const canvas=room.querySelector('canvas');
     const levelClear=room.querySelector('.monkey-level-clear');
     const poolNext=room.querySelector('[data-monkey-pool-next]');
@@ -48,18 +48,32 @@ window.SaNaMonkeyClimb = {
           centerCamera();
           if(phase==='clear'&&room.dataset.monkeyArt==='ready')draw();
         }
-        let audioCtx = null;
+        let audioCtx=null,audioOutput=null,birdTime=0;
         const tones=new Set();
+        const masterVolume=.7;
+        const canPlaySound=()=>active&&!document.hidden&&soundEnabled();
         function stopTones(){
-          for(const osc of tones)osc.stop();
+          birdTime=0;
+          for(const osc of tones){
+            osc.disconnect();
+            try{osc.stop();}catch{/* The oscillator has already ended. */}
+          }
           tones.clear();
         }
-        const masterVolume=.7;
+        window.addEventListener('sana-sound-change',()=>{
+          const enabled=soundEnabled();
+          if(audioOutput)audioOutput.gain.value=enabled?masterVolume:0;
+          if(!enabled)stopTones();
+        });
         function initAudio() {
-          if(!soundEnabled())return;
-          if (!audioCtx) {
-            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-            if (AudioContextClass) audioCtx = new AudioContextClass();
+          if(!canPlaySound())return;
+          if(!audioCtx){
+            const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+            if(!AudioContextClass)return;
+            audioCtx=new AudioContextClass();
+            audioOutput=audioCtx.createGain();
+            audioOutput.gain.value=masterVolume;
+            audioOutput.connect(audioCtx.destination);
           }
           if (audioCtx && audioCtx.state === 'suspended') {
             audioCtx.resume().catch(()=>{});
@@ -67,7 +81,7 @@ window.SaNaMonkeyClimb = {
         }
 
         function playTone(freq, type, duration, delay = 0, slideTo = null, volScale = 0.25) {
-          if (!soundEnabled() || !audioCtx ) return;
+          if(!canPlaySound()||!audioOutput)return;
           const now = audioCtx.currentTime + delay;
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
@@ -77,10 +91,10 @@ window.SaNaMonkeyClimb = {
             osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
           }
           gain.gain.setValueAtTime(0.001, now);
-          gain.gain.linearRampToValueAtTime(masterVolume * volScale, now + 0.02);
+          gain.gain.linearRampToValueAtTime(volScale, now + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
           osc.connect(gain);
-          gain.connect(audioCtx.destination);
+          gain.connect(audioOutput);
           tones.add(osc);
           osc.onended=()=>{tones.delete(osc);osc.disconnect();gain.disconnect();};
           osc.start(now);
@@ -124,7 +138,6 @@ window.SaNaMonkeyClimb = {
       }
     }
     function playBirdChirp() {
-    if (!soundEnabled() || !audioCtx ) return;
     const base = 1600 + Math.random() * 700;
     playTone(base, 'sine', 0.08, 0, base * 1.25, 0.08);
     playTone(base * 1.15, 'sine', 0.09, 0.11, base * 0.9, 0.08);
@@ -366,7 +379,7 @@ window.SaNaMonkeyClimb = {
     window.addEventListener('keyup',event=>keys.delete(keyId(event)));
 
 
-    window.addEventListener('blur',()=>{if(!demoSession)clearInputs();});
+    window.addEventListener('blur',()=>{if(!demoSession)clearInputs();stopTones();});
     document.addEventListener('visibilitychange',()=>{
       if(!active||!document.hidden)return;
       finishDemo();
@@ -1554,7 +1567,7 @@ window.SaNaMonkeyClimb = {
     const retry=room.querySelector('[data-monkey-retry]');
     retry.addEventListener('click',()=>void loadArt());
 
-    let frame=0,lastTime=0,birdTime=0;
+    let frame=0,lastTime=0;
     function loop(now) {
       const dt=Math.min(.05,(now-lastTime)/1000);
       lastTime=now;
@@ -1562,13 +1575,13 @@ window.SaNaMonkeyClimb = {
         if(phase==='canopy'){
           update(dt);
           tickScenery(dt);
-          if(soundEnabled()&&audioCtx?.state==='running'&&!demoSession){
+          if(canPlaySound()&&audioCtx?.state==='running'&&!demoSession&&document.hasFocus()&&ambienceAllowed()){
             birdTime+=dt;
             if(birdTime>=3.6){
               birdTime=0;
               if(Math.random()<.65)playBirdChirp();
             }
-          }
+          }else birdTime=0;
           syncControls();
           draw();
           if(treesCrossed>=goal&&!demoSession)showLevelComplete();
@@ -1605,7 +1618,6 @@ window.SaNaMonkeyClimb = {
       stopTones();
       cancelAnimationFrame(frame);
       frame=0;
-      birdTime=0;
       forest.leave();
       room.hidden=true;
     }
