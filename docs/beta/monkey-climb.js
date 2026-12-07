@@ -1005,30 +1005,43 @@ window.SaNaMonkeyClimb = {
       dragonflyBlue:'blue-dragonfly.webp',
       dragonflyAmber:'amber-dragonfly.webp'
     };
-    const canopyArtPath='./game-book-art/v383/jump-and-move/';
+    const canopyArtPath='./v383/jump-and-move/';
     const canopyFiles={figForest:'strangler-fig-forest.webp',hilltopForest:'ceiba-hilltop.webp'};
     const canopyBackgrounds=['jungle','figForest','hilltopForest'];
     const sceneArtwork=[
-      ...Object.entries(canopyFiles).map(([key,file])=>[key,canopyArtPath+file]),
       ...Object.entries(artFiles).map(([id,file])=>[id,artPath+file]),
       ...Object.entries(wildlifeFiles).map(([id,file])=>[id,wildlifePath+file])
     ];
     const art={};
+    const loadingBackdrops=new Set();
     let artPromise=null;
     const available=image=>Boolean(image?.complete&&image.naturalWidth);
     room.querySelector('[data-monkey-tree-icon]').src=artPath+artFiles.tree;
     room.querySelector('[data-monkey-banana-icon]').src=artPath+artFiles.fruit;
 
+    async function loadImage(id,url) {
+      const image=new Image();
+      image.src=url;
+      await image.decode();
+      art[id]=image;
+    }
+
+    function loadBackdrops() {
+      for(const [id,file] of Object.entries(canopyFiles)){
+        if(art[id]||loadingBackdrops.has(id))continue;
+        loadingBackdrops.add(id);
+        void loadImage(id,canopyArtPath+file).then(()=>{
+          if(active&&phase==='clear'&&room.dataset.monkeyArt==='ready')draw();
+        },()=>{/* Keep using the original jungle until this backdrop is available. */})
+          .finally(()=>loadingBackdrops.delete(id));
+      }
+    }
+
     function loadArt() {
       if(artPromise)return artPromise;
       room.dataset.monkeyArt='loading';
       hint('Getting Monkey Climb ready…');
-      artPromise=Promise.all(sceneArtwork.map(async ([id,url])=>{
-        const image=new Image();
-        image.src=url;
-        await image.decode();
-        art[id]=image;
-      })).then(()=>{
+      artPromise=Promise.all(sceneArtwork.map(([id,url])=>loadImage(id,url))).then(()=>{
         room.dataset.monkeyArt='ready';
         if(active){
           demoButton.disabled=false;
@@ -1043,7 +1056,8 @@ window.SaNaMonkeyClimb = {
     }
 
     function drawBackground() {
-      const stage=Math.min(canopyBackgrounds.length-1,Math.floor(treesCrossed/treesPerLevel));
+      const level=Math.min(canopyBackgrounds.length-1,Math.floor(treesCrossed/treesPerLevel));
+      const stage=available(art[canopyBackgrounds[level]])?level:0;
       const image=art[canopyBackgrounds[stage]];
       if(!available(image)){
         ctx.fillStyle='#263b25';
@@ -1509,6 +1523,7 @@ window.SaNaMonkeyClimb = {
       room.hidden=false;
       demoButton.disabled=room.dataset.monkeyArt!=='ready';
       if(room.dataset.monkeyArt!=='ready')void loadArt();
+      loadBackdrops();
       resizeCanvas();
       lastGuide='';
       resetRound();
