@@ -29,7 +29,7 @@
     ['Back, Games and Front', required('#game-back,#game-home,#game-front'), 'Back and Front move through the games and modes. Games returns to the game chooser.'],
     ['Play settings', required('#play-settings > summary'), 'Open the gear to find sound, background music and touch feedback.'],
     ['Game sound', required('#sound'), 'Turn game sounds and the Demo voice on or off.'],
-    ['Background music', required('#music-toggle'), 'Turn the background music on or off independently of game sounds.'],
+    ['Background music', required('#music-toggle'), 'Use Music to turn the background track on or off. It can play while game sounds are off.'],
     ['Touch feedback', required('#vibration-toggle'), 'Turn touch vibration on or off where the device supports it.'],
     ['Fullscreen', '#fullscreen,#exit-play', 'Expand the playing area using the square. Use the fullscreen exit square to bring the header back.'],
     ['Home and SaNa', required('#home,.brand'), 'Return to the SaNa welcome screen.'],

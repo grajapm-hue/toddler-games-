@@ -1,7 +1,7 @@
 'use strict';
 
 window.SaNaMonkeyClimb = {
-  mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,ambienceAllowed,touchFeedback,isBlocked}) {
+  mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,touchFeedback,isBlocked}) {
     const canvas=room.querySelector('canvas');
     const levelClear=room.querySelector('.monkey-level-clear');
     const poolNext=room.querySelector('[data-monkey-pool-next]');
@@ -48,12 +48,11 @@ window.SaNaMonkeyClimb = {
           centerCamera();
           if(phase==='clear'&&room.dataset.monkeyArt==='ready')draw();
         }
-        let audioCtx=null,audioOutput=null,birdTime=0;
+        let audioCtx=null,audioOutput=null;
         const tones=new Set();
         const masterVolume=.7;
         const canPlaySound=()=>active&&!document.hidden&&soundEnabled();
         function stopTones(){
-          birdTime=0;
           for(const osc of tones){
             osc.disconnect();
             try{osc.stop();}catch{/* The oscillator has already ended. */}
@@ -136,12 +135,6 @@ window.SaNaMonkeyClimb = {
         if(action==='food')playEatingSound();
         else playTone(485,'sine',.18,0,740,.15);
       }
-    }
-    function playBirdChirp() {
-    const base = 1600 + Math.random() * 700;
-    playTone(base, 'sine', 0.08, 0, base * 1.25, 0.08);
-    playTone(base * 1.15, 'sine', 0.09, 0.11, base * 0.9, 0.08);
-    playTone(base * 1.3, 'sine', 0.11, 0.23, base * 1.45, 0.07);
     }
     const tiers = [];
     const popups = [];
@@ -1604,13 +1597,6 @@ window.SaNaMonkeyClimb = {
         if(phase==='canopy'){
           update(dt);
           tickScenery(dt);
-          if(canPlaySound()&&audioCtx?.state==='running'&&!demoSession&&document.hasFocus()&&ambienceAllowed()){
-            birdTime+=dt;
-            if(birdTime>=3.6){
-              birdTime=0;
-              if(Math.random()<.65)playBirdChirp();
-            }
-          }else birdTime=0;
           syncControls();
           draw();
           if(treesCrossed>=goal&&!demoSession)showLevelComplete();

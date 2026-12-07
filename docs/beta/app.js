@@ -237,7 +237,7 @@
       button.querySelector('.button-label').textContent=active?'Stop Demo':'Demo';
       button.setAttribute('aria-label',active?'Stop Demo':'Demo');
     },
-    soundEnabled:()=>state.sound,ambienceAllowed:()=>!playSettings.open,touchFeedback:()=>state.haptics,
+    soundEnabled:()=>state.sound,touchFeedback:()=>state.haptics,
     isBlocked:()=>['parent-guide','sana-update-shade'].some(id=>$(id)?.hidden===false)||$('screen-export-dialog')?.open
   });
   playSettings.addEventListener('toggle',()=>{if(playSettings.open)monkeyClimb.pause();});
@@ -2522,7 +2522,7 @@
   document.querySelectorAll('[data-paint]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();if(state.paintMode){state.erase=false;state.paintColor=button.dataset.paint;rainbowBrush=false;}else state.brushColor=button.dataset.paint;updateArtTools();tone(620);popObject(button,'paint-color');}));
   document.querySelectorAll('[data-brush-size]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();state.brushSize=button.dataset.brushSize;updateArtTools();}));
   $('erase-paint').addEventListener('click',()=>{cancelGesture();state.erase=!state.erase;updateArtTools();hint(onWhiteBoard()?(state.erase?'Rub over your marks to erase.':'Write or draw anywhere on the White Board.'):state.erase?'Rub over the paint to erase. The picture stays safe.':`Choose a color and paint inside the ${artPicture().name}.`);});
-  function soundButton(){$('sound').setAttribute('aria-pressed',String(state.sound));$('sound').setAttribute('aria-label',state.sound?'All sound on':'All sound off');$('sound').title=state.sound?'Sound on · gentle touch chirps enabled':'Sound off · turn on for gentle touch chirps';$('sound').style.opacity='1';window.dispatchEvent(new CustomEvent('sana-sound-change',{detail:{enabled:state.sound}}));}
+  function soundButton(){$('sound').setAttribute('aria-pressed',String(state.sound));$('sound').setAttribute('aria-label',state.sound?'Game sound on':'Game sound off');$('sound').title=state.sound?'Turn game sound off':'Turn game sound on';$('sound').style.opacity='1';window.dispatchEvent(new CustomEvent('sana-sound-change',{detail:{enabled:state.sound}}));}
   function setSound(enabled){
     state.sound=enabled;
     if(!enabled){
