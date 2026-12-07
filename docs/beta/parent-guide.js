@@ -120,7 +120,7 @@
       intro: 'Help SaNa climb banana trees, pick the bananas and jump to the next tree.',
       play: [
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
-        ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the banana score after a pickup.'],
+        ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],
         ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. On the ground, Up also hops when you are away from a tree.'],
         ['Watch a demo', required('#show-me'), 'Watch the hand point to the tree, tap to climb, and double-tap to jump. Your progress returns when the demo ends.']
       ],

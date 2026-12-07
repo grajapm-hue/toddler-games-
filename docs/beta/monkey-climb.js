@@ -140,9 +140,12 @@ window.SaNaMonkeyClimb = {
     };
     const initialMonkey={...monkey};
     let treesCrossed = 0;
+    let treesClimbed = 0;
     let bananasEaten = 0;
     const treesCountEl=room.querySelector('[data-monkey-trees]');
     const bananasCountEl=room.querySelector('[data-monkey-bananas]');
+    const treesWordEl=room.querySelector('[data-monkey-tree-word]');
+    const bananasWordEl=room.querySelector('[data-monkey-banana-word]');
     let camX = monkey.x - width * 0.28;
     let camY = monkey.y - height * 0.65;
     function ensureTiersAhead(currentIndex) {
@@ -176,7 +179,6 @@ window.SaNaMonkeyClimb = {
       if(tree.crossed||tree.bananasRemaining>0)return;
       tree.crossed=true;
       treesCrossed++;
-      paintScore();
       playTreeCrossedFanfare();
       if(treesCrossed%5===0){
         spawnConfetti(x,y);
@@ -455,8 +457,10 @@ window.SaNaMonkeyClimb = {
       }
     }
     function paintScore() {
-      treesCountEl.textContent=String(treesCrossed);
+      treesCountEl.textContent=String(treesClimbed);
+      treesWordEl.textContent=treesClimbed===1?'Tree':'Trees';
       bananasCountEl.textContent=String(bananasEaten);
+      bananasWordEl.textContent=bananasEaten===1?'Banana':'Bananas';
     }
     const worldLists={tiers,popups,confetti,touchRipples};
     function resetRound() {
@@ -465,7 +469,7 @@ window.SaNaMonkeyClimb = {
       for(const list of Object.values(worldLists))list.length=0;
       populateWorld();
       Object.assign(monkey,initialMonkey);
-      treesCrossed=bananasEaten=0;
+      treesCrossed=treesClimbed=bananasEaten=0;
       centerCamera();
       paintScore();
       syncControls();
@@ -476,7 +480,7 @@ window.SaNaMonkeyClimb = {
     }
     function saveRound() {
       return structuredClone({
-        monkey,worldLists,treesCrossed,bananasEaten,width,height,camX,camY
+        monkey,worldLists,treesCrossed,treesClimbed,bananasEaten,width,height,camX,camY
       });
     }
     function restoreRound(snapshot) {
@@ -486,6 +490,7 @@ window.SaNaMonkeyClimb = {
         for(const item of snapshot.worldLists[key])list.push(item);
       }
       treesCrossed=snapshot.treesCrossed;
+      treesClimbed=snapshot.treesClimbed;
       bananasEaten=snapshot.bananasEaten;
       if(width===snapshot.width&&height===snapshot.height){
         camX=snapshot.camX;camY=snapshot.camY;
@@ -575,8 +580,6 @@ window.SaNaMonkeyClimb = {
       monkey.y=bananaPickupHeight(tree);
       monkey.harvest={stage:'grasp',remaining:.26,count};
       tree.bananasRemaining=0;
-      bananasEaten+=count;
-      paintScore();
       playTone(510,'sine',.14,0,850,.22);
     }
 
@@ -592,8 +595,9 @@ window.SaNaMonkeyClimb = {
           harvest.stage='eat';
           harvest.remaining=.9;
           monkey.state='eat';
+          treesClimbed++;
+          paintScore();
           playEatingSound();
-          popups.push({x:tree.treeX+44,y:monkey.y-78,text:'+'+harvest.count,color:'#f9ca24',life:1.3});
         }
         return true;
       }
@@ -601,6 +605,9 @@ window.SaNaMonkeyClimb = {
       if(harvest.remaining<=0){
         if(harvest.stage==='grasp')harvest.stage='carry';
         else{
+          bananasEaten+=harvest.count;
+          paintScore();
+          popups.push({x:monkey.x+44,y:monkey.y-78,text:'+'+harvest.count,color:'#f9ca24',life:1.3});
           monkey.harvest=null;
           monkey.state='climb';
           autoMove=null;
@@ -1163,7 +1170,10 @@ window.SaNaMonkeyClimb = {
       drawBirds(time);
       ctx.save();
       ctx.translate(-camX,-camY);
-      const visible=tiers.filter(tier=>tier.xEnd>=camX-140&&tier.xStart<=camX+width+140);
+      const firstVisible=Math.max(0,Math.floor((camX-140)/TIER_WIDTH));
+      const lastVisible=Math.floor((camX+width+140)/TIER_WIDTH);
+      ensureTiersAhead(lastVisible);
+      const visible=tiers.slice(firstVisible,lastVisible+1);
       drawTerrain();
       for(const tier of visible)drawBankGarden(tier,time);
       for(const tier of visible)drawFlowers(tier,time);

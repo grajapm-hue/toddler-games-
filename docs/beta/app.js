@@ -238,9 +238,12 @@
       button.setAttribute('aria-label',active?'Stop Demo':'Demo');
     },
     soundEnabled:()=>state.sound,touchFeedback:()=>state.haptics,
-    isBlocked:()=>playSettings.open||$('parent-guide')?.hidden===false||$('screen-export-dialog')?.open
+    isBlocked:()=>['parent-guide','sana-update-shade'].some(id=>$(id)?.hidden===false)||$('screen-export-dialog')?.open
   });
   playSettings.addEventListener('toggle',()=>{if(playSettings.open)monkeyClimb.pause();});
+  app.addEventListener('pointerdown',event=>{
+    if(state.activity==='jump'&&playSettings.open&&!playSettings.contains(event.target))playSettings.open=false;
+  },true);
   for(const row of app.querySelectorAll('.robot-toolbar,.glossy-build-heading')){
     const strip=document.createElement('div'),scroll=document.createElement('div');
     strip.className='sana-assemble-tools';
