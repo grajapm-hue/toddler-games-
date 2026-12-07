@@ -117,7 +117,7 @@
     },
     jump: {
       title: 'Jump and Move · Monkey Climb',
-      intro: 'Start on flat ground and climb uphill to 30 trees. Follow the downhill slope in Level 3, then start a fresh banana hunt on flat ground after 45 trees.',
+      intro: 'Start on flat ground and go uphill to 30 trees. Level 3 heads downhill, and a fresh banana hunt starts after 45 trees. Walking or jumping past a tree counts toward the level, even if you leave its bananas.',
       play: [
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
         ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],

@@ -17,7 +17,7 @@ window.SaNaMonkeyClimb = {
     const medalRack=room.querySelector('[data-monkey-medals]');
     const medals=Array.from(medalRack.querySelectorAll('.monkey-medal'));
     const awards=[
-      {rank:'bronze',name:'Bronze Medal',praise:'Great climbing!'},
+      {rank:'bronze',name:'Bronze Medal',praise:'Great work, SaNa!'},
       {rank:'silver',name:'Silver Medal',praise:'You reached the hilltop!'},
       {rank:'gold',name:'Gold Medal',praise:'You finished all three levels!'}
     ];
@@ -245,7 +245,7 @@ window.SaNaMonkeyClimb = {
     }
 
     function markTreeCrossed(tree,x,y) {
-      if(tree.crossed||tree.bananasRemaining>0)return;
+      if(tree.crossed)return;
       tree.crossed=true;
       treesCrossed++;
       crossedCountEl.textContent=String(treesCrossed);
@@ -588,9 +588,9 @@ window.SaNaMonkeyClimb = {
       draw();
       checkpointMove=autoMove;
       clearInputs();
-      setPhase('clear');
       renderCheckpoint();
       awardLevelMedal(goal/treesPerLevel);
+      setPhase('clear');
       playTreeCrossedFanfare();
       if(!demoSession){
         const next=goal===finalGoal?'start again':goal===summitGoal?'go downhill':'keep climbing';
@@ -629,13 +629,18 @@ window.SaNaMonkeyClimb = {
       const next=tiers[autoMove?.treeIndex]||getTierAtX(monkey.x);
       const previous=tiers[next.index-1];
       if(previous?.crossed&&next.bananasRemaining){
-        // Replay the approach to the next tree. The previous tree is already counted.
-        monkey.x=previous.treeX;
-        monkey.y=canopyHeight(previous);
-        monkey.state='climb';
-        monkey.climbingTreeIndex=previous.index;
-        centerCamera();
-        triggerDirectTreeLeap();
+        if(previous.bananasRemaining){
+          // A walking checkpoint returns SaNa to the ground beside the next tree.
+          launchLeap(next.treeX,next.groundY,{treeIndex:next.index,arc:72});
+        }else{
+          // Replay the canopy jump without counting the previous tree again.
+          monkey.x=previous.treeX;
+          monkey.y=canopyHeight(previous);
+          monkey.state='climb';
+          monkey.climbingTreeIndex=previous.index;
+          centerCamera();
+          triggerDirectTreeLeap();
+        }
       }else if(next.bananasRemaining){
         moveToTree(next);
       }else if(!triggerDirectTreeLeap()){
