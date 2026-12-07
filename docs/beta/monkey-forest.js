@@ -5,6 +5,8 @@ window.SaNaMonkeyForest = {
     const art='./game-book-art/v379/jump-and-move/';
     const existing='./game-book-art/v375/jump-and-move/';
     const wildlife='./game-book-art/v380/jump-and-move/';
+    const mealPoseSource='./monkey-food-eat-v386.webp';
+    const mealPoseImage=new Image();
     const visitors=['deer-drinking','zebra-drinking','horse-drinking'];
     const animalArt=['monkey-drinking','monkey-sleeping','monkey-reaching','mallard','ducklings','stream-fish',...visitors];
     const landscape=root.querySelector('[data-forest-landscape]');
@@ -23,18 +25,17 @@ window.SaNaMonkeyForest = {
     let catchMotion=null;
     const trailHeading=trail.querySelector('h2');
     const foodCount=trail.querySelector('[data-forest-food-count]');
-    const clue=trail.querySelector('[data-forest-clue]');
-    const cluePicture=clue.querySelector('img');
-    const clueText=clue.querySelector('span');
-    const returnButton=trail.querySelector('[data-forest-return]');
+    const heldFood=root.querySelector('[data-forest-held-food]');
     const foodButtons=[...trail.querySelectorAll('[data-food]')];
     const foods=['figs','berries','nuts','seeds'];
     const prefetched=[];
     const slots=[[16,73],[38,61],[62,74],[84,63]];
     const targetsByAge={2:2,3:3,4:3,5:4};
-    const collected=new Set(),revealed=new Set();
-    let stage=null,age=2,cycle=1,foodOrder=[],secretFoods=new Set();
-    let demo=null,finishTime=0,landed=false,pose='walk',actorX=11,actorY=86;
+    const foodNames={figs:'the fig',berries:'the berries',nuts:'the nuts',seeds:'the seeds'};
+    const collected=new Set();
+    const trailPrompt='Tap or click a food for SaNa. You can also choose with the arrows and press Up.';
+    let stage=null,age=2,cycle=1,foodOrder=[];
+    let meal=null,demo=null,finishTime=0,landed=false,pose='walk',actorX=11,actorY=86,facing=1;
     let instruction='';
 
     function say(text) {
@@ -42,15 +43,22 @@ window.SaNaMonkeyForest = {
       hint(text);
     }
 
-    function setActor(nextPose,x,y) {
-      pose=nextPose;
+    function placeActor(x,y) {
       actorX=x;
       actorY=y;
-      root.dataset.pose=pose;
       actor.style.setProperty('--actor-x',x+'%');
       actor.style.setProperty('--actor-y',y/100);
-      const poseImage={drink:'monkey-drinking',rest:'monkey-sleeping',catch:'monkey-reaching'}[pose];
+    }
+
+    function setActor(nextPose,x,y,direction=1) {
+      pose=nextPose;
+      facing=direction;
+      actor.dataset.facing=facing<0?'left':'right';
+      root.dataset.pose=pose;
+      placeActor(x,y);
+      const poseImage={drink:'monkey-drinking',rest:'monkey-sleeping',catch:'monkey-reaching','food-reach':'monkey-reaching'}[pose];
       if(poseImage)monkeyImage.src=wildlife+poseImage+'.webp';
+      else if(pose==='food-eat'&&mealPoseImage.naturalWidth)monkeyImage.src=mealPoseSource;
       else monkeyImage.src=pose==='walk'?existing+'monkey-walk.webp':art+'monkey-rest.webp';
     }
 
@@ -77,11 +85,11 @@ window.SaNaMonkeyForest = {
     new ResizeObserver(positionSleep).observe(root);
     rock.addEventListener('load',positionSleep);
 
-    function flightPoint(element) {
+    function flightPoint(element,x=.5,y=.5) {
       const scene=root.getBoundingClientRect(),point=element.getBoundingClientRect();
       return {
-        x:(point.left+point.width*.5-scene.left)*root.clientWidth/scene.width,
-        y:(point.top+point.height*.5-scene.top)*root.clientHeight/scene.height
+        x:(point.left+point.width*x-scene.left)*root.clientWidth/scene.width,
+        y:(point.top+point.height*y-scene.top)*root.clientHeight/scene.height
       };
     }
 
@@ -149,72 +157,148 @@ window.SaNaMonkeyForest = {
       feedback(action);
     }
 
-    function currentFood() {
-      return foodOrder.find(food=>!collected.has(food));
-    }
-
     function foodSlot(index) {
       const spaced=[0,2,3,1];
       return slots[(spaced[index]+cycle-1)%slots.length];
     }
 
     function renderFood() {
-      const remaining=currentFood();
       const finished=collected.size===foodOrder.length;
-      clue.hidden=age<4||finished;
-      if(!clue.hidden){
-        cluePicture.src=art+remaining+'.webp';
-        clueText.textContent='Find '+remaining;
-      }
-      foodCount.textContent=collected.size+' / '+foodOrder.length+' found';
+      foodCount.textContent=collected.size+' / '+foodOrder.length+' eaten';
       trailHeading.textContent=finished?'Food Trail complete!':'Food Trail';
-      returnButton.hidden=!finished;
       for(const [index,button] of foodButtons.entries()){
         const [x,y]=foodSlot(index);
         const food=foodOrder[index];
-        const isCovered=secretFoods.has(food)&&!revealed.has(food);
         button.hidden=!food||collected.has(food);
         if(button.hidden)continue;
         button.dataset.food=food;
         button.style.setProperty('--spot-x',x+'%');
         button.style.setProperty('--spot-y',y+'%');
-        button.querySelector('[data-food-image]').src=isCovered?existing+'flowers-gold.webp':art+food+'.webp';
-        button.querySelector('span').textContent=isCovered?'Look here':food[0].toUpperCase()+food.slice(1);
-        button.setAttribute('aria-label',isCovered?'Look in the plants at spot '+(index+1):'Pick '+food);
+        button.querySelector('[data-food-image]').src=art+food+'.webp';
+        button.querySelector('span').textContent=food[0].toUpperCase()+food.slice(1);
+        button.setAttribute('aria-label','Pick and eat '+food);
       }
     }
 
-    function pickFood(button) {
+    function clearMeal() {
+      meal=null;
+      heldFood.hidden=true;
+      root.removeAttribute('data-food-step');
+    }
+
+    function setMealStep(step) {
+      meal.step=step;
+      meal.elapsed=0;
+      root.dataset.foodStep=step;
+    }
+
+    function actorPoint(x,y) {
+      return flightPoint(monkeyImage,facing<0?1-x:x,y);
+    }
+
+    function positionFood({x,y},scale,opacity=1) {
+      heldFood.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+scale+')';
+      heldFood.style.opacity=String(opacity);
+    }
+
+    function moveFood(from,to,t,arc=0) {
+      return {
+        x:from.x+(to.x-from.x)*t,
+        y:from.y+(to.y-from.y)*t-Math.sin(t*Math.PI)*arc
+      };
+    }
+
+    function pickFood(button,{preview=false}={}) {
       const {food}=button.dataset;
-      const [x,y]=foodSlot(foodOrder.indexOf(food));
-      setActor('search',x,Math.min(90,y+14));
-      if(secretFoods.has(food)&&!revealed.has(food)){
-        revealed.add(food);
-        renderFood();
-        say('You uncovered '+food+'. Tap the food to pick it.');
-        feedback('reveal');
-        return;
-      }
-      if(age>=4&&food!==currentFood()){
-        say('Those are '+food+'. Look for '+currentFood()+' next.');
-        return;
-      }
-      collected.add(food);
-      renderFood();
-      feedback('food');
-      if(collected.size===foodOrder.length){
-        say('Food Trail complete! Back to the banana canopy.');
-        finishTime=3.8;
-        returnButton.focus({preventScroll:true});
+      if(meal||button.hidden||!foodOrder.includes(food)||collected.has(food))return;
+      const foodImage=button.querySelector('[data-food-image]');
+      const point=flightPoint(foodImage);
+      const direction=point.x/root.clientWidth*100>=actorX?1:-1;
+      const reach=monkeyImage.offsetHeight;
+      const x=Math.max(7,Math.min(93,(point.x-direction*reach*.44)/root.clientWidth*100));
+      const y=Math.min(96,(point.y+reach*.9)/root.clientHeight*100);
+      meal={button,food,foodImage,preview,x,y,fromX:actorX,fromY:actorY};
+      setActor('walk',actorX,actorY,direction);
+      setMealStep('walk');
+      say('SaNa walks over to '+foodNames[food]+'.');
+    }
+
+    function updateMeal(dt) {
+      if(!meal)return;
+      const {step,food,button,foodImage,preview,x,y,fromX,fromY}=meal;
+      const duration={walk:.60,pickup:.26,hold:.66,bite:.35,chew:.72}[step];
+      meal.elapsed+=dt;
+      const reduce=reducedMotion.matches;
+      const t=Math.min(1,meal.elapsed/(reduce?Math.min(duration,.23):duration));
+      const eased=t*t*(3-2*t);
+      if(step==='walk'){
+        const amount=reduce?1:eased;
+        placeActor(fromX+(x-fromX)*amount,fromY+(y-fromY)*amount);
+        if(t<1)return;
+        meal.from=flightPoint(foodImage);
+        setActor('food-reach',x,y,facing);
+        heldFood.src=foodImage.src;
+        positionFood(meal.from,1.38);
+        heldFood.hidden=false;
+        button.hidden=true;
+        setMealStep('pickup');
+        say('SaNa picks up '+foodNames[food]+'.');
+      }else if(step==='pickup'){
+        const hand=actorPoint(.94,.07);
+        positionFood(moveFood(meal.from,hand,reduce?1:eased),1.38-.38*t);
+        if(t===1)setMealStep('hold');
+      }else if(step==='hold'){
+        positionFood(actorPoint(.94,.07),1);
+        if(t<1)return;
+        meal.from=actorPoint(.94,.07);
+        setActor('food-eat',x,y,facing);
+        setMealStep('bite');
+        say('SaNa brings '+foodNames[food]+' to the mouth.');
+      }else if(step==='bite'){
+        const usingMealPose=monkeyImage.getAttribute('src')===mealPoseSource;
+        const grip=actorPoint(usingMealPose ? .82 : .85,usingMealPose ? .40 : .31);
+        const mouth=actorPoint(usingMealPose ? .79 : .89,usingMealPose ? .29 : .23);
+        const route=reduce||t>.47?moveFood(grip,mouth,reduce?1:(t-.47)/.53):
+          moveFood(meal.from,grip,t/.47,9);
+        positionFood(route,1-t*.35);
+        if(t<1)return;
+        setMealStep('chew');
+        say('SaNa eats '+foodNames[food]+'.');
+        feedback('food');
       }else{
-        say(age>=4?'Good find! Now look for '+currentFood()+'.':'You found '+food+'! Find another.');
-        focusFirst();
+        if(t<1){
+          const usingMealPose=monkeyImage.getAttribute('src')===mealPoseSource;
+          const mouth=actorPoint(usingMealPose ? .79 : .89,usingMealPose ? .29 : .23);
+          positionFood(mouth,.65*(1-t*.8),1-t);
+          return;
+        }
+        clearMeal();
+        setActor('sit',x,y,facing);
+        if(preview){
+          renderFood();
+          return;
+        }
+        collected.add(food);
+        renderFood();
+        if(collected.size===foodOrder.length){
+          say('Food Trail complete! Back to the banana trees.');
+          finishTime=1.05;
+          trailHeading.tabIndex=-1;
+          trailHeading.focus({preventScroll:true});
+        }else{
+          say('SaNa ate '+foodNames[food]+'! Choose another food.');
+          focusFirst();
+        }
       }
     }
 
     function visibleActions() {
       const activeSection=stage==='pool'?pool:trail;
-      return [...activeSection.querySelectorAll('button[data-forest-action]:not([hidden]):not([disabled])')];
+      const actions=[...activeSection.querySelectorAll('button[data-forest-action]:not([hidden]):not([disabled])')];
+      if(stage!=='trail')return actions;
+      const food=actions.filter(button=>button.dataset.forestAction==='food');
+      food.sort((left,right)=>parseFloat(left.style.getPropertyValue('--spot-x'))-parseFloat(right.style.getPropertyValue('--spot-x')));
+      return [...food,...actions.filter(button=>button.dataset.forestAction!=='food')];
     }
 
     function focusFirst() {
@@ -230,19 +314,19 @@ window.SaNaMonkeyForest = {
       landscape.src=art+'food-trail.webp';
       const offset=(cycle-1)%foods.length;
       foodOrder=Array.from({length:targetsByAge[age]},(_,index)=>foods[(offset+index)%foods.length]);
-      secretFoods=new Set(age===5?foodOrder.slice(0,2):age===4?foodOrder.slice(0,1):[]);
       collected.clear();
-      revealed.clear();
+      clearMeal();
       clearCatch();
       setButterfly(false);
       setActor('walk',10,88);
       renderFood();
-      say(age>=4?'Use the picture clue to find '+currentFood()+'. Tap the plants to look behind them.':'Tap the foods to help SaNa find a snack.');
+      say(trailPrompt);
       focusFirst();
     }
 
     function preload() {
       if(prefetched.length)return;
+      mealPoseImage.src=mealPoseSource;
       const urls=[
         ...['forest-pool','food-trail','mossy-rock','monkey-rest',...foods].map(name=>art+name+'.webp'),
         ...animalArt.map(name=>wildlife+name+'.webp')
@@ -258,6 +342,8 @@ window.SaNaMonkeyForest = {
     function start(nextAge,nextCycle,{focus=true}={}) {
       stopDemo();
       stage='pool';
+      clearMeal();
+      preload();
       age=Number(nextAge)||2;
       cycle=nextCycle;
       finishTime=0;
@@ -283,6 +369,7 @@ window.SaNaMonkeyForest = {
 
     function update(dt) {
       if(stage==='pool')updateButterfly(dt);
+      else if(stage==='trail')updateMeal(dt);
       if(!finishTime||demo)return;
       finishTime=Math.max(0,finishTime-dt);
       if(finishTime===0)returnToCanopy();
@@ -296,7 +383,7 @@ window.SaNaMonkeyForest = {
         pool.querySelector('[data-forest-action="'+action+'"]')?.focus({preventScroll:true});
       }
       if(action==='trail')startTrail();
-      else if(action==='return'||action==='skip')returnToCanopy();
+      else if(action==='skip')returnToCanopy();
       else if(action==='food')pickFood(button);
       else poolAction(action);
     });
@@ -324,10 +411,9 @@ window.SaNaMonkeyForest = {
       previous.motion.stop();
       previous.highlighted?.removeAttribute('data-forest-demo');
       clearCatch();
-      setActor(previous.pose,previous.x,previous.y);
+      clearMeal();
+      setActor(previous.pose,previous.x,previous.y,previous.facing);
       setButterfly(previous.landed);
-      revealed.clear();
-      for(const food of previous.revealed)revealed.add(food);
       if(stage==='trail')renderFood();
       demoState(false);
       stopSpeaking();
@@ -336,17 +422,17 @@ window.SaNaMonkeyForest = {
 
     async function showDemo() {
       if(demo){stopDemo();return;}
-      if(!stage||isBlocked()||catchMotion)return;
+      if(!stage||isBlocked()||catchMotion||meal||finishTime)return;
       const motion=window.SaNaDemoMotion.start('monkey-forest');
-      const session={motion,pose,x:actorX,y:actorY,landed,revealed:[...revealed],instruction,highlighted:null};
+      const session={motion,pose,x:actorX,y:actorY,facing,landed,instruction,highlighted:null};
       demo=session;
       demoState(true);
       let origin=window.SaNaDemoMotion.center(demoButton);
       motion.point(origin);
-      const highlightedFood=age>=4?currentFood():foodOrder.find(food=>!collected.has(food));
+      const highlightedFood=foodOrder.find(food=>!collected.has(food));
       const steps=stage==='pool'?[
         ['drink','Tap here to see SaNa sip water.'],['rest','Tap the rock to see SaNa sleep.'],['butterfly','Tap to bring the butterfly to SaNa’s hand.'],['trail','Open the Food Trail when you’re ready.'],['skip','Skip to Bananas takes you straight back.']
-      ]:highlightedFood?[['food',age>=4?'Use the picture clue. Tap the plants if the food is hidden.':'Tap a food for SaNa.']]:[['return','Return to the banana canopy.']];
+      ]:[['food','Tap a food. SaNa walks over, picks it up, and eats it.']];
       try{
         for(const [action,text] of steps){
           const button=action==='food'?foodButtons.find(node=>!node.hidden&&node.dataset.food===highlightedFood)
@@ -365,8 +451,10 @@ window.SaNaMonkeyForest = {
             if(action==='butterfly')setButterfly(false);
             poolAction(action);
           }else if(stage==='trail'&&action==='food'){
-            revealed.add(highlightedFood);
-            renderFood();
+            pickFood(button,{preview:true});
+            while(meal){if(!await motion.pause(55))return;}
+            hint('Eat the last food to return to the banana trees.');
+            speak('Eat the last food to return to the banana trees.');
           }
           if(!await motion.pause(action==='butterfly'?1450:820))return;
           button.removeAttribute('data-forest-demo');
@@ -380,6 +468,7 @@ window.SaNaMonkeyForest = {
     function leave() {
       stopDemo();
       clearCatch();
+      clearMeal();
       setButterfly(false);
       root.hidden=true;
       stage=null;

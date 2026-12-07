@@ -121,9 +121,10 @@
       play: [
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
         ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],
-        ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. On the ground, Up also hops when you are away from a tree.'],
+        ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. The downhill camera shows the next tree and its bananas. On the ground, Up also hops when you are away from a tree.'],
+        ['Earn medals', '[data-monkey-crossed]', 'Cross 15 trees for bronze, 30 for silver, and 45 for gold. Each medal stays in the canopy toolbar after you earn it.'],
         ['Reach the Forest Pool', '[data-monkey-crossed]', 'At 15, 30, and 45 crossed trees, choose Play Forest Pool or Skip Pool. At the pool, use Drink, Rest, and Catch butterfly along the bottom. Choose Food Trail to explore or Skip to Bananas to return right away.'],
-        ['Complete the Food Trail', '[data-forest-food-count]', 'Find figs, berries, nuts, or seeds. Ages 4 and 5 use a picture clue and look behind plants. Finish the trail to return to the Banana Canopy. At 45 trees, the next adventure begins at Level 1.'],
+        ['Complete the Food Trail', '[data-forest-food-count]', 'Tap or click any visible food. SaNa walks over, picks it up, and eats it. After the last food, the game returns to the next banana tree automatically. At 45 trees, the next adventure begins at Level 1.'],
         ['Use the keyboard', [], 'In the Forest Pool and Food Trail, press Left or Right to choose a spot. Press Up, Enter, or Space to use it. The number pad arrows also work.'],
         ['Watch a demo', required('#show-me'), 'From the canopy, choose Full Tour to see all three checkpoints and the pool, or Forest Pool Demo to go straight to the pool. The demo returns to your game when it finishes.']
       ],

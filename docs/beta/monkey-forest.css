@@ -11,14 +11,17 @@
   position: absolute;
   inset: 0;
   z-index: 3;
-  display: grid;
-  place-content: center;
+  display: flex;
+  overflow: auto;
   padding: 10px;
-  background: rgb(13 36 24 / 48%);
+  background: rgb(13 36 24 / 52%);
   text-align: center;
 }
 
-.monkey-level-clear > div {
+.monkey-level-card {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: auto;
   padding: clamp(10px, 2vw, 26px) clamp(12px, 3vw, 36px);
   border: 2px solid #e5c779;
   border-radius: 18px;
@@ -42,6 +45,142 @@
 .monkey-level-clear p {
   margin: 0 0 12px;
   font-weight: 750;
+}
+
+.monkey-medals {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid #d5bd74;
+  border-radius: 9px;
+  background: #fff7df;
+}
+
+.monkey-medals ol {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.monkey-medal {
+  --medal-light: #ffdbb4;
+  --medal-metal: #c87b3f;
+  --medal-ink: #512914;
+  display: inline-grid;
+  place-items: center;
+  border: 2px solid var(--medal-metal);
+  border-radius: 50%;
+  background: linear-gradient(150deg, #fff5dc, var(--medal-light));
+  color: var(--medal-ink);
+  font-weight: 900;
+}
+
+.monkey-medal[data-rank="silver"] {
+  --medal-light: #d8ebf3;
+  --medal-metal: #809aa9;
+  --medal-ink: #243c4a;
+}
+
+.monkey-medal[data-rank="gold"] {
+  --medal-light: #ffe28a;
+  --medal-metal: #c89436;
+  --medal-ink: #5f3b07;
+}
+
+.monkey-medals .monkey-medal {
+  width: 25px;
+  height: 25px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.monkey-level-card .monkey-medal {
+  position: relative;
+  width: clamp(48px, 13vmin, 98px);
+  height: clamp(48px, 13vmin, 98px);
+  margin-top: clamp(12px, 3vmin, 20px);
+  border-width: clamp(3px, .7vmin, 6px);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 72%), 0 4px 0 rgb(26 36 25 / 16%);
+  font-size: clamp(24px, 7vmin, 51px);
+  line-height: 1;
+  animation: monkey-medal-pop .55s ease-out both;
+}
+
+.monkey-level-card .monkey-medal::before {
+  position: absolute;
+  inset: auto 19% calc(100% - 2px);
+  height: clamp(13px, 3vmin, 24px);
+  background: linear-gradient(90deg, #3d617b 30%, #f3eddf 30% 43%, #3d617b 43% 57%, #f3eddf 57% 70%, #3d617b 70%);
+  clip-path: polygon(0 0, 100% 0, 77% 100%, 23% 100%);
+  content: "";
+}
+
+.monkey-level-clear .monkey-medal-name {
+  margin: 7px 0 11px;
+  color: var(--medal-ink, #26463a);
+  font-size: clamp(13px, 2.5vmin, 17px);
+  font-weight: 850;
+}
+
+.monkey-level-clear .monkey-level-praise {
+  margin: 0 0 3px;
+  color: #245d4a;
+  font-size: clamp(14px, 3vmin, 22px);
+  font-weight: 850;
+}
+
+.monkey-level-sparkles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.monkey-level-sparkles span {
+  position: absolute;
+  top: 43%;
+  left: 50%;
+  width: 9px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--confetti-color);
+  opacity: 0;
+  animation: monkey-level-confetti 1.1s ease-out both;
+}
+
+.monkey-level-sparkles span:nth-child(even) {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+@keyframes monkey-level-confetti {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+  20% { opacity: 1; }
+  70% { opacity: 1; transform: translate(var(--burst-x), var(--burst-y)) rotate(var(--burst-turn)); }
+  100% { opacity: 0; transform: translate(var(--burst-x), calc(var(--burst-y) + 24px)) rotate(var(--burst-turn)); }
+}
+
+@keyframes monkey-medal-pop {
+  0% { transform: scale(.69); }
+  65% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .monkey-level-sparkles { display: none; }
+  .monkey-level-card .monkey-medal { animation: none; }
+}
+
+@media (max-height: 475px) and (orientation: landscape) {
+  .monkey-level-clear .monkey-level-card { padding-block: 7px; }
+  .monkey-level-card .monkey-medal { margin-top: 9px; }
+  .monkey-level-clear .monkey-medal-name { margin-block: 2px 4px; }
+  .monkey-level-clear h2 { margin-bottom: 2px; }
+  .monkey-level-clear p { margin-bottom: 5px; }
 }
 
 #monkey-forest-scene {
@@ -90,8 +229,7 @@
 .forest-header > * { pointer-events: auto; }
 
 .forest-header h2,
-.forest-food-progress,
-.forest-clue {
+.forest-food-progress {
   margin: 0;
   padding: 6px 11px;
   border: 1px solid #d1b565;
@@ -107,19 +245,6 @@
   flex-wrap: wrap;
   align-items: stretch;
   gap: 5px;
-}
-
-.forest-clue {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.forest-clue img {
-  width: clamp(25px, 5vw, 49px);
-  height: clamp(24px, 4vw, 40px);
-  object-fit: contain;
 }
 
 .forest-spot {
@@ -282,6 +407,32 @@
   width: max-content;
   transform: translate(-50%, -100%);
   transition: left .46s ease-out, top .46s ease-out;
+  pointer-events: none;
+}
+
+
+#monkey-forest-scene[data-room="trail"] .forest-actor { transition: none; }
+.forest-actor[data-facing="left"] { transform: translate(-50%, -100%) scaleX(-1); }
+
+#monkey-forest-scene[data-food-step="walk"] .forest-monkey {
+  transform-origin: bottom center;
+  animation: forest-food-step .27s ease-in-out infinite alternate;
+}
+
+@keyframes forest-food-step {
+  from { transform: translateY(0) rotate(-1deg); }
+  to { transform: translateY(-3px) rotate(1.5deg); }
+}
+
+.forest-held-food {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: clamp(24px, 4vw, 63px);
+  height: clamp(24px, 4vw, 63px);
+  object-fit: contain;
+  filter: drop-shadow(1px 2px 3px rgb(11 28 21 / 45%));
   pointer-events: none;
 }
 
@@ -487,7 +638,7 @@
 }
 
 @media (max-width: 460px) {
-  .forest-header h2, .forest-food-progress, .forest-clue { padding: 4px 7px; }
+  .forest-header h2, .forest-food-progress { padding: 4px 7px; }
   .forest-spot span { padding-inline: 4px; }
   .forest-header-actions .soft-button { min-height: 34px; padding-inline: 6px; font-size: 12px; }
   .forest-visitor:nth-child(1) { --bank-x: 23%; }
@@ -496,6 +647,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .forest-actor { transition: none; }
+  #monkey-forest-scene[data-food-step="walk"] .forest-monkey { animation: none; }
   .forest-pool-butterfly img,
   .forest-flier, .forest-flier img, .forest-swimmer, .forest-sip-ripple, .forest-visitor > span,
   #monkey-forest-scene[data-pose="rest"] .forest-monkey { animation: none; }
