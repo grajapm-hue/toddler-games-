@@ -1,0 +1,244 @@
+.monkey-climb-hud { z-index: 2; }
+
+#monkey-climb-field[hidden],
+.monkey-level-clear[hidden],
+#monkey-forest-scene[hidden],
+#monkey-forest-scene [hidden] { display: none !important; }
+
+#jump-and-move-room[data-monkey-phase="forest"] .monkey-climb-hud { display: none; }
+
+.monkey-level-clear {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  padding: 10px;
+  background: rgb(13 36 24 / 48%);
+  text-align: center;
+}
+
+.monkey-level-clear > div {
+  padding: clamp(10px, 2vw, 26px) clamp(12px, 3vw, 36px);
+  border: 2px solid #e5c779;
+  border-radius: 18px;
+  background: #fff7df;
+  color: #163e36;
+  box-shadow: 0 8px 25px rgb(9 24 15 / 40%);
+}
+
+.monkey-level-clear button { margin-inline: auto; }
+
+.monkey-level-clear h2 {
+  margin: 0 0 7px;
+  font-size: clamp(21px, 3vw, 46px);
+}
+
+.monkey-level-clear p {
+  margin: 0 0 12px;
+  font-weight: 750;
+}
+
+#monkey-forest-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #213620;
+  color: #123c32;
+  --forest-panel: #fff7df;
+}
+
+.monkey-forest-landscape {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  pointer-events: none;
+}
+
+.forest-alternate .monkey-forest-landscape { transform: scaleX(-1); }
+
+.forest-room { position: absolute; inset: 0; }
+
+.forest-header {
+  position: absolute;
+  top: clamp(5px, 1.2vw, 16px);
+  inset-inline: clamp(5px, 1.2vw, 16px);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.forest-header > * { pointer-events: auto; }
+
+.forest-header h2,
+.forest-food-progress,
+.forest-clue {
+  margin: 0;
+  padding: 6px 11px;
+  border: 1px solid #d1b565;
+  border-radius: 9px;
+  background: var(--forest-panel);
+  font-weight: 800;
+}
+
+.forest-header h2 { font-size: clamp(15px, 2vw, 28px); }
+
+.forest-food-heading {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 5px;
+}
+
+.forest-clue {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.forest-clue img {
+  width: clamp(25px, 5vw, 49px);
+  height: clamp(24px, 4vw, 40px);
+  object-fit: contain;
+}
+
+.forest-spot {
+  position: absolute;
+  top: var(--spot-y);
+  left: var(--spot-x);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: #10382d;
+  font: 800 clamp(11px, 1.25vw, 20px)/1.12 system-ui, sans-serif;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.forest-spot span {
+  align-self: center;
+  padding: 4px 7px;
+  border: 1px solid #d3b76e;
+  border-radius: 7px;
+  background: var(--forest-panel);
+  text-align: center;
+  box-shadow: 0 2px 4px rgb(11 28 17 / 30%);
+}
+
+.forest-spot img { object-fit: contain; pointer-events: none; }
+
+.forest-spot:focus-visible,
+.forest-spot[data-forest-demo] {
+  outline: 3px solid #fff1a0;
+  outline-offset: 2px;
+}
+
+.forest-spot[data-forest-action="drink"] {
+  --spot-x: 29%;
+  --spot-y: 57%;
+}
+
+.forest-spot[data-forest-action="rest"] {
+  --spot-x: 53%;
+  --spot-y: 88%;
+}
+
+.forest-spot[data-forest-action="butterfly"] {
+  --spot-x: 75%;
+  --spot-y: 53%;
+}
+
+.forest-spot[data-forest-action="butterfly"] img {
+  width: clamp(32px, 4.5vw, 72px);
+  height: clamp(27px, 4vw, 59px);
+  animation: monkey-forest-flutter 1.6s ease-in-out infinite alternate;
+}
+
+#monkey-forest-scene[data-butterfly-landed] .forest-spot[data-forest-action="butterfly"] img { visibility: hidden; }
+
+@keyframes monkey-forest-flutter {
+  from { transform: translate(-5px, 1px) rotate(-13deg) scaleX(.72); }
+  to { transform: translate(6px, -7px) rotate(13deg) scaleX(1); }
+}
+
+.forest-spot[data-forest-action="food"] img {
+  width: clamp(44px, 8vw, 115px);
+  height: clamp(39px, 14vh, 104px);
+  filter: drop-shadow(0 3px 4px rgb(11 26 12 / 60%));
+}
+
+#monkey-forest-scene:is([data-age="2"], [data-age="3"]) .forest-spot[data-forest-action="food"] img {
+  width: clamp(51px, 9vw, 135px);
+}
+
+.forest-rock {
+  position: absolute;
+  top: 80%;
+  left: 53%;
+  width: clamp(64px, 12vw, 210px);
+  height: auto;
+  transform: translate(-50%, -44%);
+  pointer-events: none;
+}
+
+.forest-actor {
+  position: absolute;
+  top: var(--actor-y, 85%);
+  left: var(--actor-x, 11%);
+  z-index: 1;
+  width: clamp(59px, 13vw, 185px);
+  transform: translate(-50%, -100%);
+  transition: left .5s ease-out, top .5s ease-out;
+  pointer-events: none;
+}
+
+.forest-actor > img:first-child {
+  display: block;
+  width: 100%;
+  height: clamp(56px, 23vh, 166px);
+  object-fit: contain;
+  object-position: center bottom;
+  transform-origin: bottom center;
+  filter: drop-shadow(2px 4px 4px rgb(13 29 16 / 60%));
+}
+
+#monkey-forest-scene[data-pose="drink"] .forest-actor > img:first-child { transform: rotate(11deg) scaleY(.82); }
+
+.forest-actor > img:last-child {
+  display: none;
+  position: absolute;
+  bottom: 10%;
+  left: 77%;
+  width: clamp(18px, 3vw, 39px);
+  transform: rotate(-17deg);
+}
+
+#monkey-forest-scene[data-butterfly-landed] .forest-actor > img:last-child { display: block; }
+
+@media (max-width: 460px) {
+  .forest-header h2, .forest-food-progress, .forest-clue { padding: 4px 7px; }
+  .forest-spot span { padding-inline: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forest-actor { transition: none; }
+  .forest-spot[data-forest-action="butterfly"] img { animation: none; }
+}

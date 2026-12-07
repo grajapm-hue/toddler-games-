@@ -117,15 +117,18 @@
     },
     jump: {
       title: 'Jump and Move · Monkey Climb',
-      intro: 'Help SaNa climb banana trees, pick the bananas and jump to the next tree.',
+      intro: 'Cross 15 banana trees, relax at the Forest Pool, then search for food and return to the canopy.',
       play: [
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
         ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],
         ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. On the ground, Up also hops when you are away from a tree.'],
-        ['Watch a demo', required('#show-me'), 'Watch the hand point to the tree, tap to climb, and double-tap to jump. Your progress returns when the demo ends.']
+        ['Reach the Forest Pool', '[data-monkey-crossed]', 'Cross 15 banana trees. At the pool, tap Drink, Rest, or Catch butterfly. Tap the butterfly again to release it. Open Food Trail when you are ready.'],
+        ['Complete the Food Trail', '[data-forest-food-count]', 'Find figs, berries, nuts, or seeds. Ages 4 and 5 use a picture clue and look behind plants. Finish the trail to return to the Banana Canopy.'],
+        ['Use the keyboard', [], 'In the Forest Pool and Food Trail, press Left or Right to choose a spot. Press Up, Enter, or Space to use it. The number pad arrows also work.'],
+        ['Watch a demo', required('#show-me'), 'Watch the hand demonstrate the current activity. Your progress stays ready to continue.']
       ],
       tools: [
-        ['Start a fresh climb', required('#again'), 'New returns SaNa to the first tree and resets both counters.'],
+        ['Start a fresh climb', required('#again'), 'New returns SaNa to the first banana tree and resets the adventure scores.'],
         ['Play settings', '#play-settings > summary', 'Use the shared play settings to adjust sound and touch feedback.']
       ]
     },

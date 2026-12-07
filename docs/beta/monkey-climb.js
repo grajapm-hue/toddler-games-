@@ -3,6 +3,15 @@
 window.SaNaMonkeyClimb = {
   mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,touchFeedback,isBlocked}) {
     const canvas=room.querySelector('canvas');
+    const levelClear=room.querySelector('.monkey-level-clear');
+    const poolNext=room.querySelector('[data-monkey-pool-next]');
+    const goal=15;
+    let phase='canopy',cycle=1,levelTime=0;
+    const forest=window.SaNaMonkeyForest.mount({
+      root:room.querySelector('#monkey-forest-scene'),
+      demoButton,hint,speak,stopSpeaking,demoState,isBlocked,
+      feedback:forestFeedback,returnToCanopy:nextCycle
+    });
         const ctx = canvas.getContext('2d');
 
         let width=1,height=1,pixelRatio=1;
@@ -79,6 +88,17 @@ window.SaNaMonkeyClimb = {
     const notes = [523.25, 659.25, 783.99, 1046.50];
     notes.forEach((n, i) => playTone(n, 'triangle', 0.22, i * 0.09, null, 0.24));
     }
+    function forestFeedback(action) {
+      initAudio();
+      if(action==='drink'){
+        playTone(335,'sine',.13,0,255,.12);
+        playTone(410,'sine',.14,.15,285,.11);
+      }else if(action==='rest'){
+        playTone(392,'sine',.28,0,310,.11);
+      }else{
+        playTone(action==='food'?660:485,'sine',.18,0,740,.15);
+      }
+    }
     function playBirdChirp() {
     if (!soundEnabled() || !audioCtx ) return;
     const base = 1600 + Math.random() * 700;
@@ -143,6 +163,7 @@ window.SaNaMonkeyClimb = {
     let treesClimbed = 0;
     let bananasEaten = 0;
     const treesCountEl=room.querySelector('[data-monkey-trees]');
+    const crossedCountEl=room.querySelector('[data-monkey-crossed]');
     const bananasCountEl=room.querySelector('[data-monkey-bananas]');
     const treesWordEl=room.querySelector('[data-monkey-tree-word]');
     const bananasWordEl=room.querySelector('[data-monkey-banana-word]');
@@ -179,6 +200,8 @@ window.SaNaMonkeyClimb = {
       if(tree.crossed||tree.bananasRemaining>0)return;
       tree.crossed=true;
       treesCrossed++;
+      crossedCountEl.textContent=String(treesCrossed);
+      if(treesCrossed===goal-3)forest.preload();
       playTreeCrossedFanfare();
       if(treesCrossed%5===0){
         spawnConfetti(x,y);
@@ -209,7 +232,6 @@ window.SaNaMonkeyClimb = {
       if(!sourceTree)return false;
       ensureTiersAhead(sourceTree.index);
       const next=tiers[sourceTree.index+1];
-      markTreeCrossed(sourceTree,monkey.x,monkey.y);
       const landing=next.bananasRemaining ? bananaPickupHeight(next)+15 : canopyHeight(next);
       launchLeap(next.treeX,landing,{treeIndex:next.index,arc:135,rate:1.9});
       return true;
@@ -242,10 +264,8 @@ window.SaNaMonkeyClimb = {
       const targetTree=tiers[monkey.climbingTreeIndex];
       monkey.state=targetTree?'climb':'idle';
       if(targetTree?.bananasRemaining)autoMove={x:targetTree.treeX,treeIndex:targetTree.index};
-      if(!targetTree){
-        const before=getTierAtX(monkey.leapStartX),after=getTierAtX(monkey.x);
-        if(after.index>before.index)markTreeCrossed(before,monkey.x,monkey.y);
-      }
+      const before=getTierAtX(monkey.leapStartX),after=targetTree||getTierAtX(monkey.x);
+      if(after.index>before.index)markTreeCrossed(before,monkey.x,monkey.y);
     }
 
 
@@ -268,7 +288,7 @@ window.SaNaMonkeyClimb = {
     const keys=new Set();
     let fieldPointer=null,lastTap=null,autoMove=null;
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
-    const playerCanMove=()=>active&&room.dataset.monkeyArt==='ready'&&!demoSession&&!isBlocked();
+    const playerCanMove=()=>active&&phase==='canopy'&&room.dataset.monkeyArt==='ready'&&!demoSession&&!isBlocked();
     function keyId(event){
       const code=event.code.toLowerCase();
       return keyDirections.has(code)?code:event.key.toLowerCase();
@@ -442,7 +462,7 @@ window.SaNaMonkeyClimb = {
     }
     function syncControls() {
       const ready=Boolean(treeReadyToJump());
-      if(!active||room.dataset.monkeyArt!=='ready'||demoSession||isBlocked())return;
+      if(!active||phase!=='canopy'||room.dataset.monkeyArt!=='ready'||demoSession||isBlocked())return;
       if(monkey.state==='leap')say(monkey.leapTargetTreeIndex>=0?'Here comes the next tree!':'SaNa is jumping!');
       else if(monkey.harvest?.stage==='grasp')say('SaNa grabbed the bananas!');
       else if(monkey.harvest?.stage==='carry')say('SaNa is carrying the bananas to the top.');
@@ -463,13 +483,50 @@ window.SaNaMonkeyClimb = {
       bananasWordEl.textContent=bananasEaten===1?'Banana':'Bananas';
     }
     const worldLists={tiers,popups,confetti,touchRipples};
-    function resetRound() {
+    function setPhase(value) {
+      phase=value;
+      room.dataset.monkeyPhase=value;
+      levelClear.hidden=value!=='clear';
+      canvas.hidden=value==='forest';
+    }
+
+    function showLevelComplete() {
+      clearInputs();
+      setPhase('clear');
+      levelTime=2.8;
+      say('Level Complete! SaNa crossed 15 banana trees.');
+      poolNext.focus({preventScroll:true});
+    }
+
+    function enterPool() {
+      if(phase!=='clear')return;
+      setPhase('forest');
+      forest.start(age,cycle);
+    }
+
+    function nextCycle() {
+      if(phase!=='forest')return;
+      cycle++;
+      resetRound({keepTotals:true});
+      canvas.focus({preventScroll:true});
+      say('Back in the Banana Canopy. Cross 15 more trees!');
+    }
+
+    poolNext.addEventListener('click',enterPool);
+
+    function resetRound({keepTotals=false}={}) {
+      forest.leave();
+      setPhase('canopy');
+      levelTime=0;
+      resizeCanvas();
       clearInputs();
       stopTones();
       for(const list of Object.values(worldLists))list.length=0;
       populateWorld();
       Object.assign(monkey,initialMonkey);
-      treesCrossed=treesClimbed=bananasEaten=0;
+      treesCrossed=0;
+      crossedCountEl.textContent='0';
+      if(!keepTotals){cycle=1;treesClimbed=0;bananasEaten=0;}
       centerCamera();
       paintScore();
       syncControls();
@@ -480,7 +537,7 @@ window.SaNaMonkeyClimb = {
     }
     function saveRound() {
       return structuredClone({
-        monkey,worldLists,treesCrossed,treesClimbed,bananasEaten,width,height,camX,camY
+        monkey,worldLists,treesCrossed,treesClimbed,bananasEaten,cycle,width,height,camX,camY
       });
     }
     function restoreRound(snapshot) {
@@ -490,6 +547,8 @@ window.SaNaMonkeyClimb = {
         for(const item of snapshot.worldLists[key])list.push(item);
       }
       treesCrossed=snapshot.treesCrossed;
+      crossedCountEl.textContent=String(treesCrossed);
+      cycle=snapshot.cycle;
       treesClimbed=snapshot.treesClimbed;
       bananasEaten=snapshot.bananasEaten;
       if(width===snapshot.width&&height===snapshot.height){
@@ -499,6 +558,7 @@ window.SaNaMonkeyClimb = {
       syncControls();
     }
     function finishDemo() {
+      forest.stopDemo();
       const current=demoSession;
       if(!current)return;
       demoSession=null;
@@ -531,6 +591,7 @@ window.SaNaMonkeyClimb = {
       return !session.motion.signal.aborted&&condition();
     }
     async function showDemo() {
+      if(phase==='forest'){await forest.showDemo();return;}
       if(demoSession){finishDemo();return;}
       if(!playerCanMove())return;
       const motion=SaNaDemoMotion.start('monkey-climb');
@@ -571,7 +632,11 @@ window.SaNaMonkeyClimb = {
       }
     }
     document.addEventListener('keydown',event=>{
-      if(event.key==='Escape'&&demoSession){event.preventDefault();finishDemo();}
+      if(!active||event.key!=='Escape')return;
+      if(demoSession||(phase==='forest'&&demoButton.getAttribute('aria-pressed')==='true')){
+        event.preventDefault();
+        finishDemo();
+      }
     });
 
     function beginBananaPickup(tree) {
@@ -1230,17 +1295,25 @@ window.SaNaMonkeyClimb = {
       const dt=Math.min(.05,(now-lastTime)/1000);
       lastTime=now;
       if(active&&!isBlocked()&&!document.hidden&&room.dataset.monkeyArt==='ready'){
-        update(dt);
-        tickScenery(dt);
-        if(soundEnabled()&&audioCtx?.state==='running'&&!demoSession){
-          birdTime+=dt;
-          if(birdTime>=3.6){
-            birdTime=0;
-            if(Math.random()<.65)playBirdChirp();
+        if(phase==='canopy'){
+          update(dt);
+          tickScenery(dt);
+          if(soundEnabled()&&audioCtx?.state==='running'&&!demoSession){
+            birdTime+=dt;
+            if(birdTime>=3.6){
+              birdTime=0;
+              if(Math.random()<.65)playBirdChirp();
+            }
           }
+          syncControls();
+          draw();
+          if(treesCrossed>=goal&&!demoSession)showLevelComplete();
+        }else if(phase==='clear'){
+          levelTime=Math.max(0,levelTime-dt);
+          if(!levelTime)enterPool();
+        }else{
+          forest.update(dt);
         }
-        syncControls();
-        draw();
       }
       frame=requestAnimationFrame(loop);
     }
@@ -1270,6 +1343,7 @@ window.SaNaMonkeyClimb = {
       cancelAnimationFrame(frame);
       frame=0;
       birdTime=0;
+      forest.leave();
       room.hidden=true;
     }
 
