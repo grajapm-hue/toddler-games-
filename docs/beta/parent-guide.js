@@ -115,6 +115,20 @@
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
       ]
     },
+    jump: {
+      title: 'Jump and Move · Monkey Climb',
+      intro: 'Help SaNa climb banana trees, pick the bananas and jump to the next tree.',
+      play: [
+        ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
+        ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the banana score after a pickup.'],
+        ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. On the ground, Up also hops when you are away from a tree.'],
+        ['Watch a demo', required('#show-me'), 'Watch the hand point to the tree, tap to climb, and double-tap to jump. Your progress returns when the demo ends.']
+      ],
+      tools: [
+        ['Start a fresh climb', required('#again'), 'New returns SaNa to the first tree and resets both counters.'],
+        ['Play settings', '#play-settings > summary', 'Use the shared play settings to adjust sound and touch feedback.']
+      ]
+    },
     neuro: {
       title: 'Little Hands Neuro Gym',
       intro: 'Trace trails, match pictures and colors, make glowing art, or practice writing with both hands.',

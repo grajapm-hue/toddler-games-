@@ -164,7 +164,8 @@
     puzzle:{title:'Picture Puzzle',label:'Picture Puzzle',word:'Puzzle',caption:'make your own picture',note:'',hint:'Move the pieces on the left onto the picture grid.'},
     glossy:{title:'Glossy Blocks',label:'Glossy Blocks',word:'Blocks',caption:'build, count and create',note:'',hint:'Pick a block to build.'},
     machines:{title:'Kids Assemble Exploring',label:'Kids Assemble Exploring',word:'Machines',caption:'assemble and explore machines',note:'Choose a machine, then build it part by part.',hint:'Pick a machine part from Stores and place it in Assemble.'},
-    neuro:{title:'Little Hands Neuro Gym',label:'Little Hands Neuro Gym',word:'Trace',caption:'trace glowing paths with both hands',note:'',hint:'Start at each dot. Follow the track to its star.'}
+    neuro:{title:'Little Hands Neuro Gym',label:'Little Hands Neuro Gym',word:'Trace',caption:'trace glowing paths with both hands',note:'',hint:'Start at each dot. Follow the track to its star.'},
+    jump:{title:'Jump and Move',label:'Jump and Move',word:'Jump',caption:'climb banana trees with SaNa',note:'',hint:'Tap a tree, or use the arrows. Up jumps.'}
   };
   let saved={};try{const stored=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'{}');saved=stored&&typeof stored==='object'?stored:{};}catch{/* Settings are optional. */}
   const hasAgeSettings=saved.ageSettings&&typeof saved.ageSettings==='object'&&!Array.isArray(saved.ageSettings);
@@ -227,6 +228,19 @@
       choices:guideChoices(option.value,age).map(value=>[value,guideSigns[value]?value+' '+guideSigns[value]:value])
     }))
   });
+  const monkeyClimb=window.SaNaMonkeyClimb.mount({
+    room:$('jump-and-move-room'),demoButton:$('show-me'),hint:words=>hint(words),speak:sanaSay,
+    stopSpeaking:()=>{try{speechSynthesis.cancel();}catch{}},
+    demoState:active=>{
+      const button=$('show-me');
+      button.setAttribute('aria-pressed',String(active));
+      button.querySelector('.button-label').textContent=active?'Stop Demo':'Demo';
+      button.setAttribute('aria-label',active?'Stop Demo':'Demo');
+    },
+    soundEnabled:()=>state.sound,touchFeedback:()=>state.haptics,
+    isBlocked:()=>playSettings.open||$('parent-guide')?.hidden===false||$('screen-export-dialog')?.open
+  });
+  playSettings.addEventListener('toggle',()=>{if(playSettings.open)monkeyClimb.pause();});
   for(const row of app.querySelectorAll('.robot-toolbar,.glossy-build-heading')){
     const strip=document.createElement('div'),scroll=document.createElement('div');
     strip.className='sana-assemble-tools';
@@ -1159,6 +1173,7 @@
     return `<g stroke="#5c6555" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g fill="${outline?'none':picture.color}">${picture.region}</g><g fill="${outline?'none':'#f6d789'}">${picture.details}</g></g>`;
   }
   function preview(id){
+    if(id==='jump')return '<image href="./game-book-art/v375/jump-and-move/cover.webp" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>';
     if(id==='neuro')return '<image href="./game-book-art/v346/neuro-gym/cover.webp" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>';
     const covers={
       bubbles:'bubble-garden.jpg',slide:'peek-a-boo-friends.jpg',brush:'little-art-studio.jpg',
@@ -1168,17 +1183,17 @@
     const file=covers[id];
     return file?'<image href="./game-book-art/'+(id==='machines'?'v217/':'v210/')+file+'" x="0" y="0" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>':'';
   }
-  $('activity-grid').innerHTML=Object.entries(activities).map(([id,a])=>`<button class="activity-card" type="button" data-activity="${id}" aria-label="${a.title}: ${a.caption}"><span class="card-arrow" aria-hidden="true">↗</span><svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${a.title}"><title>${a.title}</title>${preview(id)}</svg><small>${id==='neuro'?a.title:a.caption}</small></button>`).join('');
+  $('activity-grid').innerHTML=Object.entries(activities).map(([id,a])=>`<button class="activity-card" type="button" data-activity="${id}" aria-label="${a.title}: ${a.caption}"><span class="card-arrow" aria-hidden="true">↗</span><svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${a.title}"><title>${a.title}</title>${preview(id)}</svg><small>${['neuro','jump'].includes(id)?a.title:a.caption}</small></button>`).join('');
   const cardGrid=$('activity-grid');
   let chooserPage=0;
-  const extraBooks=['glossy','machines','neuro'];
+  const extraBooks=['glossy','machines','neuro','jump'];
   const welcomeRow=app.querySelector('#home-view .welcome');
   welcomeRow.append($('first-games'),$('more-games'));
   function setChooserPage(page){
     chooserPage=page===1?1:0;
     for(const card of cardGrid.querySelectorAll('[data-activity]'))card.hidden=(extraBooks.includes(card.dataset.activity))!==(chooserPage===1);
     cardGrid.classList.toggle('extra-games',chooserPage===1);
-    cardGrid.setAttribute('aria-label',chooserPage?'More games: Glossy Blocks, Kids Assemble Exploring and Little Hands Neuro Gym':'Choose from six games');
+    cardGrid.setAttribute('aria-label',chooserPage?'Choose from four more games':'Choose from six games');
     $('more-games').hidden=chooserPage===1;$('more-games').disabled=false;$('more-games').title='Open more games';$('more-games-label').textContent='More games';
     $('first-games').hidden=chooserPage===0;$('first-games').disabled=false;$('first-games').title='Back to first games';
     $('card-page').textContent=chooserPage?'More games':'First six games';
@@ -1232,7 +1247,7 @@
     heading.textContent=title;
     heading.hidden=!title;
   }
-  function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
+  function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
   function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
   function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));$('game-mid-controls').insertBefore($('fullscreen'),playSettings);state.activity=id;state.paintMode=paintMode;app.dataset.view=id;syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
@@ -1248,6 +1263,7 @@
     $('art-tools').hidden=state.activity!=='brush';
     if(state.activity!=='glossy')glossy.leave();if(state.activity!=='machines')robots.leave();
     if(state.activity!=='neuro')neuroGym.leave();
+    if(state.activity!=='jump')monkeyClimb.leave();
     if(state.activity==='puzzle')picturePuzzle.start(state.age);else picturePuzzle.leave();
     state.erase=false;updateArtTools();
     scene.setAttribute('aria-label','Play area');
@@ -1271,6 +1287,16 @@
       artGeneration++;
       artState('ready');
       hint('Write or draw anywhere on the White Board.');
+      updateGameNavigation();
+      return;
+    }
+    if(state.activity==='jump'){
+      scene.replaceChildren();
+      $('item-progress-strip').hidden=true;
+      progress(0,0);
+      artGeneration++;
+      artState('ready');
+      monkeyClimb.start(state.age);
       updateGameNavigation();
       return;
     }
@@ -2222,6 +2248,7 @@
   });
   function stopDemo(){
     neuroGym.stopDemo();
+    monkeyClimb.stopDemo();
     closeStudioTours();
     picturePuzzle.stopDemo();
     cookies.stopDemo();
@@ -2277,6 +2304,7 @@
   }
   async function showMe(){
     if(state.activity==='neuro'){void neuroGym.playDemo();return;}
+    if(state.activity==='jump'){void monkeyClimb.playDemo();return;}
     if(onCookies()){cookies.demo();return;}
     if(onWhiteBoard()){
       if(app.hasAttribute('data-creative-studio'))studioFrame.contentWindow?.SaNaStudioDemo?.toggle();
@@ -2460,6 +2488,7 @@
   });
   $('show-me').addEventListener('click',event=>{
     if(state.activity==='neuro')void neuroGym.playDemo();
+    else if(state.activity==='jump')void monkeyClimb.playDemo();
     else if(app.hasAttribute('data-creative-studio'))toggleStudioTours();
     else if(window.SaNaTour?.isSample)void showMe();
     else window.SaNaTour?.launch(event.currentTarget);
@@ -2572,9 +2601,10 @@
   window.addEventListener('resize',scheduleFrameFit);window.visualViewport?.addEventListener('resize',scheduleFrameFit);window.addEventListener('orientationchange',scheduleFrameFit);
   window.addEventListener('pageshow',scheduleFrameFit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFrameFit();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();if(audio?.state==='running')audio.suspend().catch(()=>{});}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
-  window.addEventListener('pagehide',()=>{stopBubbles();cancelGesture();clearEffects();if(audio?.state==='running')audio.suspend().catch(()=>{});});
+  window.addEventListener('pagehide',()=>{monkeyClimb.pause();stopBubbles();cancelGesture();clearEffects();if(audio?.state==='running')audio.suspend().catch(()=>{});});
   app.addEventListener('sana-guide-open',()=>{
     stopDemo();
+    monkeyClimb.pause();
     if(state.activity==='machines')robots.cancel();
     if(state.activity==='glossy')glossy.cancel();
     cancelGesture();

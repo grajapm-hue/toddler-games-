@@ -1,0 +1,1179 @@
+'use strict';
+
+window.SaNaMonkeyClimb = {
+  mount({room,demoButton,hint,speak,stopSpeaking,demoState,soundEnabled,touchFeedback,isBlocked}) {
+    const canvas=room.querySelector('canvas');
+        const ctx = canvas.getContext('2d');
+
+        let width=1,height=1,pixelRatio=1;
+        function resizeCanvas(){
+          if(!canvas.clientWidth||!canvas.clientHeight)return;
+          width=canvas.clientWidth;
+          height=canvas.clientHeight;
+          pixelRatio=Math.min(2,window.devicePixelRatio||1);
+          canvas.width=Math.round(width*pixelRatio);
+          canvas.height=Math.round(height*pixelRatio);
+          fieldPointer=null;
+          centerCamera();
+        }
+        let audioCtx = null;
+        const tones=new Set();
+        function stopTones(){
+          for(const osc of tones)osc.stop();
+          tones.clear();
+        }
+        const masterVolume=.7;
+        function initAudio() {
+          if(!soundEnabled())return;
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) audioCtx = new AudioContextClass();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(()=>{});
+          }
+        }
+
+        function playTone(freq, type, duration, delay = 0, slideTo = null, volScale = 0.25) {
+          if (!soundEnabled() || !audioCtx ) return;
+          const now = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(masterVolume * volScale, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          tones.add(osc);
+          osc.onended=()=>{tones.delete(osc);osc.disconnect();gain.disconnect();};
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        }
+
+        function playStepSound() {
+          playTone(140 + Math.random() * 40, 'triangle', 0.07, 0, 90, 0.12);
+        }
+
+        function playClimbSound() {
+          playTone(220 + Math.random() * 50, 'sine', 0.08, 0, 290, 0.15);
+        }
+
+        function playEatingSound() {
+    playTone(520, 'triangle', 0.14, 0.08, 660, 0.28);
+    playTone(540, 'triangle', 0.14, 0.24, 680, 0.28);
+    playTone(720, 'triangle', 0.22, 0.40, 480, 0.30);
+    [587.33, 739.99, 880, 1174.66].forEach((n, i) => {
+    playTone(n, 'sine', 0.18, 0.55 + i * 0.07, null, 0.2);
+    });
+    }
+    function playJumpWhoosh() {
+    playTone(260, 'sine', 0.32, 0, 680, 0.25);
+    playTone(440, 'triangle', 0.25, 0.08, 820, 0.2);
+    }
+    function playTreeCrossedFanfare() {
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((n, i) => playTone(n, 'triangle', 0.22, i * 0.09, null, 0.24));
+    }
+    function playBirdChirp() {
+    if (!soundEnabled() || !audioCtx ) return;
+    const base = 1600 + Math.random() * 700;
+    playTone(base, 'sine', 0.08, 0, base * 1.25, 0.08);
+    playTone(base * 1.15, 'sine', 0.09, 0.11, base * 0.9, 0.08);
+    playTone(base * 1.3, 'sine', 0.11, 0.23, base * 1.45, 0.07);
+    }
+    const tiers = [];
+    const popups = [];
+    const confetti = [];
+    const touchRipples = [];
+    const TIER_WIDTH = 330;
+    const STEP_RISE = 95;
+    function createTier(index) {
+    const xStart = index * TIER_WIDTH;
+    const groundY = 520 - index * STEP_RISE;
+    const treeX = xStart + TIER_WIDTH * 0.55;
+    const treeHeight = 190 + (index % 3) * 18;
+    const bananaCount = index % 2 === 0 ? 10 : 5;
+    return {
+    index,
+    xStart,
+    xEnd: xStart + TIER_WIDTH,
+    groundY,
+    treeX,
+    treeHeight,
+    bananaCount,
+    bananasRemaining: bananaCount,
+    crossed: false
+    };
+    }
+    function populateWorld() {
+      for (let i = 0; i < 14; i++) {
+      tiers.push(createTier(i));
+      }
+
+    }
+    populateWorld();
+    // ==========================================
+    // MONKEY PLAYER STATE
+    // ==========================================
+    const monkey = {
+    x: tiers[0].treeX - 55,
+    y: tiers[0].groundY,
+    facing: 1,
+    state: 'idle',
+    climbingTreeIndex: -1,
+    harvest: null,
+    animPhase: 0,
+    stepSoundTimer: 0,
+    leapStartX: 0,
+    leapStartY: 0,
+    leapTargetX: 0,
+    leapTargetY: 0,
+    leapTargetTreeIndex: -1,
+    leapProgress: 0,
+    leapArcHeight: 0,
+    leapRate: 0
+    };
+    const initialMonkey={...monkey};
+    let treesCrossed = 0;
+    let bananasEaten = 0;
+    const treesCountEl=room.querySelector('[data-monkey-trees]');
+    const bananasCountEl=room.querySelector('[data-monkey-bananas]');
+    let camX = monkey.x - width * 0.28;
+    let camY = monkey.y - height * 0.65;
+    function ensureTiersAhead(currentIndex) {
+    while (tiers.length <= currentIndex + 10) {
+    tiers.push(createTier(tiers.length));
+    }
+    }
+    function getTierAtX(x) {
+    const idx = Math.max(0, Math.floor(x / TIER_WIDTH));
+    ensureTiersAhead(idx);
+    return tiers[idx];
+    }
+    function spawnConfetti(worldX, worldY) {
+    const colors = ['#ff6b6b', '#feca57', '#48dbfb', '#1dd1a1', '#ff9ff3', '#f368e0'];
+    for (let i = 0; i < 65; i++) {
+    confetti.push({
+    x: worldX,
+    y: worldY - 40,
+    vx: (Math.random() - 0.5) * 12,
+    vy: -Math.random() * 11 - 3,
+    size: 6 + Math.random() * 6,
+    color: colors[i % colors.length],
+    rot: Math.random() * Math.PI * 2,
+    vRot: (Math.random() - 0.5) * 0.3,
+    life: 1.0
+    });
+    }
+    }
+
+    function markTreeCrossed(tree,x,y) {
+      if(tree.crossed||tree.bananasRemaining>0)return;
+      tree.crossed=true;
+      treesCrossed++;
+      paintScore();
+      playTreeCrossedFanfare();
+      if(treesCrossed%5===0){
+        spawnConfetti(x,y);
+        popups.push({x,y:y-72,text:treesCrossed+' TREES!',color:'#ff6b6b',life:1.4});
+      }
+    }
+
+    function launchLeap(x,y,{treeIndex=-1,arc=68,rate=2.65}={}) {
+      initAudio();
+      playJumpWhoosh();
+      autoMove=null;
+      fieldPointer=null;
+      monkey.state='leap';
+      monkey.facing=Math.sign(x-monkey.x)||monkey.facing;
+      monkey.climbingTreeIndex=-1;
+      monkey.leapStartX=monkey.x;
+      monkey.leapStartY=monkey.y;
+      monkey.leapTargetX=x;
+      monkey.leapTargetY=y;
+      monkey.leapTargetTreeIndex=treeIndex;
+      monkey.leapProgress=0;
+      monkey.leapArcHeight=arc;
+      monkey.leapRate=rate;
+    }
+
+    function triggerDirectTreeLeap() {
+      const sourceTree=treeReadyToJump();
+      if(!sourceTree)return false;
+      ensureTiersAhead(sourceTree.index);
+      const next=tiers[sourceTree.index+1];
+      markTreeCrossed(sourceTree,monkey.x,monkey.y);
+      const landing=next.bananasRemaining ? bananaPickupHeight(next)+15 : canopyHeight(next);
+      launchLeap(next.treeX,landing,{treeIndex:next.index,arc:135,rate:1.9});
+      return true;
+    }
+
+    function jumpFromInput(direction=0,drop=false) {
+      if(monkey.harvest||monkey.state==='leap')return false;
+      if(!drop&&triggerDirectTreeLeap())return true;
+      if(monkey.climbingTreeIndex>=0)return false;
+      const current=getTierAtX(monkey.x);
+      const forward=Math.sign(direction)||monkey.facing||1;
+      let x=Math.max(35,monkey.x+forward*86);
+      if(forward>0&&current.xEnd-monkey.x<112)x=Math.max(x,current.xEnd+42);
+      if(drop)x=Math.max(35,Math.min(x,current.xStart-bankLength-9));
+      const landingY=groundHeightAt(x);
+      launchLeap(x,landingY,{arc:drop?48:landingY<monkey.y?93:68});
+      return true;
+    }
+
+    function descendStep() {
+      if(monkey.harvest||monkey.state==='leap'||monkey.climbingTreeIndex>=0)return;
+      const tier=getTierAtX(monkey.x);
+      if(tier.index>0&&monkey.x-tier.xStart<56)jumpFromInput(-1,true);
+    }
+
+    function finishLeap() {
+      monkey.x=monkey.leapTargetX;
+      monkey.y=monkey.leapTargetY;
+      monkey.climbingTreeIndex=monkey.leapTargetTreeIndex;
+      const targetTree=tiers[monkey.climbingTreeIndex];
+      monkey.state=targetTree?'climb':'idle';
+      if(targetTree?.bananasRemaining)autoMove={x:targetTree.treeX,treeIndex:targetTree.index};
+      if(!targetTree){
+        const before=getTierAtX(monkey.leapStartX),after=getTierAtX(monkey.x);
+        if(after.index>before.index)markTreeCrossed(before,monkey.x,monkey.y);
+      }
+    }
+
+
+
+    const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+    const profiles={
+      2:{walk:155,climb:145,reach:47},
+      3:{walk:175,climb:160,reach:44},
+      4:{walk:200,climb:180,reach:40},
+      5:{walk:225,climb:200,reach:37}
+    };
+    let age=2,demoSession=null,active=false;
+
+    const keyDirections=new Map([
+      ['arrowleft','left'],['a','left'],['numpad4','left'],
+      ['arrowright','right'],['d','right'],['numpad6','right'],
+      ['arrowup','up'],['w','up'],['numpad8','up'],
+      ['arrowdown','down'],['s','down'],['numpad2','down']
+    ]);
+    const keys=new Set();
+    let fieldPointer=null,lastTap=null,autoMove=null;
+    const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
+    const playerCanMove=()=>active&&room.dataset.monkeyArt==='ready'&&!demoSession&&!isBlocked();
+    function keyId(event){
+      const code=event.code.toLowerCase();
+      return keyDirections.has(code)?code:event.key.toLowerCase();
+    }
+    function heldDirections(){
+      return new Set([...keys].map(key=>keyDirections.get(key)));
+    }
+    function horizontalDirection(directions){
+      return Number(directions.has('right'))-Number(directions.has('left'));
+    }
+    function pressUp() {
+      const tree=getTierAtX(monkey.x);
+      const canClimb=monkey.climbingTreeIndex>=0||Math.abs(monkey.x-tree.treeX)<profiles[age].reach;
+      if(treeReadyToJump()||!canClimb)jumpFromInput(horizontalDirection(heldDirections()));
+    }
+    function clearInputs() {
+      keys.clear();
+      fieldPointer=null;
+      lastTap=null;
+      autoMove=null;
+    }
+    window.addEventListener('keydown',event=>{
+      if(event.defaultPrevented||!playerCanMove()||event.target.closest?.('input,select,textarea,[contenteditable="true"]')||event.altKey||event.ctrlKey||event.metaKey)return;
+      const key=keyId(event),dir=keyDirections.get(key);
+      if(dir){
+        event.preventDefault();
+        initAudio();
+        autoMove=null;
+        if(!event.repeat&&!keys.has(key)){
+          if(dir==='up')pressUp();
+          if(dir==='down')descendStep();
+        }
+        keys.add(key);
+      }else if((key===' '||key==='enter')&&!event.target.closest?.(interactive)){
+        event.preventDefault();
+        if(!event.repeat)jumpFromInput(horizontalDirection(heldDirections()));
+      }
+    });
+    window.addEventListener('keyup',event=>keys.delete(keyId(event)));
+
+
+    window.addEventListener('blur',()=>{if(!demoSession)clearInputs();});
+    document.addEventListener('visibilitychange',()=>{
+      if(!active||!document.hidden)return;
+      finishDemo();
+      clearInputs();
+      stopTones();
+    });
+    function fieldPoint({clientX,clientY}) {
+      const rect=canvas.getBoundingClientRect();
+      return {x:clientX-rect.left,y:clientY-rect.top};
+    }
+    function moveToTree(tree) {
+      if(monkey.harvest)return;
+      const ready=treeReadyToJump();
+      if(ready&&tree.index===ready.index+1){
+        triggerDirectTreeLeap();
+        return;
+      }
+      autoMove={x:tree.treeX,treeIndex:tree.index};
+    }
+    function activatePoint(point) {
+      if(monkey.state==='leap')return;
+      const worldX=point.x+camX, worldY=point.y+camY;
+      const tree=getTierAtX(worldX);
+      const {tall,wide}=plantSize(tree);
+      const nearTree=Math.abs(worldX-tree.treeX)<=wide*.52
+        && worldY>=tree.groundY-tall-6 && worldY<=tree.groundY+32;
+      if(nearTree)moveToTree(tree);
+      else autoMove={x:Math.max(35,worldX)};
+    }
+    canvas.addEventListener('pointerdown',event=>{
+      if(!playerCanMove()||fieldPointer||event.button!==0)return;
+      initAudio();
+      const point=fieldPoint(event);
+      if(touchFeedback())touchRipples.push({...point,r:8,alpha:.9});
+      fieldPointer={...point,id:event.pointerId,time:performance.now(),dragged:false};
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove',event=>{
+      if(fieldPointer?.id!==event.pointerId)return;
+      const point=fieldPoint(event);
+      if(Math.hypot(point.x-fieldPointer.x,point.y-fieldPointer.y)>7)fieldPointer.dragged=true;
+      Object.assign(fieldPointer,point);
+    });
+    function commitTap(point,now=performance.now()) {
+      if(lastTap&&now-lastTap.time<350&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<65){
+        lastTap=null;
+        const diff=point.x+camX-monkey.x;
+        if(jumpFromInput(Math.abs(diff)>20?Math.sign(diff):0))return;
+      }
+      lastTap={...point,time:now};
+      activatePoint(point);
+    }
+
+
+    canvas.addEventListener('pointerup',event=>{
+      if(fieldPointer?.id!==event.pointerId)return;
+      const pointer=fieldPointer;
+      fieldPointer=null;
+      if(pointer.dragged||performance.now()-pointer.time>210||!playerCanMove())return;
+      commitTap(fieldPoint(event));
+    });
+    for(const type of ['pointercancel','lostpointercapture']){
+      canvas.addEventListener(type,event=>{
+        if(fieldPointer?.id===event.pointerId)fieldPointer=null;
+      });
+    }
+    canvas.addEventListener('wheel',event=>{
+      if(!playerCanMove()||event.ctrlKey||event.metaKey)return;
+      event.preventDefault();
+      if(monkey.state==='leap')return;
+      const dx=event.shiftKey?event.deltaY||event.deltaX:event.deltaX;
+      const dy=event.shiftKey?0:event.deltaY;
+      if(Math.abs(dx)>Math.abs(dy)){
+        const step=Math.max(28,Math.min(110,Math.abs(dx)*(event.deltaMode?12:1)));
+        const start=autoMove?.treeIndex===undefined&&autoMove?.x!==undefined?autoMove.x:monkey.x;
+        autoMove={x:Math.max(monkey.x-220,Math.min(monkey.x+220,start+Math.sign(dx)*step),35)};
+      }else if(dy<0){
+        const tree=tiers[monkey.climbingTreeIndex]||getTierAtX(monkey.x);
+        moveToTree(tree);
+      }else if(dy>0&&monkey.climbingTreeIndex>=0) {
+        autoMove={descend:true};
+      }
+    },{passive:false});
+    function autoDirection() {
+      if(!autoMove)return {dx:0,dy:0};
+      const {x,treeIndex,descend}=autoMove;
+      if(descend){
+        if(monkey.climbingTreeIndex>=0)return {dx:0,dy:1};
+      }else if(treeIndex!==undefined&&monkey.climbingTreeIndex===treeIndex){
+        const tree=tiers[treeIndex];
+        if(monkey.y>canopyHeight(tree))return {dx:0,dy:-1};
+      }else{
+        const diff=x-monkey.x;
+        const arrival=treeIndex===undefined?6:Math.min(16,profiles[age].reach/2);
+        if(Math.abs(diff)>arrival)return {dx:Math.sign(diff),dy:0};
+        if(treeIndex!==undefined)return {dx:0,dy:-1};
+      }
+      autoMove=null;
+      return {dx:0,dy:0};
+    }
+    function getCombinedDirection() {
+      const directions=heldDirections();
+      if(directions.size)return {
+        dx:horizontalDirection(directions),
+        dy:Number(directions.has('down'))-Number(directions.has('up'))
+      };
+      if(fieldPointer&&(fieldPointer.dragged||performance.now()-fieldPointer.time>150)){
+        autoMove=null;
+        const diffX=fieldPointer.x-(monkey.x-camX);
+        const diffY=fieldPointer.y-(monkey.y-35-camY);
+        return {dx:Math.abs(diffX)>22?Math.sign(diffX):0,dy:Math.abs(diffY)>24?Math.sign(diffY):0};
+      }
+      return autoDirection();
+    }
+
+
+
+    function treeReadyToJump() {
+      if(monkey.harvest||monkey.state==='leap'||monkey.climbingTreeIndex<0)return null;
+      const tree=tiers[monkey.climbingTreeIndex];
+      return tree.bananasRemaining===0&&monkey.y<=tree.groundY-tree.treeHeight*.6?tree:null;
+    }
+    let lastGuide='';
+    function say(text,animate=false) {
+      if(text===lastGuide)return;
+      lastGuide=text;
+      hint(text);
+      if(animate&&demoSession)speak(text);
+    }
+    function syncControls() {
+      const ready=Boolean(treeReadyToJump());
+      if(!active||room.dataset.monkeyArt!=='ready'||demoSession||isBlocked())return;
+      if(monkey.state==='leap')say(monkey.leapTargetTreeIndex>=0?'Here comes the next tree!':'SaNa is jumping!');
+      else if(monkey.harvest?.stage==='grasp')say('SaNa grabbed the bananas!');
+      else if(monkey.harvest?.stage==='carry')say('SaNa is carrying the bananas to the top.');
+      else if(monkey.harvest?.stage==='eat')say('SaNa is eating at the treetop.');
+      else if(ready)say('Press Up or double-tap to jump to the next tree.');
+      else if(monkey.climbingTreeIndex>=0)say('Climb to the bananas.');
+      else {
+        const tree=getTierAtX(monkey.x);
+        const distance=tree.treeX-monkey.x;
+        if(Math.abs(distance)<profiles[age].reach)say('Tap the tree, press Up, or scroll up to climb.');
+        else say(autoMove?.treeIndex!==undefined?'Walking to the banana tree…':'Tap a tree, or use the arrows. Up jumps.');
+      }
+    }
+    function paintScore() {
+      treesCountEl.textContent=String(treesCrossed);
+      bananasCountEl.textContent=String(bananasEaten);
+    }
+    const worldLists={tiers,popups,confetti,touchRipples};
+    function resetRound() {
+      clearInputs();
+      stopTones();
+      for(const list of Object.values(worldLists))list.length=0;
+      populateWorld();
+      Object.assign(monkey,initialMonkey);
+      treesCrossed=bananasEaten=0;
+      centerCamera();
+      paintScore();
+      syncControls();
+    }
+    function centerCamera() {
+      camX=monkey.x-width*.28;
+      camY=monkey.y-height*.65;
+    }
+    function saveRound() {
+      return structuredClone({
+        monkey,worldLists,treesCrossed,bananasEaten,width,height,camX,camY
+      });
+    }
+    function restoreRound(snapshot) {
+      Object.assign(monkey,snapshot.monkey);
+      for(const [key,list] of Object.entries(worldLists)){
+        list.length=0;
+        for(const item of snapshot.worldLists[key])list.push(item);
+      }
+      treesCrossed=snapshot.treesCrossed;
+      bananasEaten=snapshot.bananasEaten;
+      if(width===snapshot.width&&height===snapshot.height){
+        camX=snapshot.camX;camY=snapshot.camY;
+      }else centerCamera();
+      paintScore();
+      syncControls();
+    }
+    function finishDemo() {
+      const current=demoSession;
+      if(!current)return;
+      demoSession=null;
+      current.motion.stop();
+      clearInputs();
+      stopTones();
+      demoState(false);
+      stopSpeaking();
+      restoreRound(current.snapshot);
+    }
+    async function guideHand(session,targetPoint,text) {
+      say(text,true);
+      const origin=session.last;
+      const move=await session.motion.animate(540,fraction=>{
+        const t=fraction*fraction*(3-2*fraction);
+        const target=targetPoint();
+        session.last={x:origin.x+(target.x-origin.x)*t,y:origin.y+(target.y-origin.y)*t-15*Math.sin(Math.PI*t)};
+        session.motion.point(session.last);
+      });
+      if(!move||!await session.motion.pause(160))return false;
+      session.last=targetPoint();
+      session.motion.press(session.last);
+      return true;
+    }
+    async function waitDemo(session,condition,max=4200) {
+      const deadline=performance.now()+max;
+      while(!condition()&&performance.now()<deadline){
+        if(!await session.motion.pause(45))return false;
+      }
+      return !session.motion.signal.aborted&&condition();
+    }
+    async function showDemo() {
+      if(demoSession){finishDemo();return;}
+      if(!playerCanMove())return;
+      const motion=SaNaDemoMotion.start('monkey-climb');
+      const session={motion,snapshot:saveRound(),last:SaNaDemoMotion.center(demoButton)};
+      demoSession=session;
+      demoState(true);
+      resetRound();
+      initAudio();
+      motion.point(session.last);
+      try{
+        const targetTree=()=>{
+          const tree=tiers[0],rect=canvas.getBoundingClientRect();
+          return {x:rect.left+tree.treeX-camX,y:rect.top+Math.max(10,Math.min(height-10,tree.groundY-tree.treeHeight*.53-camY))};
+        };
+        if(!await guideHand(session,targetTree,'Tap the banana tree to walk over and climb.'))return;
+        const point=targetTree();
+        activatePoint(fieldPoint({clientX:point.x,clientY:point.y}));
+        if(!await waitDemo(session,()=>Boolean(monkey.harvest)))return;
+        say('SaNa’s fingers reach the bananas and pick them.',true);
+        if(!await waitDemo(session,()=>monkey.harvest?.stage==='eat'))return;
+        say('SaNa eats the banana at the top.',true);
+        if(!await waitDemo(session,()=>Boolean(treeReadyToJump())))return;
+        const jumpSpot=()=>{
+          const tree=treeReadyToJump(),rect=canvas.getBoundingClientRect();
+          return {x:rect.left+tree.treeX-camX,y:rect.top+Math.min(height-14,Math.max(14,canopyHeight(tree)-camY+18))};
+        };
+        if(!await guideHand(session,jumpSpot,'Double-tap the playfield to jump.'))return;
+        const tap=jumpSpot();
+        commitTap(fieldPoint({clientX:tap.x,clientY:tap.y}));
+        if(!await motion.pause(160))return;
+        motion.press(tap);
+        commitTap(fieldPoint({clientX:tap.x,clientY:tap.y}));
+        if(!await waitDemo(session,()=>bananasEaten>tiers[0].bananaCount&&Boolean(treeReadyToJump())))return;
+        say('You crossed a tree and collected more bananas!',true);
+        await motion.pause(1400);
+      }finally{
+        if(demoSession===session)finishDemo();
+      }
+    }
+    document.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&demoSession){event.preventDefault();finishDemo();}
+    });
+
+    function beginBananaPickup(tree) {
+      if(!tree.bananasRemaining||monkey.harvest)return;
+      const count=tree.bananasRemaining;
+      monkey.y=bananaPickupHeight(tree);
+      monkey.harvest={stage:'grasp',remaining:.26,count};
+      tree.bananasRemaining=0;
+      bananasEaten+=count;
+      paintScore();
+      playTone(510,'sine',.14,0,850,.22);
+    }
+
+    function updateBananaPickup(dt) {
+      const harvest=monkey.harvest;
+      if(!harvest)return false;
+      if(harvest.stage==='carry'){
+        const tree=tiers[monkey.climbingTreeIndex];
+        const top=canopyHeight(tree);
+        monkey.y=Math.max(top,monkey.y-Math.max(profiles[age].climb,165)*dt);
+        monkey.animPhase+=12*dt;
+        if(monkey.y===top){
+          harvest.stage='eat';
+          harvest.remaining=.9;
+          monkey.state='eat';
+          playEatingSound();
+          popups.push({x:tree.treeX+44,y:monkey.y-78,text:'+'+harvest.count,color:'#f9ca24',life:1.3});
+        }
+        return true;
+      }
+      harvest.remaining-=dt;
+      if(harvest.remaining<=0){
+        if(harvest.stage==='grasp')harvest.stage='carry';
+        else{
+          monkey.harvest=null;
+          monkey.state='climb';
+          autoMove=null;
+        }
+      }
+      return true;
+    }
+
+
+
+    function update(dt) {
+    for (let i = touchRipples.length - 1; i >= 0; i--) {
+    touchRipples[i].r += 90 * dt;
+    touchRipples[i].alpha -= 1.8 * dt;
+    if (touchRipples[i].alpha <= 0) touchRipples.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+    popups[i].y -= 48 * dt;
+    popups[i].life -= dt;
+    if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+    for (let i = confetti.length - 1; i >= 0; i--) {
+    const c = confetti[i];
+    c.x += c.vx;
+    c.y += c.vy;
+    c.vy += 0.35;
+    c.rot += c.vRot;
+    c.life -= 0.014;
+    if (c.life <= 0) confetti.splice(i, 1);
+    }
+    if (monkey.state === 'leap') {
+    monkey.leapProgress=Math.min(1,monkey.leapProgress+dt*monkey.leapRate);
+    monkey.animPhase += dt * 14;
+    if (monkey.leapProgress >= 1) {
+    finishLeap();
+    } else {
+    const t = monkey.leapProgress;
+    monkey.x = monkey.leapStartX + (monkey.leapTargetX - monkey.leapStartX) * t;
+    const linearY = monkey.leapStartY + (monkey.leapTargetY - monkey.leapStartY) * t;
+    const arcHeight=monkey.leapArcHeight*Math.sin(t*Math.PI);
+    const jumpY=linearY-arcHeight;
+    monkey.y=monkey.leapTargetTreeIndex<0?Math.min(jumpY,groundHeightAt(monkey.x)):jumpY;
+    }
+    camX += ((monkey.x - width * 0.32) - camX) * 6 * dt;
+    camY += ((monkey.y - height * 0.60) - camY) * 6 * dt;
+    return;
+    }
+    if (updateBananaPickup(dt)) {
+    camX += ((monkey.x - width * .28) - camX) * Math.min(1, dt * 5.5);
+    camY += ((monkey.y - height * .65) - camY) * Math.min(1, dt * 5.5);
+    return;
+    }
+    const { dx, dy } = getCombinedDirection();
+    const {walk:WALK_SPEED,climb:CLIMB_SPEED,reach}=profiles[age];
+    if (monkey.climbingTreeIndex >= 0) {
+    const tree = tiers[monkey.climbingTreeIndex];
+    const treeTopY = canopyHeight(tree);
+    if (dy < 0) {
+    const nextY=monkey.y-CLIMB_SPEED*dt;
+    const touching=tree.bananasRemaining>0 && monkey.y>=bananaPickupHeight(tree) && nextY<=bananaPickupHeight(tree);
+    if(touching)beginBananaPickup(tree);
+    else monkey.y=Math.max(treeTopY,nextY);
+    monkey.animPhase+=dt*12;
+    monkey.stepSoundTimer -= dt;
+    if (monkey.stepSoundTimer <= 0) {
+    playClimbSound();
+    monkey.stepSoundTimer = 0.24;
+    }
+    } else if (dy > 0) {
+    monkey.y += CLIMB_SPEED * dt;
+    monkey.animPhase += dt * 12;
+    monkey.stepSoundTimer -= dt;
+    if (monkey.stepSoundTimer <= 0) {
+    playClimbSound();
+    monkey.stepSoundTimer = 0.24;
+    }
+    if (monkey.y >= tree.groundY) {
+    monkey.y = tree.groundY;
+    monkey.climbingTreeIndex = -1;
+    monkey.state = 'idle';
+    }
+    } else if (dx !== 0) {
+    if (monkey.y >= tree.groundY - 26) {
+    monkey.y = tree.groundY;
+    monkey.climbingTreeIndex = -1;
+    monkey.state = 'walk';
+    } else {
+    monkey.y += CLIMB_SPEED * 1.15 * dt;
+    monkey.animPhase += dt * 12;
+    if (monkey.y >= tree.groundY) {
+    monkey.y = tree.groundY;
+    monkey.climbingTreeIndex = -1;
+    monkey.state = 'walk';
+    }
+    }
+    }
+    } else {
+    const currentTier = getTierAtX(monkey.x);
+    if (dy < 0 && Math.abs(monkey.x - currentTier.treeX) < reach) {
+    monkey.x = currentTier.treeX;
+    monkey.climbingTreeIndex = currentTier.index;
+    monkey.state = 'climb';
+    monkey.y -= CLIMB_SPEED * dt;
+    playClimbSound();
+    } else if (dx !== 0) {
+    monkey.facing = dx > 0 ? 1 : -1;
+    monkey.state = 'walk';
+    monkey.animPhase += dt * 13;
+    monkey.stepSoundTimer -= dt;
+    if (monkey.stepSoundTimer <= 0) {
+    playStepSound();
+    monkey.stepSoundTimer = 0.26;
+    }
+    let nextX = monkey.x + dx * WALK_SPEED * dt;
+    if (nextX < 35) nextX = 35;
+    const nextTier = getTierAtX(nextX);
+    if(nextTier.index>currentTier.index)markTreeCrossed(currentTier,nextX,nextTier.groundY);
+    monkey.x = nextX;
+    monkey.y=groundHeightAt(nextX,nextTier);
+    } else {
+    monkey.state = 'idle';
+    monkey.y=groundHeightAt(monkey.x,currentTier);
+    }
+    }
+    const targetCamX = monkey.x - width * 0.28;
+    const targetCamY = monkey.y - height * 0.65;
+    camX += (targetCamX - camX) * Math.min(1, dt * 5.5);
+    camY += (targetCamY - camY) * Math.min(1, dt * 5.5);
+    }
+    // ==========================================
+    // RENDERING
+    // ==========================================
+
+    const artPath='./game-book-art/v375/jump-and-move/';
+    const artFiles={
+      jungle:'jungle.webp',
+      tree:'banana-plant.webp',
+      fruit:'banana-bunch.webp',
+      walk:'monkey-walk.webp',
+      climb:'monkey-climb.webp',
+      jump:'monkey-jump.webp',
+      eat:'monkey-eat.webp',
+      greenBank:'green-bank.webp',
+      flowerCoral:'flowers-coral.webp',
+      flowerGold:'flowers-gold.webp',
+      flowerOrchid:'flowers-orchid.webp',
+      butterflyAmber:'butterfly-amber.webp',
+      butterflyBlue:'butterfly-blue.webp',
+      birdUp:'bird-wings-up.webp',
+      birdLevel:'bird-wings-level.webp'
+    };
+    const art={};
+    let artPromise=null;
+    const available=image=>Boolean(image?.complete&&image.naturalWidth);
+    room.querySelector('[data-monkey-tree-icon]').src=artPath+artFiles.tree;
+    room.querySelector('[data-monkey-banana-icon]').src=artPath+artFiles.fruit;
+
+    function loadArt() {
+      if(artPromise)return artPromise;
+      room.dataset.monkeyArt='loading';
+      hint('Getting Monkey Climb ready…');
+      artPromise=Promise.all(Object.entries(artFiles).map(async ([id,file])=>{
+        const image=new Image();
+        image.src=artPath+file;
+        await image.decode();
+        art[id]=image;
+      })).then(()=>{
+        room.dataset.monkeyArt='ready';
+        if(active){
+          demoButton.disabled=false;
+          syncControls();
+        }
+      }).catch(()=>{
+        room.dataset.monkeyArt='error';
+        artPromise=null;
+        if(active)hint('The jungle pictures could not load. Tap Try again.');
+      });
+      return artPromise;
+    }
+
+    function drawBackground() {
+      if(!available(art.jungle)){
+        ctx.fillStyle='#263b25';
+        ctx.fillRect(0,0,width,height);
+        return;
+      }
+      const image=art.jungle,scale=Math.max(width/image.naturalWidth,height/image.naturalHeight);
+      const span=image.naturalWidth*scale,depth=image.naturalHeight*scale;
+      const scroll=camX*.17,tile=Math.floor(scroll/span);
+      const offset=tile*span-scroll;
+      const crop=Math.max(height-depth,Math.min(0,(height-depth)*.43+camY*.045));
+      for(let i=0;offset+i*span<width;i++){
+        const x=offset+i*span,flipped=(tile+i)%2!==0;
+        ctx.save();
+        ctx.translate(flipped?x+span:x,crop);
+        if(flipped)ctx.scale(-1,1);
+        ctx.drawImage(image,0,0,span+.7,depth);
+        ctx.restore();
+      }
+      const shade=ctx.createLinearGradient(0,0,0,height);
+      shade.addColorStop(0,'rgba(15,31,15,.05)');
+      shade.addColorStop(.68,'rgba(14,36,19,.14)');
+      shade.addColorStop(1,'rgba(12,32,17,.32)');
+      ctx.fillStyle=shade;
+      ctx.fillRect(0,0,width,height);
+    }
+
+
+    let sceneryTime=0;
+
+    function tickScenery(dt) {
+      if(!reducedMotion.matches)sceneryTime+=dt;
+    }
+
+    const flowers=['flowerCoral','flowerGold','flowerOrchid'];
+    const butterflies=['butterflyAmber','butterflyBlue'];
+
+    function drawFlowers({xStart,index},time) {
+      const anchors=[44,112,276];
+      for(let i=0;i<anchors.length;i++){
+        const sprite=art[flowers[(index+i)%flowers.length]];
+        if(!sprite||!available(sprite))continue;
+        const phase=index*.83+i*1.96;
+        const tall=38+(index*11+i*7)%17;
+        const wide=tall*sprite.naturalWidth/sprite.naturalHeight;
+        ctx.save();
+        const x=xStart+anchors[i];
+        ctx.translate(x,groundHeightAt(x));
+        ctx.rotate(Math.sin(time*1.45+phase)*.105);
+        ctx.drawImage(sprite,-wide*.5,-tall,wide,tall);
+        ctx.restore();
+      }
+    }
+
+    function drawButterflies({xStart,groundY,index},time) {
+      for(let i=0;i<2;i++){
+        const sprite=art[butterflies[(index+i)%2]];
+        if(!sprite||!available(sprite))continue;
+        const phase=time*(1.08+i*.18)+index*1.73+i*2.35;
+        const x=xStart+(i===0?76:278)+Math.sin(phase)*29;
+        const y=groundY-(i===0?126:190)+Math.cos(phase*1.28)*30+Math.sin(phase*2.5)*6;
+        const flap=.47+.53*(.5+.5*Math.cos(time*19+index*2+i*1.3));
+        const wide=38+i*5;
+        const tall=wide*sprite.naturalHeight/sprite.naturalWidth;
+        ctx.save();
+        ctx.translate(x,y);
+        ctx.rotate(Math.sin(phase+.5)*.36+(i===0?.36:-.46));
+        ctx.scale(flap,1);
+        ctx.drawImage(sprite,-wide/2,-tall/2,wide,tall);
+        ctx.restore();
+      }
+    }
+
+    function drawBirds(time) {
+      if(!art.birdUp||!available(art.birdUp)||!available(art.birdLevel))return;
+      const span=width+290;
+      const speed=Math.max(62,width/14);
+      const altitude=Math.min(123,height*.28);
+      for(let i=0;i<3;i++){
+        const distance=(span*.36+time*speed-i*72)%span;
+        const x=distance-125;
+        const y=altitude*(.69+i*.18)+Math.sin(time*1.7-i*.92)*7;
+        const flap=Math.cos(time*15-i*1.32);
+        const wingsUp=flap>.05;
+        const sprite=wingsUp?art.birdUp:art.birdLevel;
+        const wide=(64-i*6)*(wingsUp?.76:1);
+        const tall=wide*sprite.naturalHeight/sprite.naturalWidth;
+        ctx.save();
+        ctx.globalAlpha=.98-i*.025;
+        ctx.filter='brightness(1.46) saturate(1.15)';
+        ctx.translate(x,y);
+        ctx.rotate(Math.sin(time*1.7-i*.92)*.075);
+        ctx.drawImage(sprite,-wide*(wingsUp?.73:.56),-tall*(wingsUp?.67:.38),wide,tall);
+        ctx.restore();
+      }
+    }
+
+    const bankLength=136;
+
+    function groundHeightAt(x,tier=getTierAtX(x)) {
+      if(x<0){
+        const distance=-x;
+        return tier.groundY+.9*distance*distance/(distance+45);
+      }
+      const t=Math.max(0,Math.min(1,(x-tier.xEnd+bankLength)/bankLength));
+      return tier.groundY-STEP_RISE*t*t*(3-2*t);
+    }
+
+    let bankPattern;
+    function terrainPattern() {
+      if(!bankPattern&&art.greenBank&&available(art.greenBank)){
+        const texture=art.greenBank;
+        const tile=document.createElement('canvas');
+        const tileWidth=texture.naturalWidth,tileHeight=texture.naturalHeight;
+        tile.width=tileWidth*2;
+        tile.height=tileHeight*2;
+        const tileContext=tile.getContext('2d');
+        for(let row=0;row<2;row++){
+          for(let column=0;column<2;column++){
+            tileContext.setTransform(column?-1:1,0,0,row?-1:1,column*tile.width,row*tile.height);
+            tileContext.drawImage(texture,0,0);
+          }
+        }
+        bankPattern=ctx.createPattern(tile,'repeat');
+        bankPattern.setTransform(new DOMMatrix().scale(.66));
+      }
+      return bankPattern||'#435d27';
+    }
+
+    function drawBankGrass(left,right,bottom) {
+      const shades=['#33541c','#628637','#799940'];
+      for(let pass=0;pass<shades.length;pass++){
+        ctx.fillStyle=shades[pass];
+        ctx.beginPath();
+        for(let i=Math.ceil(left/7);i*7<right;i++){
+          const seed=(Math.abs(i*48271+2039*pass)%101)/101;
+          const x=i*7+seed*6;
+          const y=groundHeightAt(x)-1;
+          if(y>bottom+13||y<camY-8)continue;
+          const tall=1.7+seed*5.4;
+          const lean=(seed-.5)*10;
+          ctx.moveTo(x-2,y+2);
+          ctx.quadraticCurveTo(x+lean*.3,y-tall*.74,x+lean,y-tall);
+          ctx.quadraticCurveTo(x+1,y-tall*.38,x+3,y+2);
+        }
+        ctx.fill();
+      }
+    }
+
+    function drawTerrain() {
+      const left=camX-10,right=camX+width+10,bottom=camY+height+10;
+      const profile=new Path2D();
+      let y=groundHeightAt(left)-2;
+      profile.moveTo(left,y);
+      for(let x=Math.ceil(left/5)*5;x<right;x+=5){
+        y=groundHeightAt(x)-2;
+        profile.lineTo(x,y);
+      }
+      profile.lineTo(right,groundHeightAt(right)-2);
+      profile.lineTo(right,bottom+Math.max(height,500));
+      profile.lineTo(left,bottom+Math.max(height,500));
+      profile.closePath();
+      ctx.fillStyle=terrainPattern();
+      ctx.fill(profile);
+      const shade=ctx.createLinearGradient(0,camY,0,bottom);
+      shade.addColorStop(0,'rgba(18,35,15,0)');
+      shade.addColorStop(.6,'rgba(18,35,15,.045)');
+      shade.addColorStop(1,'rgba(10,28,14,.27)');
+      ctx.fillStyle=shade;
+      ctx.fill(profile);
+      drawBankGrass(left,right,bottom);
+    }
+
+    function plantSize(tree) {
+      const tall=tree.treeHeight+62;
+      const wide=tall*(art.tree.naturalWidth/art.tree.naturalHeight||.66);
+      return {tall,wide};
+    }
+
+
+    const climbSpriteHeight=112;
+    const climbSpriteWidth=climbSpriteHeight*331/500;
+    const climbAnchor={x:.84,y:.78};
+    const reachingFinger={x:.957,y:.035};
+    const bananaGrip={x:.22,y:.902};
+    const climbFingerOffset={
+      x:(reachingFinger.x-climbAnchor.x)*climbSpriteWidth,
+      y:(reachingFinger.y-climbAnchor.y)*climbSpriteHeight
+    };
+
+    function bananaBunch(tree) {
+      const {wide,tall}=plantSize(tree);
+      return {x:tree.treeX+3,y:tree.groundY-tall*.64,width:wide*.20,height:wide*.184};
+    }
+
+    function bananaGripPoint(tree) {
+      const fruit=bananaBunch(tree);
+      return {x:fruit.x+fruit.width*bananaGrip.x,y:fruit.y+fruit.height*bananaGrip.y};
+    }
+
+    function bananaPickupHeight(tree) {
+      return bananaGripPoint(tree).y-climbFingerOffset.y;
+    }
+
+    function canopyHeight(tree) {
+      return tree.groundY-plantSize(tree).tall*.70-16;
+    }
+
+    function renderedFingertip(tree,y=monkey.y) {
+      return {x:bananaGripPoint(tree).x,y:y+climbFingerOffset.y};
+    }
+
+    function drawHeldBananas(tree) {
+      const harvest=monkey.harvest;
+      if(!harvest||harvest.stage==='eat'||!available(art.fruit))return;
+      const fruit=bananaBunch(tree),finger=renderedFingertip(tree);
+      const travel=(bananaPickupHeight(tree)-monkey.y)/(bananaPickupHeight(tree)-canopyHeight(tree));
+      const scale=1-.24*Math.max(0,Math.min(1,travel));
+      ctx.drawImage(art.fruit,finger.x-fruit.width*bananaGrip.x*scale,
+        finger.y-fruit.height*bananaGrip.y*scale,fruit.width*scale,fruit.height*scale);
+    }
+
+
+
+    function drawBananaTree(tree) {
+      const {treeX,groundY,bananasRemaining}=tree;
+      const {tall,wide}=plantSize(tree);
+      const top=groundY-tall;
+      if(available(art.tree)){
+        ctx.save();
+        if(tree.index%2){ctx.translate(2*treeX,0);ctx.scale(-1,1);}
+        ctx.drawImage(art.tree,treeX-wide/2,top,wide,tall+1);
+        ctx.restore();
+      }
+      if(!bananasRemaining)return;
+      const fruit=art.fruit,bunch=bananaBunch(tree),startY=bunch.y,bunchWidth=bunch.width;
+      if(available(fruit)){
+        if(bananasRemaining>5)ctx.drawImage(fruit,treeX-bunchWidth*.93,startY+4,bunchWidth*.92,bunchWidth*.84);
+        ctx.drawImage(fruit,bunch.x,bunch.y,bunch.width,bunch.height);
+      }
+      const x=treeX+wide*.27,y=startY+12;
+      ctx.beginPath();
+      ctx.fillStyle='#ffec98';
+      ctx.strokeStyle='#6e4c20';
+      ctx.lineWidth=1.7;
+      ctx.arc(x,y,11,0,Math.PI*2);
+      ctx.fill();ctx.stroke();
+      ctx.font='850 13px system-ui,sans-serif';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.fillStyle='#452c15';
+      ctx.fillText(bananasRemaining,x,y+.6);
+    }
+
+    function drawMonkey() {
+      const pose=monkey.state==='leap'?'jump':monkey.state==='eat'?'eat':monkey.climbingTreeIndex>=0?'climb':'walk';
+      const image=art[pose];
+      if(!available(image))return;
+      const tall={walk:84,climb:climbSpriteHeight,jump:97,eat:102}[pose];
+      const wide=tall*image.naturalWidth/image.naturalHeight;
+      const walk=monkey.state==='walk';
+      const bob=walk?Math.abs(Math.sin(monkey.animPhase))*2.1:0;
+      const anchors={walk:[.52,.98],climb:[climbAnchor.x,climbAnchor.y],jump:[.50,.67],eat:[.65,.81]};
+      const [ax,ay]=anchors[pose];
+      if(pose==='walk'){
+        ctx.fillStyle='rgba(20,26,14,.33)';
+        ctx.beginPath();
+        ctx.ellipse(monkey.x+4,monkey.y+1,wide*.31,4,0,0,Math.PI*2);ctx.fill();
+      }
+      ctx.save();
+      const tree=tiers[monkey.climbingTreeIndex];
+      const x=pose==='climb'?renderedFingertip(tree).x-climbFingerOffset.x:monkey.x;
+      ctx.translate(x,monkey.y-bob);
+      ctx.scale(pose==='climb'||pose==='eat'?1:monkey.facing,1);
+      if(walk)ctx.rotate(Math.sin(monkey.animPhase)*.028);
+      if(pose==='jump')ctx.rotate((monkey.leapProgress-.5)*.27);
+      ctx.shadowColor='rgba(11,23,13,.55)';
+      ctx.shadowBlur=4;
+      ctx.shadowOffsetY=2;
+      ctx.drawImage(image,-wide*ax,-tall*ay,wide,tall);
+      ctx.restore();
+      if(pose==='climb')drawHeldBananas(tree);
+    }
+
+    function draw() {
+      ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+      drawBackground();
+      const time=reducedMotion.matches?0:sceneryTime;
+      drawBirds(time);
+      ctx.save();
+      ctx.translate(-camX,-camY);
+      const visible=tiers.filter(tier=>tier.xEnd>=camX-140&&tier.xStart<=camX+width+140);
+      drawTerrain();
+      for(const tier of visible)drawFlowers(tier,time);
+      for(const tier of visible)drawBananaTree(tier);
+      for(const tier of visible)drawButterflies(tier,time);
+      drawMonkey();
+
+
+    // Score Pop-ups
+    popups.forEach((p) => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, p.life);
+    ctx.font = '900 24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#2d3436';
+    ctx.lineWidth = 4;
+    ctx.strokeText(p.text, p.x, p.y);
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y);
+    ctx.restore();
+    });
+    // Confetti
+    confetti.forEach((c) => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, c.life);
+    ctx.translate(c.x, c.y);
+    ctx.rotate(c.rot);
+    ctx.fillStyle = c.color;
+    ctx.fillRect(-c.size / 2, -c.size / 2, c.size, c.size * 0.6);
+    ctx.restore();
+    });
+    ctx.restore();
+    // Touch Ripples
+    touchRipples.forEach((r) => {
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${r.alpha})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    });
+    }
+    new ResizeObserver(resizeCanvas).observe(canvas);
+    const retry=room.querySelector('[data-monkey-retry]');
+    retry.addEventListener('click',()=>void loadArt());
+
+    let frame=0,lastTime=0,birdTime=0;
+    function loop(now) {
+      const dt=Math.min(.05,(now-lastTime)/1000);
+      lastTime=now;
+      if(active&&!isBlocked()&&!document.hidden&&room.dataset.monkeyArt==='ready'){
+        update(dt);
+        tickScenery(dt);
+        if(soundEnabled()&&audioCtx?.state==='running'&&!demoSession){
+          birdTime+=dt;
+          if(birdTime>=3.6){
+            birdTime=0;
+            if(Math.random()<.65)playBirdChirp();
+          }
+        }
+        syncControls();
+        draw();
+      }
+      frame=requestAnimationFrame(loop);
+    }
+
+    function start(nextAge) {
+      finishDemo();
+      age=Object.hasOwn(profiles,nextAge)?Number(nextAge):2;
+      active=true;
+      room.hidden=false;
+      demoButton.disabled=room.dataset.monkeyArt!=='ready';
+      if(room.dataset.monkeyArt!=='ready')void loadArt();
+      resizeCanvas();
+      lastGuide='';
+      resetRound();
+      if(!frame){
+        lastTime=performance.now();
+        frame=requestAnimationFrame(loop);
+      }
+    }
+
+    function leave() {
+      if(!active)return;
+      active=false;
+      finishDemo();
+      clearInputs();
+      stopTones();
+      cancelAnimationFrame(frame);
+      frame=0;
+      birdTime=0;
+      room.hidden=true;
+    }
+
+    function pause() {
+      if(!active)return;
+      finishDemo();
+      clearInputs();
+      stopTones();
+    }
+
+    return {start,leave,pause,stopDemo:finishDemo,playDemo:showDemo};
+  }
+};
