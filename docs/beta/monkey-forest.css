@@ -500,3 +500,34 @@
   .forest-flier, .forest-flier img, .forest-swimmer, .forest-sip-ripple, .forest-visitor > span,
   #monkey-forest-scene[data-pose="rest"] .forest-monkey { animation: none; }
 }
+
+#monkey-demo-menu {
+  max-width: min(380px, calc(100% - 28px));
+  padding: clamp(12px, 3vw, 23px);
+  border: 2px solid #d7b86c;
+  border-radius: 16px;
+  background: #fff7df;
+  color: #173e35;
+  box-shadow: 0 8px 30px rgb(10 27 17 / 45%);
+  text-align: center;
+}
+
+#monkey-demo-menu::backdrop { background: rgb(14 32 22 / 53%); }
+
+#monkey-demo-menu h2 {
+  margin: 0 0 12px;
+  font-size: clamp(17px, 3vw, 25px);
+}
+
+.monkey-demo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-bottom: 11px;
+}
+
+#monkey-demo-menu button {
+  min-height: 42px;
+  margin-inline: auto;
+}

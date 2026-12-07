@@ -125,7 +125,7 @@
         ['Reach the Forest Pool', '[data-monkey-crossed]', 'At 15, 30, and 45 crossed trees, choose Play Forest Pool or Skip Pool. At the pool, use Drink, Rest, and Catch butterfly along the bottom. Choose Food Trail to explore or Skip to Bananas to return right away.'],
         ['Complete the Food Trail', '[data-forest-food-count]', 'Find figs, berries, nuts, or seeds. Ages 4 and 5 use a picture clue and look behind plants. Finish the trail to return to the Banana Canopy. At 45 trees, the next adventure begins at Level 1.'],
         ['Use the keyboard', [], 'In the Forest Pool and Food Trail, press Left or Right to choose a spot. Press Up, Enter, or Space to use it. The number pad arrows also work.'],
-        ['Watch a demo', required('#show-me'), 'Watch the hand demonstrate the current activity. Your progress stays ready to continue.']
+        ['Watch a demo', required('#show-me'), 'From the canopy, choose Full Tour to see all three checkpoints and the pool, or Forest Pool Demo to go straight to the pool. The demo returns to your game when it finishes.']
       ],
       tools: [
         ['Start a fresh climb', required('#again'), 'New returns SaNa to the first banana tree and resets the adventure scores.'],

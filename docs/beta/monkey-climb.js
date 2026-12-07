@@ -6,6 +6,9 @@ window.SaNaMonkeyClimb = {
     const levelClear=room.querySelector('.monkey-level-clear');
     const poolNext=room.querySelector('[data-monkey-pool-next]');
     const poolSkip=room.querySelector('[data-monkey-pool-skip]');
+    const demoMenu=room.querySelector('#monkey-demo-menu');
+    const poolControls=room.querySelector('.forest-pool-controls');
+    const forestSkip=room.querySelector('[data-forest-pool] [data-forest-action="skip"]');
     const levelTitle=room.querySelector('#monkey-level-title');
     const levelSummary=room.querySelector('[data-monkey-level-summary]');
     const goalEl=room.querySelector('[data-monkey-goal]');
@@ -14,7 +17,7 @@ window.SaNaMonkeyClimb = {
     let goal=treesPerLevel,phase='canopy',poolVisit=1,checkpointMove=null;
     const forest=window.SaNaMonkeyForest.mount({
       root:room.querySelector('#monkey-forest-scene'),
-      demoButton,hint,speak,stopSpeaking,demoState,isBlocked,
+      demoButton,hint,speak,stopSpeaking,demoState,isBlocked,inputLocked:()=>Boolean(demoSession),
       feedback:forestFeedback,returnToCanopy:resumeCanopy
     });
         const ctx = canvas.getContext('2d');
@@ -293,7 +296,8 @@ window.SaNaMonkeyClimb = {
     const keys=new Set();
     let fieldPointer=null,lastTap=null,autoMove=null;
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
-    const playerCanMove=()=>active&&phase==='canopy'&&room.dataset.monkeyArt==='ready'&&!demoSession&&!isBlocked();
+    const canStartDemo=()=>active&&room.dataset.monkeyArt==='ready'&&!isBlocked();
+    const playerCanMove=()=>phase==='canopy'&&canStartDemo()&&!demoSession&&!demoMenu.open;
     function keyId(event){
       const code=event.code.toLowerCase();
       return keyDirections.has(code)?code:event.key.toLowerCase();
@@ -495,22 +499,28 @@ window.SaNaMonkeyClimb = {
       canvas.hidden=value==='forest';
     }
 
-    function showLevelComplete() {
-      checkpointMove=autoMove;
-      clearInputs();
-      setPhase('clear');
+    function renderCheckpoint() {
       const level=goal/treesPerLevel;
       levelTitle.textContent='Level '+level+' Complete!';
       levelSummary.textContent='SaNa crossed '+treesCrossed+' banana trees.';
       poolSkip.textContent=goal===finalGoal?'Skip Pool · Start Again':'Skip Pool · Keep Climbing';
-      say(levelTitle.textContent+' Choose the pool or keep climbing.');
-      poolNext.focus({preventScroll:true});
+    }
+
+    function showLevelComplete() {
+      checkpointMove=autoMove;
+      clearInputs();
+      setPhase('clear');
+      renderCheckpoint();
+      if(!demoSession){
+        say(levelTitle.textContent+' Choose the pool or keep climbing.');
+        poolNext.focus({preventScroll:true});
+      }
     }
 
     function enterPool() {
       if(phase!=='clear'||isBlocked())return;
       setPhase('forest');
-      forest.start(age,poolVisit++);
+      forest.start(age,poolVisit++,{focus:!demoSession});
     }
 
     function resumeCanopy() {
@@ -531,8 +541,8 @@ window.SaNaMonkeyClimb = {
       canvas.focus({preventScroll:true});
     }
 
-    poolNext.addEventListener('click',enterPool);
-    poolSkip.addEventListener('click',resumeCanopy);
+    poolNext.addEventListener('click',()=>{if(!demoSession)enterPool();});
+    poolSkip.addEventListener('click',()=>{if(!demoSession)resumeCanopy();});
 
     function resetRound({keepTotals=false}={}) {
       forest.leave();
@@ -559,7 +569,7 @@ window.SaNaMonkeyClimb = {
     }
     function saveRound() {
       return structuredClone({
-        monkey,worldLists,treesCrossed,treesClimbed,bananasEaten,goal,poolVisit,width,height,camX,camY
+        monkey,worldLists,treesCrossed,treesClimbed,bananasEaten,goal,poolVisit,width,height,camX,camY,phase,autoMove,checkpointMove,lastGuide
       });
     }
     function restoreRound(snapshot) {
@@ -575,13 +585,19 @@ window.SaNaMonkeyClimb = {
       poolVisit=snapshot.poolVisit;
       treesClimbed=snapshot.treesClimbed;
       bananasEaten=snapshot.bananasEaten;
+      autoMove=snapshot.autoMove;
+      checkpointMove=snapshot.checkpointMove;
+      if(phase==='clear')renderCheckpoint();
       if(width===snapshot.width&&height===snapshot.height){
         camX=snapshot.camX;camY=snapshot.camY;
       }else centerCamera();
       paintScore();
+      lastGuide='';
+      if(snapshot.lastGuide)say(snapshot.lastGuide);
       syncControls();
     }
     function finishDemo() {
+      if(demoMenu.open)demoMenu.close();
       forest.stopDemo();
       const current=demoSession;
       if(!current)return;
@@ -591,7 +607,12 @@ window.SaNaMonkeyClimb = {
       stopTones();
       demoState(false);
       stopSpeaking();
+      const restoreFocus=room.contains(document.activeElement);
+      forest.leave();
+      setPhase(current.snapshot.phase);
+      resizeCanvas();
       restoreRound(current.snapshot);
+      if(active&&restoreFocus)demoButton.focus({preventScroll:true});
     }
     async function guideHand(session,targetPoint,text) {
       say(text,true);
@@ -614,47 +635,135 @@ window.SaNaMonkeyClimb = {
       }
       return !session.motion.signal.aborted&&condition();
     }
-    async function showDemo() {
-      if(phase==='forest'){await forest.showDemo();return;}
-      if(demoSession){finishDemo();return;}
-      if(!playerCanMove())return;
+    async function demoFirstClimb(session) {
+      const targetTree=()=>{
+        const tree=tiers[0],rect=canvas.getBoundingClientRect();
+        return {x:rect.left+tree.treeX-camX,y:rect.top+Math.max(10,Math.min(height-10,tree.groundY-tree.treeHeight*.53-camY))};
+      };
+      if(!await guideHand(session,targetTree,'Tap the banana tree to walk over and climb.'))return false;
+      const point=targetTree();
+      activatePoint(fieldPoint({clientX:point.x,clientY:point.y}));
+      if(!await waitDemo(session,()=>Boolean(monkey.harvest)))return false;
+      say('SaNa’s fingers reach the bananas and pick them.',true);
+      if(!await waitDemo(session,()=>monkey.harvest?.stage==='eat'))return false;
+      say('SaNa eats the banana at the top.',true);
+      if(!await waitDemo(session,()=>Boolean(treeReadyToJump())))return false;
+      const jumpSpot=()=>{
+        const tree=treeReadyToJump(),rect=canvas.getBoundingClientRect();
+        return {x:rect.left+tree.treeX-camX,y:rect.top+Math.min(height-14,Math.max(14,canopyHeight(tree)-camY+18))};
+      };
+      if(!await guideHand(session,jumpSpot,'Double-tap the playfield to jump.'))return false;
+      const tap=jumpSpot();
+      commitTap(fieldPoint({clientX:tap.x,clientY:tap.y}));
+      if(!await session.motion.pause(160))return false;
+      session.motion.press(tap);
+      commitTap(fieldPoint({clientX:tap.x,clientY:tap.y}));
+      return await waitDemo(session,()=>bananasEaten>tiers[0].bananaCount&&Boolean(treeReadyToJump()));
+    }
+
+    function demoCheckpoint(target) {
+      goal=target;
+      treesCrossed=target;
+      treesClimbed=target;
+      bananasEaten=0;
+      ensureTiersAhead(target);
+      for(const tree of tiers.slice(0,target)){
+        tree.crossed=true;
+        tree.bananasRemaining=0;
+        bananasEaten+=tree.bananaCount;
+      }
+      const nextTree=tiers[target];
+      Object.assign(monkey,initialMonkey,{
+        x:nextTree.treeX,y:bananaPickupHeight(nextTree)+15,state:'climb',climbingTreeIndex:target
+      });
+      autoMove={x:nextTree.treeX,treeIndex:target};
+      crossedCountEl.textContent=String(treesCrossed);
+      goalEl.textContent=String(goal);
+      paintScore();
+      centerCamera();
+      draw();
+      showLevelComplete();
+    }
+
+    async function demoForestPool(session,advance) {
+      const actions=[
+        ['drink','Tap Drink to watch SaNa sip from the pool.'],
+        ['rest','Tap Rest to see SaNa sleep on the rock.'],
+        ['butterfly','Tap Catch butterfly. SaNa raises a hand.'],
+        ['butterfly','Tap Release butterfly to let it fly again.']
+      ];
+      for(const [action,text] of actions){
+        const button=poolControls.querySelector('[data-forest-action="'+action+'"]');
+        if(!await guideHand(session,()=>SaNaDemoMotion.center(button),text))return false;
+        const landing=action==='butterfly'&&!forest.butterflyAtHand(true);
+        forest.demoPoolAction(action);
+        if(action==='butterfly'){
+          if(!await waitDemo(session,()=>forest.butterflyAtHand(landing)))return false;
+          if(!await session.motion.pause(850))return false;
+        }else if(!await session.motion.pause(1050))return false;
+      }
+      if(!await guideHand(session,()=>SaNaDemoMotion.center(forestSkip),'Tap Skip to Bananas to go back to climbing.'))return false;
+      if(advance)resumeCanopy();
+      return true;
+    }
+
+    async function runDemo(mode) {
+      if(!canStartDemo()||demoSession)return;
       const motion=SaNaDemoMotion.start('monkey-climb');
       const session={motion,snapshot:saveRound(),last:SaNaDemoMotion.center(demoButton)};
       demoSession=session;
       demoState(true);
       resetRound();
+      forest.preload();
       initAudio();
       motion.point(session.last);
       try{
-        const targetTree=()=>{
-          const tree=tiers[0],rect=canvas.getBoundingClientRect();
-          return {x:rect.left+tree.treeX-camX,y:rect.top+Math.max(10,Math.min(height-10,tree.groundY-tree.treeHeight*.53-camY))};
-        };
-        if(!await guideHand(session,targetTree,'Tap the banana tree to walk over and climb.'))return;
-        const point=targetTree();
-        activatePoint(fieldPoint({clientX:point.x,clientY:point.y}));
-        if(!await waitDemo(session,()=>Boolean(monkey.harvest)))return;
-        say('SaNa’s fingers reach the bananas and pick them.',true);
-        if(!await waitDemo(session,()=>monkey.harvest?.stage==='eat'))return;
-        say('SaNa eats the banana at the top.',true);
-        if(!await waitDemo(session,()=>Boolean(treeReadyToJump())))return;
-        const jumpSpot=()=>{
-          const tree=treeReadyToJump(),rect=canvas.getBoundingClientRect();
-          return {x:rect.left+tree.treeX-camX,y:rect.top+Math.min(height-14,Math.max(14,canopyHeight(tree)-camY+18))};
-        };
-        if(!await guideHand(session,jumpSpot,'Double-tap the playfield to jump.'))return;
-        const tap=jumpSpot();
-        commitTap(fieldPoint({clientX:tap.x,clientY:tap.y}));
-        if(!await motion.pause(160))return;
-        motion.press(tap);
-        commitTap(fieldPoint({clientX:tap.x,clientY:tap.y}));
-        if(!await waitDemo(session,()=>bananasEaten>tiers[0].bananaCount&&Boolean(treeReadyToJump())))return;
-        say('You crossed a tree and collected more bananas!',true);
-        await motion.pause(1400);
+        if(mode==='full'){
+          if(!await demoFirstClimb(session))return;
+          say('Here’s what happens at each of the three levels.',true);
+          if(!await motion.pause(720))return;
+          for(const target of [treesPerLevel,treesPerLevel*2,finalGoal]){
+            demoCheckpoint(target);
+            say('Level '+target/treesPerLevel+' complete after '+target+' trees.',true);
+            if(!await motion.pause(950))return;
+            const last=target===finalGoal;
+            const nextButton=last?poolNext:poolSkip;
+            const instruction=last?'Choose Play Forest Pool to take a break.':'Tap Skip Pool to keep climbing toward '+(target+treesPerLevel)+' trees.';
+            if(!await guideHand(session,()=>SaNaDemoMotion.center(nextButton),instruction))return;
+            if(last)enterPool();
+            else{
+              resumeCanopy();
+              if(!await motion.pause(620))return;
+            }
+          }
+        }else{
+          setPhase('forest');
+          forest.start(age,poolVisit,{focus:false});
+          say('Let’s visit the Forest Pool.',true);
+          if(!await motion.pause(650))return;
+        }
+        if(!await demoForestPool(session,mode==='full'))return;
+        say(mode==='full'?'After Level 3, a fresh round starts at Level 1.':'You can visit the pool at any completed level.',true);
+        await motion.pause(1000);
       }finally{
         if(demoSession===session)finishDemo();
       }
     }
+
+    function chooseDemo() {
+      if(demoSession){finishDemo();return;}
+      if(!canStartDemo())return;
+      if(phase==='forest'){void forest.showDemo();return;}
+      if(!demoMenu.open)demoMenu.showModal();
+    }
+
+    demoMenu.addEventListener('click',event=>{
+      const button=event.target.closest('[data-monkey-demo]');
+      if(!button)return;
+      demoMenu.close();
+      void runDemo(button.dataset.monkeyDemo);
+    });
+
     document.addEventListener('keydown',event=>{
       if(!active||event.key!=='Escape')return;
       if(demoSession||(phase==='forest'&&demoButton.getAttribute('aria-pressed')==='true')){
@@ -1318,7 +1427,7 @@ window.SaNaMonkeyClimb = {
     function loop(now) {
       const dt=Math.min(.05,(now-lastTime)/1000);
       lastTime=now;
-      if(active&&!isBlocked()&&!document.hidden&&room.dataset.monkeyArt==='ready'){
+      if(active&&!demoMenu.open&&!isBlocked()&&!document.hidden&&room.dataset.monkeyArt==='ready'){
         if(phase==='canopy'){
           update(dt);
           tickScenery(dt);
@@ -1375,6 +1484,6 @@ window.SaNaMonkeyClimb = {
       stopTones();
     }
 
-    return {start,leave,pause,stopDemo:finishDemo,playDemo:showDemo};
+    return {start,leave,pause,stopDemo:finishDemo,playDemo:chooseDemo};
   }
 };

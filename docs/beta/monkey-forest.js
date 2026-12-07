@@ -1,7 +1,7 @@
 'use strict';
 
 window.SaNaMonkeyForest = {
-  mount({root,demoButton,hint,speak,stopSpeaking,demoState,feedback,isBlocked,returnToCanopy}) {
+  mount({root,demoButton,hint,speak,stopSpeaking,demoState,feedback,isBlocked,inputLocked,returnToCanopy}) {
     const art='./game-book-art/v379/jump-and-move/';
     const existing='./game-book-art/v375/jump-and-move/';
     const wildlife='./game-book-art/v380/jump-and-move/';
@@ -255,7 +255,7 @@ window.SaNaMonkeyForest = {
       }
     }
 
-    function start(nextAge,nextCycle) {
+    function start(nextAge,nextCycle,{focus=true}={}) {
       stopDemo();
       stage='pool';
       age=Number(nextAge)||2;
@@ -278,7 +278,7 @@ window.SaNaMonkeyForest = {
       setButterfly(false);
       setActor('walk',11,85);
       say('Welcome to the Forest Pool. Drink, rest, or catch and release a butterfly.');
-      pool.querySelector('[data-forest-action="drink"]').focus({preventScroll:true});
+      if(focus)pool.querySelector('[data-forest-action="drink"]').focus({preventScroll:true});
     }
 
     function update(dt) {
@@ -290,7 +290,7 @@ window.SaNaMonkeyForest = {
 
     root.addEventListener('click',event=>{
       const button=event.target.closest('button[data-forest-action],button[data-forest-target]');
-      if(!stage||demo||isBlocked()||!button||button.hidden)return;
+      if(!stage||demo||isBlocked()||inputLocked()||!button||button.hidden)return;
       const action=button.dataset.forestAction||button.dataset.forestTarget;
       if(button.dataset.forestTarget){
         pool.querySelector('[data-forest-action="'+action+'"]')?.focus({preventScroll:true});
@@ -302,7 +302,7 @@ window.SaNaMonkeyForest = {
     });
 
     window.addEventListener('keydown',event=>{
-      if(!stage||root.hidden||demo||isBlocked()||event.defaultPrevented||event.ctrlKey||event.altKey||event.metaKey)return;
+      if(!stage||root.hidden||demo||isBlocked()||inputLocked()||event.defaultPrevented||event.ctrlKey||event.altKey||event.metaKey)return;
       const key=event.code.startsWith('Numpad')?event.code:event.key;
       if(key==='Escape')return;
       const actions=visibleActions();
@@ -386,6 +386,14 @@ window.SaNaMonkeyForest = {
       finishTime=0;
     }
 
-    return {start,update,leave,showDemo,stopDemo,preload};
+    function demoPoolAction(action) {
+      if(stage==='pool')poolAction(action);
+    }
+
+    function butterflyAtHand(expected) {
+      return !catchMotion&&landed===expected;
+    }
+
+    return {start,update,leave,showDemo,stopDemo,preload,demoPoolAction,butterflyAtHand};
   }
 };
