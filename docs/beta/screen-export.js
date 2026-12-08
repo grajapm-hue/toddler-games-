@@ -11,7 +11,7 @@
   const playing = () => Boolean(app && app.dataset.view !== 'home');
   const shell = '.topbar,.companion-bar,.activity-heading,.play-navigation,#play-version,#exit-play,'
     + '#playroom-fit-actions,.screen-export-trigger,#sana-immersive-notice,#vibration-toggle,'
-    + '#game-session-actions,#white-board-fullscreen,#white-board-haptics,[data-demo-motion]';
+    + '#game-session-actions,#white-board-fullscreen,#white-board-haptics,#guideBar,[data-demo-motion]';
   const title = () => playing() ? 'Print or save playroom' : studio ? 'Print or save drawing' : 'Print or save this page';
   const encoder = new TextEncoder();
   const printIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3"/><path d="M6 14h12v7H6zM17 11.5h1"/></svg>';

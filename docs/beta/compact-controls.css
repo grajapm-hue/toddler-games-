@@ -292,3 +292,64 @@
  }
  #app[data-creative-studio] #white-board-studio-tools{max-width:90px;font-size:11px}
 }
+
+/* Place game controls beside the shared guidance and actions while they fit. */
+#app[data-packed-controls] { grid-template-columns: minmax(0,1fr); }
+#app[data-packed-controls] > .companion-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  gap: 3px 6px;
+  padding: 3px 5px;
+}
+#app[data-packed-controls] > .companion-bar #hint {
+  flex: 1 0 min(100%, 290px);
+  min-width: 0;
+  margin: 0;
+}
+#app[data-packed-controls] > .companion-bar #game-session-actions { flex: none; }
+#app[data-packed-controls] > .companion-bar :is(#art-tools,#bubble-settings) {
+  flex: 0 1 auto;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #93aa88;
+  border-radius: 8px;
+  background: #f1f5e6eb;
+}
+#app[data-packed-controls] #activity-view {
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  grid-template-areas: "board";
+}
+#app[data-view="brush"][data-packed-controls] > .companion-bar #art-tools:not([hidden]) { flex-wrap: wrap; }
+#app[data-view="brush"][data-packed-controls] > .companion-bar #art-tools :is(#paint-tools,.brush-sizes,#brush-modes) {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+@media (max-width: 739px) {
+  #app[data-packed-controls] > .companion-bar #hint { flex-basis: min(100%, 145px); }
+  #app[data-packed-controls] > .companion-bar :is(#art-tools,#bubble-settings) { font-size: 12px; }
+}
+@media (max-width: 440px) {
+  #app.portrait[data-white-board] #game-mid-controls #white-board-haptics {
+    width: 30px !important;
+    min-width: 30px !important;
+  }
+  #app.portrait .play-navigation #white-board-haptics > span:last-child { display: none; }
+  #app.portrait .play-navigation #game-mid-controls {
+    min-width: 0;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 360px) {
+  #app[data-packed-controls] > .companion-bar #hint { flex-basis: min(100%, 95px); }
+  #app.portrait .play-navigation #white-board-haptics { display: none !important; }
+}

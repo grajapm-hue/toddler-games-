@@ -23,10 +23,17 @@
   };
   const colourTints=[['#f6e0dd','#b9877f'],['#f5e5d3','#b99a75'],['#f6f0d5','#baad72'],['#dfebd9','#8aa67a'],['#dcebf5','#7e9fb7'],['#e3e3f3','#9396b9'],['#ebe1f2','#a591b5'],['#f4e1eb','#b78fa3'],['#e9e0d7','#a58e79'],['#f8f5ed','#aaa699']];
   const normalSceneSizes=new Map();
-  function placeArtTools(root=app,immersive=root.classList.contains('immersive')){
-    const tools=root.querySelector('#art-tools'),mat=root.querySelector('.play-mat');
-    if(immersive)mat.insertBefore(tools,root.querySelector('#scene'));
-    else root.querySelector('#activity-view').insertBefore(tools,mat);
+  function placeGameTools(root=app,immersive=root.classList.contains('immersive')){
+    const tools=root.querySelector('#art-tools'),bubbles=root.querySelector('#bubble-settings');
+    const mat=root.querySelector('.play-mat'),room=root.querySelector('#activity-view'),companion=root.querySelector('.companion-bar');
+    const fit=root.classList.contains('playroom-fit');
+    const pack=!immersive&&!fit&&!root.classList.contains('short-play')&&['brush','bubbles'].includes(root.dataset.view);
+    root.toggleAttribute('data-packed-controls',pack);
+    const artHost=immersive?mat:pack&&root.dataset.view==='brush'?companion:room;
+    const artBefore=immersive?root.querySelector('#scene'):artHost===room?mat:null;
+    if(tools.parentElement!==artHost)artHost.insertBefore(tools,artBefore);
+    const bubbleHost=pack&&root.dataset.view==='bubbles'?companion:room;
+    if(bubbles.parentElement!==bubbleHost)bubbleHost.insertBefore(bubbles,bubbleHost===room?mat:null);
   }
   function normalSceneSize(){
     const key=[app.style.getPropertyValue('--frame-w'),app.style.getPropertyValue('--frame-h'),app.dataset.view,app.dataset.age,state.paintMode,state.bubbleMode].join('/');
@@ -35,7 +42,7 @@
     // Measure the existing normal CSS layout without changing the live game or its state.
     const copy=app.cloneNode(true);copy.classList.remove('immersive','rotated');copy.setAttribute('aria-hidden','true');copy.inert=true;
     copy.querySelector('#play-settings-panel').append(copy.querySelector('#vibration-toggle'));
-    placeArtTools(copy,false);
+    placeGameTools(copy,false);
     Object.assign(copy.style,{left:'-20000px',top:'0',transform:'none',visibility:'hidden',pointerEvents:'none'});document.body.appendChild(copy);
     const board=copy.querySelector('#scene'),size={width:board.clientWidth,height:board.clientHeight};copy.remove();normalSceneSizes.set(key,size);return size;
   }
@@ -636,7 +643,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v371';
+        frame.src='whiteboard-creative-studio.html?v399';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -1273,10 +1280,10 @@
     heading.textContent=title;
     heading.hidden=!title;
   }
-  function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
+  function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
   function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
-  function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));$('game-mid-controls').insertBefore($('fullscreen'),playSettings);state.activity=id;state.paintMode=paintMode;app.dataset.view=id;syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
+  function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));$('game-mid-controls').insertBefore($('fullscreen'),playSettings);state.activity=id;state.paintMode=paintMode;app.dataset.view=id;placeGameTools();syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
   function resetRound({nextPairSet=false}={}){
     roundSerial++;
     clearTimeout(slideAdvanceTimer);slideDoorAnimating=false;cancelCountAdvance();$('art-reward').hidden=true;stopBubbles();cancelGesture();clearEffects();state.done=false;state.selected=null;state.strokes=[];
@@ -2566,7 +2573,7 @@
     const availableW=Math.max(1,w-left-right),availableH=Math.max(1,h-top-bottom),width=availableW,height=availableH;
     const nextLeft=`${(visual?.offsetLeft||0)+left+availableW/2}px`,nextTop=`${(visual?.offsetTop||0)+top+availableH/2}px`,nextWidth=`${width}px`,nextHeight=`${height}px`;
     if(app.style.left===nextLeft&&app.style.top===nextTop&&app.style.getPropertyValue('--frame-w')===nextWidth&&app.style.getPropertyValue('--frame-h')===nextHeight)return;
-    cancelGesture();app.style.left=nextLeft;app.style.top=nextTop;app.style.setProperty('--frame-w',nextWidth);app.style.setProperty('--frame-h',nextHeight);app.classList.remove('rotated');app.classList.toggle('portrait',width<height);app.classList.toggle('compact',height<530);app.classList.toggle('narrow',width<740);app.classList.toggle('short-play',height<350);
+    cancelGesture();app.style.left=nextLeft;app.style.top=nextTop;app.style.setProperty('--frame-w',nextWidth);app.style.setProperty('--frame-h',nextHeight);app.classList.remove('rotated');app.classList.toggle('portrait',width<height);app.classList.toggle('compact',height<530);app.classList.toggle('narrow',width<740);app.classList.toggle('short-play',height<350);placeGameTools();
   }
   let fitRequest=0,fitSettleTimer=null;
   function scheduleFrameFit(){
@@ -2599,7 +2606,7 @@
     cancelGesture();cookies.cancelDrag();finishBoardStroke();app.classList.toggle('immersive',active);
     (active&&state.activity!=='neuro'?app.querySelector('.play-mat'):normalActionBar).append(sessionActions);
     updateWhiteBoard();
-    placeArtTools(app,active);
+    placeGameTools(app,active);
     if(active)app.querySelector('.play-mat').append($('vibration-toggle'));
     else if(state.activity)$('play-settings-panel').append($('vibration-toggle'));
     playSettings.open=false;
@@ -2627,6 +2634,7 @@
     finishBoardStroke();
     playSettings.open=false;
     app.classList.toggle('playroom-fit',active);
+    placeGameTools();
     refreshSceneTextTabs();
     (active?exitFitButton:fitPlayroomButton).focus({preventScroll:true});
   }
