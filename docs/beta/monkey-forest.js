@@ -1,6 +1,45 @@
 'use strict';
 
+const birdFlightDuration=2700;
+
+function makeBirdFlight(width,height,x,y,wingspan) {
+  const direction=x<width/2?1:-1;
+  const clearance=direction===1?width-x:x;
+  const sweep=Math.max(0,Math.min(width*.72,clearance-wingspan*.62));
+  const dip=Math.max(0,Math.min(height*.29,height-y-wingspan*.58));
+  const sky=-y-wingspan;
+  const loopStart=.27;
+  const loopEnd=.75;
+
+  function position(progress) {
+    if(progress<loopStart){
+      const t=progress/loopStart;
+      // Sink into the bottom of the loop with outward momentum.
+      return {x:sweep*.32*t*t,y:dip*t*t*(3-2*t)};
+    }
+    if(progress<loopEnd){
+      const angle=(progress-loopStart)/(loopEnd-loopStart)*Math.PI*2;
+      return {x:sweep*(.32+.20*Math.sin(angle)),y:dip*(.45+.55*Math.cos(angle))};
+    }
+    const t=(progress-loopEnd)/(1-loopEnd);
+    // Leave the loop upward and travel past the top edge.
+    return {x:sweep*(.32+.43*t*(2-t)),y:dip+(sky-dip)*t*t};
+  }
+
+  return progress=>{
+    const point=position(progress);
+    const before=position(Math.max(0,progress-.005));
+    const after=position(Math.min(1,progress+.005));
+    const dx=after.x-before.x,dy=after.y-before.y;
+    const bank=Math.max(-.68,Math.min(.68,Math.atan2(dy,Math.abs(dx))));
+    const heading=dx>=0?direction:-direction;
+    return {x:point.x*direction,y:point.y,heading,bank,scale:1-.24*progress};
+  };
+}
+
 window.SaNaMonkeyForest = {
+  birdFlightDuration,
+  makeBirdFlight,
   mount({root,demoButton,hint,speak,stopSpeaking,demoState,feedback,isBlocked,inputLocked,returnToCanopy}) {
     const art='./game-book-art/v379/jump-and-move/';
     const existing='./game-book-art/v375/jump-and-move/';
@@ -507,15 +546,20 @@ window.SaNaMonkeyForest = {
         const flight=document.createElement('span');
         flight.className='forest-takeoff';
         flight.setAttribute('aria-hidden','true');
-        const direction=button.offsetParent.offsetLeft>root.clientWidth/2?-1:1;
-        flight.style.setProperty('--flight-x',root.clientWidth*.55*direction+'px');
-        flight.style.setProperty('--flight-y',-root.clientHeight*.85+'px');
-        flight.style.setProperty('--flight-facing',String(direction));
         const sprite=new Image();
         sprite.alt='';
         sprite.src=button.dataset.flightArt;
         flight.append(sprite);
         button.append(flight);
+        const {x,y}=flightPoint(flight);
+        const path=makeBirdFlight(root.clientWidth,root.clientHeight,x,y,flight.offsetWidth);
+        const frames=Array.from({length:65},(_,index)=>{
+          const pose=path(index/64);
+          return {transform:'translate('+pose.x+'px,'+pose.y+'px) rotate('+
+            pose.bank*pose.heading+'rad) scale('+pose.heading*pose.scale+','+pose.scale+')'};
+        });
+        flight.animate(frames,{duration:birdFlightDuration,fill:'forwards'});
+        sprite.animate([{scale:'1 1'},{scale:'1 .56'}],{duration:135,direction:'alternate',iterations:20});
       }
       birdTimers.set(button,setTimeout(()=>restoreBird(button),5500));
     }

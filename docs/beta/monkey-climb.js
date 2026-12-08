@@ -414,8 +414,11 @@ window.SaNaMonkeyClimb = {
 
     function startCanopyFlight(roost) {
       if(canopyFlights.has(roost.id))return;
-      const direction=(roost.x-camX)*cameraScale<width/2?1:-1;
-      canopyFlights.set(roost.id,{...roost,direction,start:performance.now()});
+      const x=(roost.x-camX)*cameraScale;
+      const y=(roost.y-camY)*cameraScale;
+      const wide=roost.wide*cameraScale*1.22;
+      const path=window.SaNaMonkeyForest.makeBirdFlight(width,height,x,y,wide);
+      canopyFlights.set(roost.id,{species:roost.species,x,y,wide,path,start:performance.now()});
     }
 
     function dropMonkey(pointer) {
@@ -1358,18 +1361,15 @@ window.SaNaMonkeyClimb = {
           canopyFlights.delete(id);
           continue;
         }
-        if(reducedMotion.matches||elapsed>=1350)continue;
-        const t=elapsed/1350;
-        const {species,x,y,wide,direction}=flight;
-        ctx.save();
-        ctx.globalAlpha=Math.min(1,(1-t)*5);
+        const duration=window.SaNaMonkeyForest.birdFlightDuration;
+        if(reducedMotion.matches||elapsed>=duration)continue;
+        const {species,x,y,wide,path}=flight;
+        const pose=path(elapsed/duration);
         drawFlyingInsect(art[species+'Flight'],{
-          x:x+direction*viewWidth()*.58*t,
-          y:y+27*t-viewHeight()*.9*t*t,
-          wide:wide*(1.22-.28*t),heading:direction,
-          tilt:-.18-.26*t,flutter:.52+.48*Math.abs(Math.cos(t*Math.PI*11))
+          x:camX+(x+pose.x)/cameraScale,y:camY+(y+pose.y)/cameraScale,
+          wide:wide*pose.scale/cameraScale,heading:pose.heading,tilt:pose.bank,
+          flutter:.56+.44*Math.abs(Math.cos(elapsed/270*Math.PI))
         });
-        ctx.restore();
       }
     }
 

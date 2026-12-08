@@ -576,24 +576,12 @@
   width: 155%;
   translate: -50% -50%;
   pointer-events: none;
-  animation: forest-liftoff 1.35s ease-in forwards;
 }
 
 .forest-takeoff img {
   display: block;
   width: 100%;
-  scale: var(--flight-facing) 1;
-  animation: forest-flight-flap .13s ease-in-out infinite alternate;
 }
-
-@keyframes forest-liftoff {
-  0% { transform: translate(0, 0); opacity: 1; }
-  20% { transform: translate(calc(var(--flight-x) * .18), 8px) rotate(-9deg); }
-  72% { opacity: 1; }
-  100% { transform: translate(var(--flight-x), var(--flight-y)) scale(.72); opacity: 0; }
-}
-
-@keyframes forest-flight-flap { to { scale: var(--flight-facing) .50; } }
 
 .forest-roosting-bat .forest-resting-bird {
   filter: brightness(1.44) saturate(1.36) drop-shadow(0 0 1px #f8d596) drop-shadow(1px 2px 2px #201a10);
