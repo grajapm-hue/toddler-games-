@@ -513,7 +513,7 @@
 .forest-ground-wildlife {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 1;
   pointer-events: none;
   --roost-x: 18%;
   --roost-y: 22%;
@@ -553,19 +553,65 @@
   translate: -50% 0;
 }
 
+[data-forest-bird] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  overflow: visible;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+[data-forest-bird]:focus-visible { outline: 3px solid #ffdc81; outline-offset: 3px; }
+.forest-resting-bird { display: block; width: 100%; pointer-events: none; }
+[data-forest-bird][data-airborne] { pointer-events: none; }
+[data-airborne] .forest-resting-bird { visibility: hidden; }
+
+.forest-takeoff {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 155%;
+  translate: -50% -50%;
+  pointer-events: none;
+  animation: forest-liftoff 1.35s ease-in forwards;
+}
+
+.forest-takeoff img {
+  display: block;
+  width: 100%;
+  scale: var(--flight-facing) 1;
+  animation: forest-flight-flap .13s ease-in-out infinite alternate;
+}
+
+@keyframes forest-liftoff {
+  0% { transform: translate(0, 0); opacity: 1; }
+  20% { transform: translate(calc(var(--flight-x) * .18), 8px) rotate(-9deg); }
+  72% { opacity: 1; }
+  100% { transform: translate(var(--flight-x), var(--flight-y)) scale(.72); opacity: 0; }
+}
+
+@keyframes forest-flight-flap { to { scale: var(--flight-facing) .50; } }
+
+.forest-roosting-bat .forest-resting-bird {
+  filter: brightness(1.44) saturate(1.36) drop-shadow(0 0 1px #f8d596) drop-shadow(1px 2px 2px #201a10);
+  transform-origin: 87% 11%;
+  animation: forest-bat-sway 4s ease-in-out infinite alternate;
+}
+
 .forest-roosting-bat {
   right: 78%;
   top: 10%;
-  width: clamp(27px, 5vw, 76px);
+  width: clamp(37px, 5vw, 76px);
   translate: 0 -12%;
-  transform-origin: 87% 11%;
-  animation: forest-bat-sway 4s ease-in-out infinite alternate;
 }
 
 .forest-perched-owl {
   left: 75%;
   top: 18%;
-  width: clamp(32px, 6vw, 93px);
+  width: clamp(41px, 6vw, 93px);
   translate: 0 -72%;
 }
 
@@ -576,6 +622,7 @@
   top: 28%;
   width: clamp(27px, 4.8vw, 72px);
   translate: -50% -50%;
+  filter: brightness(1.52) saturate(1.35) drop-shadow(0 0 1px #ffe5a6) drop-shadow(1px 2px 2px #251b13);
   animation: forest-spider-crawl 8s ease-in-out infinite;
 }
 
@@ -583,13 +630,13 @@
   left: var(--ants-x);
   bottom: 5%;
   translate: -50% 0;
-  width: clamp(76px, 16vw, 240px);
+  width: clamp(106px, 18vw, 288px);
   height: clamp(14px, 2.3vw, 34px);
 }
 
 .forest-ant-path img {
   position: absolute;
-  width: clamp(13px, 1.5vw, 25px);
+  width: clamp(22px, 2.15vw, 38px);
   left: var(--ant-x);
   top: var(--ant-y);
   animation: forest-ant-walk 9s linear infinite;
@@ -622,7 +669,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .forest-roosting-bat, .forest-crawling-spider, .forest-ant-path img { animation: none; }
+  .forest-roosting-bat .forest-resting-bird, .forest-crawling-spider, .forest-ant-path img { animation: none; }
 }
 
 .forest-air,

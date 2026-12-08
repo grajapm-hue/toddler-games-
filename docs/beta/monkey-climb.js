@@ -326,6 +326,8 @@ window.SaNaMonkeyClimb = {
     ]);
     const keys=new Set();
     let fieldPointer=null,lastTap=null,autoMove=null;
+    const visibleRoosts=[];
+    const canopyFlights=new Map();
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
     const canStartDemo=()=>active&&room.dataset.monkeyArt==='ready'&&!isBlocked();
     const playerCanMove=()=>phase==='canopy'&&canStartDemo()&&!demoSession&&!demoMenu.open;
@@ -403,6 +405,19 @@ window.SaNaMonkeyClimb = {
       return x>=Math.min(originX,endX)-slop&&x<=Math.max(originX,endX)+slop
         &&y>=sprite.y+sprite.top-slop&&y<=sprite.y+sprite.top+sprite.tall+slop;
     }
+    function hitRoost(point,pointerType) {
+      const {x,y}=worldPoint(point);
+      const slop=(pointerType==='touch'?10:4)/cameraScale;
+      return visibleRoosts.find(roost=>Math.abs(x-roost.x)<roost.wide*.29+slop
+        &&Math.abs(y-roost.y)<roost.tall*.43+slop);
+    }
+
+    function startCanopyFlight(roost) {
+      if(canopyFlights.has(roost.id))return;
+      const direction=(roost.x-camX)*cameraScale<width/2?1:-1;
+      canopyFlights.set(roost.id,{...roost,direction,start:performance.now()});
+    }
+
     function dropMonkey(pointer) {
       const current=getTierAtX(monkey.x);
       const x=Math.max(35,monkey.x+(Math.min(width,Math.max(0,pointer.x))-pointer.startX)/cameraScale);
@@ -458,11 +473,12 @@ window.SaNaMonkeyClimb = {
       if(touchFeedback())touchRipples.push({...point,r:8,alpha:.9});
       const grab=hitMonkey(point,event.pointerType);
       if(grab)autoMove=null;
-      fieldPointer={...point,startX:point.x,startY:point.y,id:event.pointerId,grab,dragged:false,target:worldPoint(point)};
+      const roost=grab?null:hitRoost(point,event.pointerType);
+      fieldPointer={...point,startX:point.x,startY:point.y,id:event.pointerId,grab,roost,dragged:false,target:worldPoint(point)};
       canvas.setPointerCapture(event.pointerId);
     });
     function trackPointer(pointer,point) {
-      if(Math.hypot(point.x-pointer.startX,point.y-pointer.startY)>7)pointer.dragged=true;
+      if(Math.hypot(point.x-pointer.startX,point.y-pointer.startY)>(pointer.roost?13:7))pointer.dragged=true;
       Object.assign(pointer,point);
     }
     canvas.addEventListener('pointermove',event=>{
@@ -487,6 +503,11 @@ window.SaNaMonkeyClimb = {
       if(!playerCanMove())return;
       const point=fieldPoint(event);
       trackPointer(pointer,point);
+      if(pointer.roost&&!pointer.dragged){
+        lastTap=null;
+        startCanopyFlight(pointer.roost);
+        return;
+      }
       if(pointer.dragged){
         lastTap=null;
         if(pointer.grab)dropMonkey(pointer);
@@ -697,6 +718,8 @@ window.SaNaMonkeyClimb = {
     });
 
     function resetRound({keepTotals=false}={}) {
+      visibleRoosts.length=0;
+      canopyFlights.clear();
       forest.leave();
       setPhase('canopy');
       goal=treesPerLevel;
@@ -1157,6 +1180,11 @@ window.SaNaMonkeyClimb = {
     const canopyArtPath='./v383/jump-and-move/';
     const canopyFiles={figForest:'strangler-fig-forest.webp',hilltopForest:'ceiba-hilltop.webp'};
     const forestAnimals=['bat','owl','spider','ant','trunk'].map(name=>[name,'./monkey-v406-'+name+'.webp']);
+    const takeoffArt=['bat','owl'].map(name=>[name+'Flight','./monkey-v407-'+name+'-flight.webp']);
+    const wildlifeContrast={
+      bat:'brightness(1.44) saturate(1.36) drop-shadow(0 0 2px #f8d596) drop-shadow(2px 3px 3px #201a10)',
+      spider:'brightness(1.52) saturate(1.35) drop-shadow(0 0 2px #ffe5a6) drop-shadow(2px 3px 3px #251b13)'
+    };
     const canopyBackgrounds=['jungle','figForest','hilltopForest'];
     const sceneArtwork=[
       ...Object.entries(artFiles).map(([id,file])=>[id,artPath+file]),
@@ -1174,11 +1202,21 @@ window.SaNaMonkeyClimb = {
       image.src=url;
       await image.decode();
       art[id]=image;
+      const filter=wildlifeContrast[id];
+      if(!filter||!('filter' in ctx))return;
+      // Render the color and edge contrast once so animated frames draw a regular sprite.
+      const sprite=document.createElement('canvas');
+      sprite.width=image.naturalWidth+16;
+      sprite.height=image.naturalHeight+16;
+      const paint=sprite.getContext('2d');
+      paint.filter=filter;
+      paint.drawImage(image,8,8);
+      art[id]=sprite;
     }
 
     function loadBackdrops() {
       const backdrops=Object.entries(canopyFiles).map(([id,file])=>[id,canopyArtPath+file]);
-      for(const [id,url] of [...backdrops,...forestAnimals]){
+      for(const [id,url] of [...backdrops,...forestAnimals,...takeoffArt]){
         if(art[id]||loadingBackdrops.has(id))continue;
         loadingBackdrops.add(id);
         void loadImage(id,url).then(()=>{
@@ -1290,7 +1328,7 @@ window.SaNaMonkeyClimb = {
     }
 
     function drawFlyingInsect(sprite,{x,y,wide,heading,tilt,flutter}) {
-      const tall=wide*sprite.naturalHeight/sprite.naturalWidth;
+      const tall=spriteHeight(sprite,wide);
       if(x<camX-wide||x>camX+viewWidth()+wide||y<camY-tall||y>camY+viewHeight()+tall)return;
       ctx.save();
       ctx.translate(x,y);
@@ -1298,6 +1336,41 @@ window.SaNaMonkeyClimb = {
       ctx.rotate(tilt);
       ctx.drawImage(sprite,-wide/2,-tall/2,wide,tall);
       ctx.restore();
+    }
+
+    function spriteHeight(sprite,wide) {
+      return wide*(sprite.naturalHeight||sprite.height)/(sprite.naturalWidth||sprite.width);
+    }
+
+    function drawRoost(species,index,pose) {
+      const sprite=art[species];
+      const id=species+index;
+      if(!sprite||canopyFlights.has(id))return;
+      drawFlyingInsect(sprite,pose);
+      if(art[species+'Flight'])visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
+    }
+
+    function drawCanopyFlights() {
+      const now=performance.now();
+      for(const [id,flight] of canopyFlights){
+        const elapsed=now-flight.start;
+        if(elapsed>=5500){
+          canopyFlights.delete(id);
+          continue;
+        }
+        if(reducedMotion.matches||elapsed>=1350)continue;
+        const t=elapsed/1350;
+        const {species,x,y,wide,direction}=flight;
+        ctx.save();
+        ctx.globalAlpha=Math.min(1,(1-t)*5);
+        drawFlyingInsect(art[species+'Flight'],{
+          x:x+direction*viewWidth()*.58*t,
+          y:y+27*t-viewHeight()*.9*t*t,
+          wide:wide*(1.22-.28*t),heading:direction,
+          tilt:-.18-.26*t,flutter:.52+.48*Math.abs(Math.cos(t*Math.PI*11))
+        });
+        ctx.restore();
+      }
     }
 
     function drawCanopyWildlife({treeX,index},time) {
@@ -1310,14 +1383,14 @@ window.SaNaMonkeyClimb = {
       const trunkTop=trunkGround-trunkHeight;
       const trunkWidth=trunkHeight*art.trunk.naturalWidth/art.trunk.naturalHeight;
       drawBankPlant(art.trunk,trunkX,trunkGround,trunkHeight,0);
-      if(art.bat&&index%3!==2){
-        drawFlyingInsect(art.bat,{
+      if(index%3!==2){
+        drawRoost('bat',index,{
           x:trunkX-trunkWidth*.32-26*wildlifeScale,y:trunkTop+trunkHeight*.11+24*wildlifeScale,wide:64*wildlifeScale,
           heading:1,tilt:Math.sin(time*.9+index)*.025,flutter:1
         });
       }
-      if(art.owl&&index%3!==1){
-        drawFlyingInsect(art.owl,{
+      if(index%3!==1){
+        drawRoost('owl',index,{
           x:trunkX+trunkWidth*.33+34*wildlifeScale,y:trunkTop+trunkHeight*.21-24*wildlifeScale,wide:86*wildlifeScale,
           heading:1,tilt:0,flutter:1
         });
@@ -1339,12 +1412,12 @@ window.SaNaMonkeyClimb = {
       if(!art.ant)return;
       for(let i=0;i<5;i++){
         const stride=time*.59+index*.95+i*Math.PI*.4;
-        const x=treeX-96+58*Math.cos(stride);
+        const x=treeX-105+74*Math.cos(stride);
         const y=groundHeightAt(x)+47+23*Math.sin(stride);
         const routeRise=groundHeightAt(x+3)-groundHeightAt(x-3);
-        const dx=-58*Math.sin(stride);
+        const dx=-74*Math.sin(stride);
         const dy=23*Math.cos(stride)+dx*routeRise/6;
-        drawFlyingInsect(art.ant,{x,y,wide:21+index%3,heading:1,tilt:Math.atan2(dy,dx),flutter:1});
+        drawFlyingInsect(art.ant,{x,y,wide:35+index%3,heading:1,tilt:Math.atan2(dy,dx),flutter:1});
       }
     }
 
@@ -1651,6 +1724,7 @@ window.SaNaMonkeyClimb = {
       const lastVisible=Math.floor((camX+viewWidth()+140)/TIER_WIDTH);
       ensureTiersAhead(lastVisible);
       const visible=tiers.slice(firstVisible,lastVisible+1);
+      visibleRoosts.length=0;
       for(const tier of visible)drawCanopyWildlife(tier,time);
       drawTerrain();
       for(const tier of visible){
@@ -1664,6 +1738,7 @@ window.SaNaMonkeyClimb = {
         drawBee(tier,time);
         drawDragonfly(tier,time);
       }
+      drawCanopyFlights();
       drawMonkey();
 
 

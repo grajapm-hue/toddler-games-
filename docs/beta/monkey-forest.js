@@ -14,6 +14,8 @@ window.SaNaMonkeyForest = {
     const poolDestinations={drink:[27,73],rest:[53,78],butterfly:[75,81]};
     const animalArt=['monkey-drinking','monkey-sleeping','monkey-reaching','mallard','ducklings','stream-fish',...visitors];
     const landscape=root.querySelector('[data-forest-landscape]');
+    const birds=[...root.querySelectorAll('[data-forest-bird]')];
+    const birdTimers=new Map();
     const pool=root.querySelector('[data-forest-pool]');
     const poolVisuals=root.querySelector('[data-forest-pool-visuals]');
     const trail=root.querySelector('[data-forest-trail]');
@@ -373,7 +375,7 @@ window.SaNaMonkeyForest = {
       const section=stage==='pool'?pool:trail;
       const actions=[...section.querySelectorAll('button[data-forest-action]:not([hidden]):not([disabled])')];
       const first=stage==='trail'?visibleFood():actions.filter(button=>button.matches('.forest-pool-object'));
-      return [...first,...actions.filter(button=>!first.includes(button))];
+      return [...first,...actions.filter(button=>!first.includes(button)),...birds.filter(button=>!button.hasAttribute('data-airborne'))];
     }
 
     function focusFirst() {
@@ -381,6 +383,7 @@ window.SaNaMonkeyForest = {
     }
 
     function startTrail({focus=true}={}) {
+      resetBirds();
       clearPoolAction();
       heldControl=null;
       heldClick=null;
@@ -435,7 +438,8 @@ window.SaNaMonkeyForest = {
       const urls=[
         ...['forest-pool','food-trail','mossy-rock','monkey-rest',...foods].map(name=>art+name+'.webp'),
         ...animalArt.map(name=>wildlife+name+'.webp'),
-        ...Object.values(shoreAnimals)
+        ...Object.values(shoreAnimals),
+        ...birds.map(button=>button.dataset.flightArt)
       ];
       for(const url of urls){
         const image=new Image();
@@ -447,6 +451,7 @@ window.SaNaMonkeyForest = {
 
     function start(nextAge,nextCycle,{focus=true,autoplay=true,layout=1}={}) {
       stopDemo();
+      resetBirds();
       stage='pool';
       autoAdvance=autoplay;
       clearMeal();
@@ -480,6 +485,39 @@ window.SaNaMonkeyForest = {
       setActor('stand',11,85);
       say('SaNa can find the shore, rock, and butterflies. Touch a spot to guide SaNa.');
       if(focus)pool.querySelector('h2').focus({preventScroll:true});
+    }
+
+    function restoreBird(button) {
+      clearTimeout(birdTimers.get(button));
+      birdTimers.delete(button);
+      button.querySelector('.forest-takeoff')?.remove();
+      button.removeAttribute('data-airborne');
+      button.removeAttribute('aria-disabled');
+    }
+
+    function resetBirds() {
+      for(const button of birdTimers.keys())restoreBird(button);
+    }
+
+    function startBirdFlight(button) {
+      if(birdTimers.has(button))return;
+      button.setAttribute('data-airborne','');
+      button.setAttribute('aria-disabled','true');
+      if(!reducedMotion.matches){
+        const flight=document.createElement('span');
+        flight.className='forest-takeoff';
+        flight.setAttribute('aria-hidden','true');
+        const direction=button.offsetParent.offsetLeft>root.clientWidth/2?-1:1;
+        flight.style.setProperty('--flight-x',root.clientWidth*.55*direction+'px');
+        flight.style.setProperty('--flight-y',-root.clientHeight*.85+'px');
+        flight.style.setProperty('--flight-facing',String(direction));
+        const sprite=new Image();
+        sprite.alt='';
+        sprite.src=button.dataset.flightArt;
+        flight.append(sprite);
+        button.append(flight);
+      }
+      birdTimers.set(button,setTimeout(()=>restoreBird(button),5500));
     }
 
     function interactive() {
@@ -522,8 +560,12 @@ window.SaNaMonkeyForest = {
     window.addEventListener('blur',()=>{heldControl=null;heldClick=null;});
 
     root.addEventListener('click',event=>{
-      const target=event.target.closest('button[data-forest-action],[data-forest-flier]');
+      const target=event.target.closest('button[data-forest-action],[data-forest-flier],[data-forest-bird]');
       if(!interactive()||!target||target.hidden)return;
+      if(target.hasAttribute('data-forest-bird')){
+        startBirdFlight(target);
+        return;
+      }
       if(heldClick===target&&(event.detail>0||event.pointerType)){
         heldClick=null;
         return;
@@ -621,6 +663,7 @@ window.SaNaMonkeyForest = {
 
     function leave() {
       stopDemo();
+      resetBirds();
       clearPoolAction();
       clearMeal();
       heldControl=null;
