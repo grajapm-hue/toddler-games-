@@ -1156,6 +1156,7 @@ window.SaNaMonkeyClimb = {
     };
     const canopyArtPath='./v383/jump-and-move/';
     const canopyFiles={figForest:'strangler-fig-forest.webp',hilltopForest:'ceiba-hilltop.webp'};
+    const forestAnimals=['bat','owl','spider','ant','trunk'].map(name=>[name,'./monkey-v406-'+name+'.webp']);
     const canopyBackgrounds=['jungle','figForest','hilltopForest'];
     const sceneArtwork=[
       ...Object.entries(artFiles).map(([id,file])=>[id,artPath+file]),
@@ -1176,12 +1177,13 @@ window.SaNaMonkeyClimb = {
     }
 
     function loadBackdrops() {
-      for(const [id,file] of Object.entries(canopyFiles)){
+      const backdrops=Object.entries(canopyFiles).map(([id,file])=>[id,canopyArtPath+file]);
+      for(const [id,url] of [...backdrops,...forestAnimals]){
         if(art[id]||loadingBackdrops.has(id))continue;
         loadingBackdrops.add(id);
-        void loadImage(id,canopyArtPath+file).then(()=>{
+        void loadImage(id,url).then(()=>{
           if(active&&phase==='clear'&&room.dataset.monkeyArt==='ready')draw();
-        },()=>{/* Keep using the original jungle until this backdrop is available. */})
+        },()=>{/* Decorative images can be retried the next time the game opens. */})
           .finally(()=>loadingBackdrops.delete(id));
       }
     }
@@ -1296,6 +1298,54 @@ window.SaNaMonkeyClimb = {
       ctx.rotate(tilt);
       ctx.drawImage(sprite,-wide/2,-tall/2,wide,tall);
       ctx.restore();
+    }
+
+    function drawCanopyWildlife({treeX,index},time) {
+      if(!art.trunk)return;
+      const trunkX=treeX-115+(index%4)*11;
+      const naturalHeight=244+(index%4)*16;
+      const trunkHeight=Math.min(naturalHeight,Math.max(116,viewHeight()*.54));
+      const wildlifeScale=Math.max(.68,trunkHeight/naturalHeight);
+      const trunkGround=groundHeightAt(trunkX);
+      const trunkTop=trunkGround-trunkHeight;
+      const trunkWidth=trunkHeight*art.trunk.naturalWidth/art.trunk.naturalHeight;
+      drawBankPlant(art.trunk,trunkX,trunkGround,trunkHeight,0);
+      if(art.bat&&index%3!==2){
+        drawFlyingInsect(art.bat,{
+          x:trunkX-trunkWidth*.32-26*wildlifeScale,y:trunkTop+trunkHeight*.11+24*wildlifeScale,wide:64*wildlifeScale,
+          heading:1,tilt:Math.sin(time*.9+index)*.025,flutter:1
+        });
+      }
+      if(art.owl&&index%3!==1){
+        drawFlyingInsect(art.owl,{
+          x:trunkX+trunkWidth*.33+34*wildlifeScale,y:trunkTop+trunkHeight*.21-24*wildlifeScale,wide:86*wildlifeScale,
+          heading:1,tilt:0,flutter:1
+        });
+      }
+      if(art.spider){
+        const stride=time*.65+index*1.6;
+        drawFlyingInsect(art.spider,{
+          x:trunkX+Math.sin(stride*2)*3,
+          y:trunkGround-trunkHeight*(.46+.21*Math.sin(stride)),
+          wide:(63+index%3*5)*wildlifeScale,
+          heading:1,
+          tilt:(Math.cos(stride)>0?0:Math.PI)+Math.sin(time*12+index)*.07,
+          flutter:1
+        });
+      }
+    }
+
+    function drawBankAnts({treeX,index},time) {
+      if(!art.ant)return;
+      for(let i=0;i<5;i++){
+        const stride=time*.59+index*.95+i*Math.PI*.4;
+        const x=treeX-96+58*Math.cos(stride);
+        const y=groundHeightAt(x)+47+23*Math.sin(stride);
+        const routeRise=groundHeightAt(x+3)-groundHeightAt(x-3);
+        const dx=-58*Math.sin(stride);
+        const dy=23*Math.cos(stride)+dx*routeRise/6;
+        drawFlyingInsect(art.ant,{x,y,wide:21+index%3,heading:1,tilt:Math.atan2(dy,dx),flutter:1});
+      }
     }
 
     function drawBee({xStart,index},time) {
@@ -1601,8 +1651,12 @@ window.SaNaMonkeyClimb = {
       const lastVisible=Math.floor((camX+viewWidth()+140)/TIER_WIDTH);
       ensureTiersAhead(lastVisible);
       const visible=tiers.slice(firstVisible,lastVisible+1);
+      for(const tier of visible)drawCanopyWildlife(tier,time);
       drawTerrain();
-      for(const tier of visible)drawBankGarden(tier,time);
+      for(const tier of visible){
+        drawBankGarden(tier,time);
+        drawBankAnts(tier,time);
+      }
       for(const tier of visible)drawFlowers(tier,time);
       for(const tier of visible)drawBananaTree(tier);
       for(const tier of visible){

@@ -510,6 +510,121 @@
   to { opacity: 0; transform: translate(-50%, -50%) scale(1.35); }
 }
 
+.forest-ground-wildlife {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  --roost-x: 18%;
+  --roost-y: 22%;
+  --ants-x: 67%;
+}
+
+#monkey-forest-scene[data-room="pool"]:has([data-forest-pool][data-layout="2"]) .forest-ground-wildlife {
+  --roost-x: 82%;
+  --ants-x: 29%;
+}
+
+#monkey-forest-scene[data-room="pool"]:has([data-forest-pool][data-layout="3"]) .forest-ground-wildlife {
+  --roost-x: 15%;
+  --roost-y: 24%;
+  --ants-x: 76%;
+}
+
+#monkey-forest-scene[data-room="trail"] .forest-ground-wildlife {
+  --roost-x: 18%;
+  --roost-y: 27%;
+  --ants-x: 58%;
+}
+
+.forest-roosting-bat,
+.forest-perched-owl,
+.forest-spider-tree,
+.forest-ant-path {
+  position: absolute;
+  display: block;
+}
+
+.forest-spider-tree {
+  left: var(--roost-x);
+  top: var(--roost-y);
+  height: 32%;
+  aspect-ratio: 276 / 750;
+  translate: -50% 0;
+}
+
+.forest-roosting-bat {
+  right: 78%;
+  top: 10%;
+  width: clamp(27px, 5vw, 76px);
+  translate: 0 -12%;
+  transform-origin: 87% 11%;
+  animation: forest-bat-sway 4s ease-in-out infinite alternate;
+}
+
+.forest-perched-owl {
+  left: 75%;
+  top: 18%;
+  width: clamp(32px, 6vw, 93px);
+  translate: 0 -72%;
+}
+
+.forest-spider-trunk { display: block; width: 100%; height: 100%; object-fit: contain; }
+.forest-crawling-spider {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  width: clamp(27px, 4.8vw, 72px);
+  translate: -50% -50%;
+  animation: forest-spider-crawl 8s ease-in-out infinite;
+}
+
+.forest-ant-path {
+  left: var(--ants-x);
+  bottom: 5%;
+  translate: -50% 0;
+  width: clamp(76px, 16vw, 240px);
+  height: clamp(14px, 2.3vw, 34px);
+}
+
+.forest-ant-path img {
+  position: absolute;
+  width: clamp(13px, 1.5vw, 25px);
+  left: var(--ant-x);
+  top: var(--ant-y);
+  animation: forest-ant-walk 9s linear infinite;
+  animation-delay: var(--ant-delay);
+}
+
+.forest-ant-path img:nth-child(1) { --ant-x: 4%; --ant-y: 43%; --ant-delay: -.6s; }
+.forest-ant-path img:nth-child(2) { --ant-x: 22%; --ant-y: 60%; --ant-delay: -1.5s; }
+.forest-ant-path img:nth-child(3) { --ant-x: 40%; --ant-y: 37%; --ant-delay: -2.4s; }
+.forest-ant-path img:nth-child(4) { --ant-x: 58%; --ant-y: 22%; --ant-delay: -3.3s; }
+.forest-ant-path img:nth-child(5) { --ant-x: 76%; --ant-y: 53%; --ant-delay: -4.2s; }
+
+@keyframes forest-bat-sway { from { rotate: -3deg; } to { rotate: 3deg; } }
+
+@keyframes forest-spider-crawl {
+  0%, 100% { top: 24%; transform: rotate(180deg); }
+  48% { top: 76%; transform: rotate(180deg); }
+  50% { top: 76%; transform: rotate(0deg); }
+  98% { top: 24%; transform: rotate(0deg); }
+}
+
+@keyframes forest-ant-walk {
+  0% { left: 0; top: 48%; rotate: -10deg; }
+  24% { left: 42%; top: 12%; rotate: 10deg; }
+  48% { left: 92%; top: 45%; rotate: 10deg; }
+  52% { left: 92%; top: 45%; rotate: 160deg; }
+  76% { left: 46%; top: 85%; rotate: 190deg; }
+  98% { left: 0; top: 48%; rotate: 190deg; }
+  100% { left: 0; top: 48%; rotate: -10deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forest-roosting-bat, .forest-crawling-spider, .forest-ant-path img { animation: none; }
+}
+
 .forest-air,
 .forest-visitors,
 .forest-shore-wildlife,
