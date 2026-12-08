@@ -119,10 +119,11 @@
       title: 'Jump and Move · Monkey Climb',
       intro: 'Start on flat ground and go uphill to 30 trees. Level 3 heads downhill, and a fresh banana hunt starts after 45 trees. Walking or jumping past a tree counts toward the level, even if you leave its bananas.',
       play: [
+        ['Move SaNa', [], 'Hold SaNa with your finger or mouse and drag. Release to set SaNa down. Tap or click a spot on the ground to walk there.'],
         ['Climb a tree', [], 'Tap or click a banana tree to walk over and climb. With a keyboard, move with Left and Right. Hold Up near a tree to climb, or Down to climb back down.'],
         ['Pick and eat', '[data-monkey-bananas]', 'SaNa grabs the bananas when a hand reaches the bunch, then eats them at the top. Watch the tree count when SaNa reaches the top and the banana count after eating.'],
         ['Jump to the next tree', [], 'After SaNa finishes eating, press Up or double-click or double-tap the playfield to jump. The downhill camera shows the next tree and its bananas. On the ground, Up also hops when you are away from a tree.'],
-        ['Earn medals', '[data-monkey-crossed]', 'Cross 15 trees for bronze, 30 for silver, and 45 for gold. Each medal stays in the canopy toolbar after you earn it.'],
+        ['Complete a level', '[data-monkey-crossed]', 'The current level starts with an empty circle. It fills in after you cross 15, 30, or 45 trees. Starting a new hunt clears the level indicators.'],
         ['Reach the Forest Pool', '[data-monkey-crossed]', 'At 15, 30, and 45 trees, choose Play Forest Pool, choose Skip Pool, or tap outside the medal card to keep going. At the pool, SaNa drinks at the shore, rests on the rock, then catches and releases a butterfly. Tap the shore, hold the rock, or touch a butterfly to guide SaNa. The Food Trail opens automatically.'],
         ['Complete the Food Trail', '[data-forest-food-count]', 'SaNa eats the visible foods one by one. Tap or hold a food to choose it next. After the last bite, SaNa jumps back into the banana hunt and climbs the next tree. After 45 trees, SaNa starts the new hunt on flat ground.'],
         ['Use the keyboard', [], 'In the Forest Pool and Food Trail, press Left or Right to choose a spot. Press Up, Enter, or Space to use it. The number pad arrows also work.'],

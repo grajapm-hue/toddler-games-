@@ -14,17 +14,13 @@ window.SaNaMonkeyClimb = {
     const levelTitle=room.querySelector('#monkey-level-title');
     const levelSummary=room.querySelector('[data-monkey-level-summary]');
     const levelAward=room.querySelector('[data-monkey-award]');
-    const levelAwardName=room.querySelector('[data-monkey-award-name]');
     const levelPraise=room.querySelector('[data-monkey-praise]');
-    const medalRack=room.querySelector('[data-monkey-medals]');
-    const medals=Array.from(medalRack.querySelectorAll('.monkey-medal'));
+    const levelIndicators=room.querySelectorAll('.monkey-levels li');
     const awards=[
-      {rank:'bronze',name:'Bronze Medal',praise:'Great work, SaNa!'},
-      {rank:'silver',name:'Silver Medal',praise:'You reached the hilltop!'},
-      {rank:'gold',name:'Gold Medal',praise:'You finished all three levels!'}
+      {rank:'bronze',praise:'Great work, SaNa!'},
+      {rank:'silver',praise:'You reached the hilltop!'},
+      {rank:'gold',praise:'You finished all three levels!'}
     ];
-    const medalStorageKey='sanaMonkeyMedalV1:';
-    let earnedMedalLevel=readMedalLevel();
     const goalEl=room.querySelector('[data-monkey-goal]');
     const treesPerLevel=15;
     const summitGoal=treesPerLevel*2;
@@ -355,7 +351,7 @@ window.SaNaMonkeyClimb = {
       autoMove=null;
     }
     window.addEventListener('keydown',event=>{
-      if(event.defaultPrevented||!playerCanMove()||event.target.closest?.('input,select,textarea,[contenteditable="true"]')||event.altKey||event.ctrlKey||event.metaKey)return;
+      if(event.defaultPrevented||!playerCanMove()||fieldPointer?.grab||event.target.closest?.('input,select,textarea,[contenteditable="true"]')||event.altKey||event.ctrlKey||event.metaKey)return;
       const key=keyId(event),dir=keyDirections.get(key);
       if(dir){
         event.preventDefault();
@@ -383,7 +379,58 @@ window.SaNaMonkeyClimb = {
     });
     function fieldPoint({clientX,clientY}) {
       const rect=canvas.getBoundingClientRect();
-      return {x:clientX-rect.left,y:clientY-rect.top};
+      if(app.classList.contains('rotated')){
+        return {x:(clientY-rect.top)*width/rect.height,y:(rect.right-clientX)*height/rect.width};
+      }
+      return {x:(clientX-rect.left)*width/rect.width,y:(clientY-rect.top)*height/rect.height};
+    }
+    function screenPoint(x,y) {
+      const rect=canvas.getBoundingClientRect();
+      if(app.classList.contains('rotated'))return {x:rect.right-y*rect.width/height,y:rect.top+x*rect.height/width};
+      return {x:rect.left+x*rect.width/width,y:rect.top+y*rect.height/height};
+    }
+    function worldPoint(point) {
+      return {x:point.x/cameraScale+camX,y:point.y/cameraScale+camY};
+    }
+    function hitMonkey(point,pointerType) {
+      if(monkey.harvest||monkey.state==='leap')return false;
+      const sprite=monkeySprite();
+      if(!sprite)return false;
+      const {x,y}=worldPoint(point);
+      const originX=sprite.x+sprite.left*sprite.facing;
+      const endX=originX+sprite.wide*sprite.facing;
+      const slop=(pointerType==='touch'?9:3)/cameraScale;
+      return x>=Math.min(originX,endX)-slop&&x<=Math.max(originX,endX)+slop
+        &&y>=sprite.y+sprite.top-slop&&y<=sprite.y+sprite.top+sprite.tall+slop;
+    }
+    function dropMonkey(pointer) {
+      const current=getTierAtX(monkey.x);
+      const x=Math.max(35,monkey.x+(Math.min(width,Math.max(0,pointer.x))-pointer.startX)/cameraScale);
+      const y=monkey.y+(pointer.y-pointer.startY)/cameraScale;
+      const target=getTierAtX(x);
+      const groundY=groundHeightAt(x,target);
+      for(let i=current.index;i<target.index;i++){
+        markTreeCrossed(tiers[i],x,groundY);
+        if(treesCrossed>=goal){
+          monkey.x=tiers[i].xEnd;
+          monkey.y=groundHeightAt(monkey.x);
+          monkey.climbingTreeIndex=-1;
+          monkey.state='idle';
+          return;
+        }
+      }
+      monkey.x=x;
+      monkey.y=groundY;
+      monkey.climbingTreeIndex=-1;
+      monkey.state='idle';
+      if(Math.abs(x-target.treeX)<profiles[age].reach&&y<target.groundY-24&&y>=canopyHeight(target)-42){
+        monkey.x=target.treeX;
+        const reachY=target.bananasRemaining?bananaPickupHeight(target):canopyHeight(target);
+        monkey.y=Math.max(y,reachY);
+        monkey.climbingTreeIndex=target.index;
+        monkey.state='climb';
+        moveToTree(target);
+      }
     }
     function moveToTree(tree) {
       if(monkey.harvest)return;
@@ -396,36 +443,40 @@ window.SaNaMonkeyClimb = {
     }
     function activatePoint(point) {
       if(monkey.state==='leap')return;
-      const worldX=point.x/cameraScale+camX, worldY=point.y/cameraScale+camY;
+      const {x:worldX,y:worldY}=point;
       const tree=getTierAtX(worldX);
       const {tall,wide}=plantSize(tree);
       const nearTree=Math.abs(worldX-tree.treeX)<=wide*.52
-        && worldY>=tree.groundY-tall-6 && worldY<=tree.groundY+32;
+        && worldY>=tree.groundY-tall-6 && worldY<=tree.groundY+8;
       if(nearTree)moveToTree(tree);
-      else autoMove={x:Math.max(35,worldX)};
+      else autoMove={x:Math.max(35,worldX),ground:true};
     }
     canvas.addEventListener('pointerdown',event=>{
       if(!playerCanMove()||fieldPointer||event.button!==0)return;
       initAudio();
       const point=fieldPoint(event);
       if(touchFeedback())touchRipples.push({...point,r:8,alpha:.9});
-      fieldPointer={...point,id:event.pointerId,time:performance.now(),dragged:false};
+      const grab=hitMonkey(point,event.pointerType);
+      if(grab)autoMove=null;
+      fieldPointer={...point,startX:point.x,startY:point.y,id:event.pointerId,grab,dragged:false,target:worldPoint(point)};
       canvas.setPointerCapture(event.pointerId);
     });
+    function trackPointer(pointer,point) {
+      if(Math.hypot(point.x-pointer.startX,point.y-pointer.startY)>7)pointer.dragged=true;
+      Object.assign(pointer,point);
+    }
     canvas.addEventListener('pointermove',event=>{
-      if(fieldPointer?.id!==event.pointerId)return;
-      const point=fieldPoint(event);
-      if(Math.hypot(point.x-fieldPointer.x,point.y-fieldPointer.y)>7)fieldPointer.dragged=true;
-      Object.assign(fieldPointer,point);
+      if(fieldPointer?.id===event.pointerId)trackPointer(fieldPointer,fieldPoint(event));
     });
-    function commitTap(point,now=performance.now()) {
+    function commitTap(point,target=worldPoint(point)) {
+      const now=performance.now();
       if(lastTap&&now-lastTap.time<350&&Math.hypot(point.x-lastTap.x,point.y-lastTap.y)<65){
         lastTap=null;
-        const diff=point.x/cameraScale+camX-monkey.x;
+        const diff=target.x-monkey.x;
         if(jumpFromInput(Math.abs(diff)>20?Math.sign(diff):0))return;
       }
       lastTap={...point,time:now};
-      activatePoint(point);
+      activatePoint(target);
     }
 
 
@@ -433,8 +484,13 @@ window.SaNaMonkeyClimb = {
       if(fieldPointer?.id!==event.pointerId)return;
       const pointer=fieldPointer;
       fieldPointer=null;
-      if(pointer.dragged||performance.now()-pointer.time>210||!playerCanMove())return;
-      commitTap(fieldPoint(event));
+      if(!playerCanMove())return;
+      const point=fieldPoint(event);
+      trackPointer(pointer,point);
+      if(pointer.dragged){
+        lastTap=null;
+        if(pointer.grab)dropMonkey(pointer);
+      }else commitTap(point,pointer.target);
     });
     for(const type of ['pointercancel','lostpointercapture']){
       canvas.addEventListener(type,event=>{
@@ -444,7 +500,7 @@ window.SaNaMonkeyClimb = {
     canvas.addEventListener('wheel',event=>{
       if(!playerCanMove()||event.ctrlKey||event.metaKey)return;
       event.preventDefault();
-      if(monkey.state==='leap')return;
+      if(monkey.state==='leap'||fieldPointer?.grab)return;
       const dx=event.shiftKey?event.deltaY||event.deltaX:event.deltaX;
       const dy=event.shiftKey?0:event.deltaY;
       if(Math.abs(dx)>Math.abs(dy)){
@@ -460,7 +516,8 @@ window.SaNaMonkeyClimb = {
     },{passive:false});
     function autoDirection() {
       if(!autoMove)return {dx:0,dy:0};
-      const {x,treeIndex,descend}=autoMove;
+      const {x,treeIndex,descend,ground}=autoMove;
+      if(ground&&monkey.climbingTreeIndex>=0)return {dx:0,dy:1};
       if(descend){
         if(monkey.climbingTreeIndex>=0)return {dx:0,dy:1};
       }else if(treeIndex!==undefined&&monkey.climbingTreeIndex===treeIndex){
@@ -468,7 +525,7 @@ window.SaNaMonkeyClimb = {
         if(monkey.y>canopyHeight(tree))return {dx:0,dy:-1};
       }else{
         const diff=x-monkey.x;
-        const arrival=treeIndex===undefined?6:Math.min(16,profiles[age].reach/2);
+        const arrival=ground?0:treeIndex===undefined?6:Math.min(16,profiles[age].reach/2);
         if(Math.abs(diff)>arrival)return {dx:Math.sign(diff),dy:0};
         if(treeIndex!==undefined)return {dx:0,dy:-1};
       }
@@ -481,7 +538,7 @@ window.SaNaMonkeyClimb = {
         dx:horizontalDirection(directions),
         dy:Number(directions.has('down'))-Number(directions.has('up'))
       };
-      if(fieldPointer&&(fieldPointer.dragged||performance.now()-fieldPointer.time>150)){
+      if(fieldPointer?.dragged){
         autoMove=null;
         const diffX=fieldPointer.x-(monkey.x-camX)*cameraScale;
         const diffY=fieldPointer.y-(monkey.y-35-camY)*cameraScale;
@@ -507,7 +564,8 @@ window.SaNaMonkeyClimb = {
     function syncControls() {
       const ready=Boolean(treeReadyToJump());
       if(!active||phase!=='canopy'||room.dataset.monkeyArt!=='ready'||demoSession||isBlocked())return;
-      if(monkey.state==='leap')say(monkey.leapTargetTreeIndex>=0?'Here comes the next tree!':'SaNa is jumping!');
+      if(fieldPointer?.grab&&fieldPointer.dragged)say('Release to set SaNa down.');
+      else if(monkey.state==='leap')say(monkey.leapTargetTreeIndex>=0?'Here comes the next tree!':'SaNa is jumping!');
       else if(monkey.harvest?.stage==='grasp')say('SaNa grabbed the bananas!');
       else if(monkey.harvest?.stage==='carry')say('SaNa is carrying the bananas to the top.');
       else if(monkey.harvest?.stage==='eat')say('SaNa is eating at the treetop.');
@@ -534,38 +592,23 @@ window.SaNaMonkeyClimb = {
       canvas.hidden=value==='forest';
     }
 
-    function readMedalLevel() {
-      try{
-        for(let level=awards.length;level>0;level--){
-          if(localStorage.getItem(medalStorageKey+level)==='earned')return level;
-        }
-      }catch{/* Private browsing can make storage unavailable. */}
-      return 0;
-    }
-
-    function paintMedals() {
-      const visible=demoSession?.medalLevel??earnedMedalLevel;
-      medalRack.hidden=visible===0;
-      medals.forEach((medal,index)=>{medal.hidden=index>=visible;});
-    }
-
-    function awardLevelMedal(level) {
-      if(demoSession){
-        demoSession.medalLevel=level;
-      }else if(level>earnedMedalLevel){
-        earnedMedalLevel=level;
-        try{
-          if(!window.SaNaTour?.isSample)localStorage.setItem(medalStorageKey+level,'earned');
-        }catch{/* Medals remain visible in this session. */}
-      }
-      paintMedals();
+    function paintLevels() {
+      const current=goal/treesPerLevel;
+      levelIndicators.forEach((indicator,index)=>{
+        const level=index+1;
+        const complete=treesCrossed>=level*treesPerLevel;
+        indicator.hidden=level>current;
+        indicator.toggleAttribute('data-complete',complete);
+        if(level===current)indicator.setAttribute('aria-current','step');
+        else indicator.removeAttribute('aria-current');
+        indicator.setAttribute('aria-label','Level '+level+(complete?' complete':' in progress'));
+      });
     }
 
     function renderCheckpoint() {
       const level=goal/treesPerLevel;
-      const {rank,name,praise}=awards[level-1];
+      const {rank,praise}=awards[level-1];
       levelAward.dataset.rank=rank;
-      levelAwardName.textContent=name;
       levelPraise.textContent=praise;
       levelTitle.textContent='Level '+level+' Complete!';
       levelSummary.textContent='SaNa crossed '+treesCrossed+' banana trees.';
@@ -584,7 +627,7 @@ window.SaNaMonkeyClimb = {
       checkpointMove=autoMove;
       clearInputs();
       renderCheckpoint();
-      awardLevelMedal(goal/treesPerLevel);
+      paintLevels();
       setPhase('clear');
       playTreeCrossedFanfare();
       if(!demoSession){
@@ -608,6 +651,7 @@ window.SaNaMonkeyClimb = {
       }else{
         goal+=treesPerLevel;
         goalEl.textContent=String(goal);
+        paintLevels();
         forest.leave();
         setPhase('canopy');
         resizeCanvas();
@@ -671,7 +715,7 @@ window.SaNaMonkeyClimb = {
       if(!keepTotals){poolVisit=1;treesClimbed=0;bananasEaten=0;}
       centerCamera();
       paintScore();
-      paintMedals();
+      paintLevels();
       syncControls();
     }
     function centerCamera() {
@@ -725,7 +769,7 @@ window.SaNaMonkeyClimb = {
         camX=snapshot.camX;camY=snapshot.camY;cameraScale=snapshot.cameraScale;
       }else centerCamera();
       paintScore();
-      paintMedals();
+      paintLevels();
       if(phase==='clear')draw();
       lastGuide='';
       if(snapshot.lastGuide)say(snapshot.lastGuide);
@@ -772,12 +816,12 @@ window.SaNaMonkeyClimb = {
     }
     async function demoFirstClimb(session) {
       const targetTree=()=>{
-        const tree=tiers[0],rect=canvas.getBoundingClientRect();
-        return {x:rect.left+(tree.treeX-camX)*cameraScale,y:rect.top+Math.max(10,Math.min(height-10,(tree.groundY-tree.treeHeight*.53-camY)*cameraScale))};
+        const tree=tiers[0];
+        return screenPoint((tree.treeX-camX)*cameraScale,Math.max(10,Math.min(height-10,(tree.groundY-tree.treeHeight*.53-camY)*cameraScale)));
       };
       if(!await guideHand(session,targetTree,'Tap the banana tree to walk over and climb.'))return false;
       const point=targetTree();
-      activatePoint(fieldPoint({clientX:point.x,clientY:point.y}));
+      activatePoint(worldPoint(fieldPoint({clientX:point.x,clientY:point.y})));
       if(!await waitDemo(session,()=>Boolean(monkey.harvest)))return false;
       say('SaNa’s fingers reach the bananas and pick them.',true);
       if(!await waitDemo(session,()=>monkey.harvest?.stage==='eat'))return false;
@@ -789,8 +833,8 @@ window.SaNaMonkeyClimb = {
     async function demoJump(session,instruction) {
       const crossedBefore=treesCrossed;
       const jumpSpot=()=>{
-        const tree=treeReadyToJump(),rect=canvas.getBoundingClientRect();
-        return {x:rect.left+(tree.treeX-camX)*cameraScale,y:rect.top+Math.min(height-14,Math.max(14,(canopyHeight(tree)-camY)*cameraScale+18))};
+        const tree=treeReadyToJump();
+        return screenPoint((tree.treeX-camX)*cameraScale,Math.min(height-14,Math.max(14,(canopyHeight(tree)-camY)*cameraScale+18)));
       };
       if(!await guideHand(session,jumpSpot,instruction))return false;
       const tap=jumpSpot();
@@ -853,7 +897,7 @@ window.SaNaMonkeyClimb = {
     async function runDemo(mode) {
       if(!canStartDemo()||demoSession)return;
       const motion=SaNaDemoMotion.start('monkey-climb');
-      const session={motion,snapshot:saveRound(),last:SaNaDemoMotion.center(demoButton),medalLevel:0};
+      const session={motion,snapshot:saveRound(),last:SaNaDemoMotion.center(demoButton)};
       demoSession=session;
       demoState(true);
       resetRound();
@@ -867,7 +911,7 @@ window.SaNaMonkeyClimb = {
           if(!await motion.pause(720))return;
           for(const target of [treesPerLevel,summitGoal,finalGoal]){
             demoCheckpoint(target);
-            say(levelTitle.textContent+' SaNa earned the '+levelAwardName.textContent.toLowerCase()+'.',true);
+            say(levelTitle.textContent+' '+levelPraise.textContent,true);
             if(!await motion.pause(950))return;
             const last=target===finalGoal;
             const nextButton=last?poolNext:poolSkip;
@@ -984,6 +1028,7 @@ window.SaNaMonkeyClimb = {
     c.life -= 0.014;
     if (c.life <= 0) confetti.splice(i, 1);
     }
+    if(fieldPointer?.grab)return;
     if (monkey.state === 'leap') {
     monkey.leapProgress=Math.min(1,monkey.leapProgress+dt*monkey.leapRate);
     monkey.animPhase += dt * 14;
@@ -1065,8 +1110,8 @@ window.SaNaMonkeyClimb = {
     playStepSound();
     monkey.stepSoundTimer = 0.26;
     }
-    let nextX = monkey.x + dx * WALK_SPEED * dt;
-    if (nextX < 35) nextX = 35;
+    let nextX=Math.max(35,monkey.x+dx*WALK_SPEED*dt);
+    if(autoMove?.ground)nextX=dx>0?Math.min(nextX,autoMove.x):Math.max(nextX,autoMove.x);
     const nextTier = getTierAtX(nextX);
     if(nextTier.index>currentTier.index)markTreeCrossed(currentTier,nextX,nextTier.groundY);
     monkey.x = nextX;
@@ -1503,7 +1548,7 @@ window.SaNaMonkeyClimb = {
       ctx.fillText(bananasRemaining,x,y+.6);
     }
 
-    function drawMonkey() {
+    function monkeySprite() {
       const pose=monkey.state==='leap'?'jump':monkey.state==='eat'?'eat':monkey.climbingTreeIndex>=0?'climb':'walk';
       const image=art[pose];
       if(!available(image))return;
@@ -1513,22 +1558,33 @@ window.SaNaMonkeyClimb = {
       const bob=walk?Math.abs(Math.sin(monkey.animPhase))*2.1:0;
       const anchors={walk:[.52,.98],climb:[climbAnchor.x,climbAnchor.y],jump:[.50,.67],eat:[.65,.81]};
       const [ax,ay]=anchors[pose];
-      if(pose==='walk'){
+      const tree=tiers[monkey.climbingTreeIndex];
+      const x=pose==='climb'?renderedFingertip(tree).x-climbFingerOffset.x:monkey.x;
+      return {pose,image,tall,wide,walk,tree,x,y:monkey.y-bob,left:-wide*ax,top:-tall*ay,
+        facing:pose==='climb'||pose==='eat'?1:monkey.facing};
+    }
+
+    function drawMonkey() {
+      const sprite=monkeySprite();
+      if(!sprite)return;
+      const {pose,image,tall,wide,walk,tree,x,y,left,top,facing}=sprite;
+      const grab=fieldPointer?.grab?fieldPointer:null;
+      const dragX=grab?(grab.x-grab.startX)/cameraScale:0;
+      const dragY=grab?(grab.y-grab.startY)/cameraScale:0;
+      if(pose==='walk'&&!grab){
         ctx.fillStyle='rgba(20,26,14,.33)';
         ctx.beginPath();
         ctx.ellipse(monkey.x+4,monkey.y+1,wide*.31,4,0,0,Math.PI*2);ctx.fill();
       }
       ctx.save();
-      const tree=tiers[monkey.climbingTreeIndex];
-      const x=pose==='climb'?renderedFingertip(tree).x-climbFingerOffset.x:monkey.x;
-      ctx.translate(x,monkey.y-bob);
-      ctx.scale(pose==='climb'||pose==='eat'?1:monkey.facing,1);
+      ctx.translate(x+dragX,y+dragY);
+      ctx.scale(facing,1);
       if(walk)ctx.rotate(Math.sin(monkey.animPhase)*.028);
       if(pose==='jump')ctx.rotate((monkey.leapProgress-.5)*.27);
       ctx.shadowColor='rgba(11,23,13,.55)';
       ctx.shadowBlur=4;
       ctx.shadowOffsetY=2;
-      ctx.drawImage(image,-wide*ax,-tall*ay,wide,tall);
+      ctx.drawImage(image,left,top,wide,tall);
       ctx.restore();
       if(pose==='climb')drawHeldBananas(tree);
     }
@@ -1617,7 +1673,6 @@ window.SaNaMonkeyClimb = {
     function start(nextAge) {
       finishDemo();
       age=Object.hasOwn(profiles,nextAge)?Number(nextAge):2;
-      if(!window.SaNaTour?.isSample)earnedMedalLevel=Math.max(earnedMedalLevel,readMedalLevel());
       active=true;
       room.hidden=false;
       demoButton.disabled=room.dataset.monkeyArt!=='ready';

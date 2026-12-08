@@ -368,7 +368,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 </style>
 <script src="game-input-guard.js?v335"></script>
 <script>for(const type of ['touchstart','touchmove'])document.addEventListener(type,event=>{if(event.touches.length>1)event.preventDefault();},{passive:false,capture:true});for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault(),{passive:false});</script>
-<meta name="sana-release" content="sana-little-hands-beta-v392-checkpoint-dismiss">
+<meta name="sana-release" content="sana-little-hands-beta-v394-level-indicators">
 <link rel="stylesheet" href="demo-tour.css?v323">
 <style>
 /* Keep balloon choices together and give the travelling rows the released height. */
@@ -1034,7 +1034,7 @@ body .sana-touch-wave {
 <link rel="stylesheet" href="compact-controls.css?v345">
 <link rel="stylesheet" href="neuro-gym.css?v374">
 <link rel="stylesheet" href="monkey-climb.css?v391">
-<link rel="stylesheet" href="monkey-forest.css?v392">
+<link rel="stylesheet" href="monkey-forest.css?v394">
 <style>
 #app:not(.immersive):not([data-view="home"])>.topbar,
 #app.short-play:not(.immersive):not([data-view="home"])>.topbar {
@@ -1171,7 +1171,7 @@ body .sana-touch-wave {
 <div id="viewport"><div id="app" data-view="home">
 <header class="topbar has-app-update">
   <button class="icon-button" id="home" type="button" aria-label="Home"><svg aria-hidden="true"><use href="#home-icon"/></svg></button>
-  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v3.92</span></span></button>
+  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v3.94</span></span></button>
   <div class="parent-age" role="radiogroup" aria-label="Choose age"><span>Age:</span><button type="button" class="age-radio" data-age-option="2" role="radio" aria-checked="false">2</button><button type="button" class="age-radio" data-age-option="3" role="radio" aria-checked="false">3</button><button type="button" class="age-radio" data-age-option="4" role="radio" aria-checked="false">4</button><button type="button" class="age-radio" data-age-option="5" role="radio" aria-checked="false">5</button></div>
 
   <nav class="game-pages" id="game-pages" aria-label="Browse game cards"><button class="icon-button" id="previous-games" type="button" aria-label="Previous games" aria-controls="activity-grid" disabled><svg aria-hidden="true"><use href="#back-icon"/></svg></button><span class="visually-hidden" id="card-page" aria-live="polite"></span><button class="icon-button" id="next-games" type="button" aria-label="Next games" aria-controls="activity-grid"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#back-icon" transform="translate(32 0) scale(-1 1)"/></svg></button></nav>
@@ -1267,12 +1267,12 @@ body .sana-touch-wave {
       <output aria-atomic="true"><span>Trees crossed <strong data-monkey-crossed>0</strong> / <strong data-monkey-goal>15</strong></span></output>
       <output aria-atomic="true"><img data-monkey-tree-icon alt=""><span>SaNa Climbed <strong data-monkey-trees>0</strong> <span data-monkey-tree-word>Trees</span></span></output>
       <output aria-atomic="true"><img data-monkey-banana-icon alt=""><span>SaNa Ate <strong data-monkey-bananas>0</strong> <span data-monkey-banana-word>Bananas</span></span></output>
-      <div class="monkey-medals" data-monkey-medals hidden>
-        <span>Medals</span>
-        <ol aria-label="Earned level medals">
-          <li class="monkey-medal" data-rank="bronze" aria-label="Level 1 bronze medal" hidden>1</li>
-          <li class="monkey-medal" data-rank="silver" aria-label="Level 2 silver medal" hidden>2</li>
-          <li class="monkey-medal" data-rank="gold" aria-label="Level 3 gold medal" hidden>3</li>
+      <div class="monkey-levels">
+        <span>Level</span>
+        <ol aria-label="Level progress">
+          <li class="monkey-medal" data-rank="bronze" aria-label="Level 1 in progress" aria-current="step">1</li>
+          <li class="monkey-medal" data-rank="silver" hidden>2</li>
+          <li class="monkey-medal" data-rank="gold" hidden>3</li>
         </ol>
       </div>
     </div>
@@ -1293,7 +1293,6 @@ body .sana-touch-wave {
         <span style="--burst-x:-46vw;--burst-y:-4vh;--burst-turn:-178deg;--confetti-color:#80d9fc"></span>
         </div>
         <span class="monkey-medal" data-monkey-award data-rank="bronze" aria-hidden="true">★</span>
-        <p class="monkey-medal-name" data-monkey-award-name>Bronze Medal</p>
         <p class="monkey-level-praise" data-monkey-praise>Great work, SaNa!</p>
         <h2 id="monkey-level-title">Level 1 Complete!</h2>
         <p data-monkey-level-summary>SaNa crossed 15 banana trees.</p>
@@ -1416,9 +1415,9 @@ body .sana-touch-wave {
 <script src="studio-beams.js?v364"></script>
 <script src="neuro-gym.js?v366"></script>
 <script src="monkey-forest.js?v392"></script>
-<script src="monkey-climb.js?v392"></script>
+<script src="monkey-climb.js?v394"></script>
 <script src="app.js?v391"></script>
-<script src="parent-guide.js?v392"></script>
+<script src="parent-guide.js?v394"></script>
 <script src="pwa.js?v231"></script>
 <script>
 /* Use Web Audio for the independently controlled background track. */

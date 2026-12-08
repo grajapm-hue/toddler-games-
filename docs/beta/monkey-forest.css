@@ -50,7 +50,7 @@
   font-weight: 750;
 }
 
-.monkey-medals {
+.monkey-levels {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -60,7 +60,7 @@
   background: #fff7df;
 }
 
-.monkey-medals ol {
+.monkey-levels ol {
   display: flex;
   gap: 3px;
   margin: 0;
@@ -93,18 +93,26 @@
   --medal-ink: #5f3b07;
 }
 
-.monkey-medals .monkey-medal {
+.monkey-levels .monkey-medal {
   width: 25px;
   height: 25px;
   font-size: 13px;
   line-height: 1;
 }
 
+.monkey-levels .monkey-medal[hidden] { display: none; }
+
+.monkey-levels .monkey-medal:not([data-complete]) {
+  background: transparent;
+  border-color: #66857a;
+  color: #26463a;
+}
+
 .monkey-level-card .monkey-medal {
   position: relative;
   width: clamp(43px, 8vmin, 64px);
   height: clamp(43px, 8vmin, 64px);
-  margin-top: clamp(8px, 1.5vmin, 13px);
+  margin: clamp(8px, 1.5vmin, 13px) 0 8px;
   border-width: clamp(3px, .55vmin, 4px);
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 72%), 0 4px 0 rgb(26 36 25 / 16%);
   font-size: clamp(22px, 4.4vmin, 34px);
@@ -119,13 +127,6 @@
   background: linear-gradient(90deg, #3d617b 30%, #f3eddf 30% 43%, #3d617b 43% 57%, #f3eddf 57% 70%, #3d617b 70%);
   clip-path: polygon(0 0, 100% 0, 77% 100%, 23% 100%);
   content: "";
-}
-
-.monkey-level-clear .monkey-medal-name {
-  margin: 4px 0 6px;
-  color: var(--medal-ink, #26463a);
-  font-size: clamp(12px, 2.2vmin, 14px);
-  font-weight: 850;
 }
 
 .monkey-level-clear .monkey-level-praise {
@@ -180,8 +181,7 @@
 
 @media (max-height: 475px) and (orientation: landscape) {
   .monkey-level-clear .monkey-level-card { padding-block: 7px; }
-  .monkey-level-card .monkey-medal { margin-top: 9px; }
-  .monkey-level-clear .monkey-medal-name { margin-block: 2px 4px; }
+  .monkey-level-card .monkey-medal { margin-block: 9px 6px; }
   .monkey-level-clear h2 { margin-bottom: 2px; }
   .monkey-level-clear p { margin-bottom: 5px; }
 }
