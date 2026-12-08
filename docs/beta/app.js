@@ -5,8 +5,17 @@
   const touchFeedbackLayer=document.createElement('div');touchFeedbackLayer.className='sana-touch-feedback-layer';touchFeedbackLayer.setAttribute('aria-hidden','true');document.body.append(touchFeedbackLayer);
   // Keep art settings together rather than taking a second row from the board.
   $('art-tools').append($('brush-modes'));
-  const playSettings=document.createElement('details');playSettings.id='play-settings';
-  playSettings.innerHTML='<summary aria-label="Play settings" title="Play settings">⚙</summary><div id="play-settings-panel" role="group" aria-label="Sound and touch feedback settings"></div>';
+  const playSettings=document.createElement('details');
+  playSettings.id='play-settings';
+  playSettings.innerHTML=`
+    <summary aria-label="Sound and vibration settings" aria-controls="play-settings-panel" title="Sound and vibration settings">
+      <svg viewBox="0 0 66 32" aria-hidden="true">
+        <use href="#sound-icon" width="32" height="32"/>
+        <use href="#vibration-icon" x="34" width="32" height="32"/>
+      </svg>
+      <span class="play-settings-title" aria-hidden="true">Sound &amp; vibration</span>
+    </summary>
+    <div id="play-settings-panel" role="group" aria-label="Sound and touch feedback settings"></div>`;
   $('game-mid-controls').append(playSettings);
   const captionTints={
     cream:['#f5efdf','#ad9e83'],sky:['#dfedf6','#7e9fb7'],sage:['#dcebdd','#8aa67a'],

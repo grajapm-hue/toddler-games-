@@ -27,7 +27,7 @@
     ['Demo', required('#show-me'), 'Watch a full practice round and see the hand use the game’s controls. Tap anywhere to stop and return to your own game.'],
     ['New', required('#again'), 'Start a fresh round in the current game or mode.'],
     ['Back, Games and Front', required('#game-back,#game-home,#game-front'), 'Back and Front move through the games and modes. Games returns to the game chooser.'],
-    ['Play settings', required('#play-settings > summary'), 'Open the gear to find sound, background music and touch feedback.'],
+    ['Play settings', required('#play-settings > summary'), 'Open Sound & vibration for the separate sound, background music and touch feedback controls.'],
     ['Game sound', required('#sound'), 'Turn game sounds and the Demo voice on or off.'],
     ['Background music', required('#music-toggle'), 'Use Music to turn the background track on or off. It can play while game sounds are off.'],
     ['Touch feedback', required('#vibration-toggle'), 'Turn touch vibration on or off where the device supports it.'],
@@ -131,7 +131,7 @@
       ],
       tools: [
         ['Start a fresh climb', required('#again'), 'New returns SaNa to the first banana tree and resets the adventure scores.'],
-        ['Play settings', '#play-settings > summary', 'Use the shared play settings to adjust sound and touch feedback.']
+        ['Play settings', '#play-settings > summary', 'Open Sound & vibration to adjust sound, background music and touch feedback.']
       ]
     },
     neuro: {

@@ -344,7 +344,7 @@
   }
 
   async function shared(p) {
-    await p.tap('#play-settings > summary','Open the gear to find sounds, music and touch feedback.');
+    await p.tap('#play-settings > summary','Open Sound and vibration to find sound, music and touch feedback.');
     await p.tap('#sound','Game sound plays the activity sounds.',{explain:true});
     // The sample respects the player’s own music and vibration preferences.
     await p.tap('#music-toggle','Music puts a tune behind the game.',{explain:true});

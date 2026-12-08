@@ -15,8 +15,48 @@
 /* Nested menu options keep their own grid widths and wrapping. */
 #app #glossy-room .glossy-category-menu button{width:auto!important;white-space:normal}
 #app :is(.topbar,.companion-bar,.play-navigation) :is(button,summary) svg{width:20px;height:20px;flex:none}
-#app :is(.topbar,.play-navigation) .icon-button,
-#app #play-settings>summary{width:30px!important;min-width:30px!important;padding:3px!important}
+#app :is(.topbar,.play-navigation) .icon-button{width:30px!important;min-width:30px!important;padding:3px!important}
+
+#app #play-settings{position:static}
+#app #play-settings>summary{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ min-width:70px!important;height:max(36px,var(--control-height))!important;
+ padding-inline:8px!important
+}
+#app #play-settings>summary svg{width:48px;height:23px}
+#app #play-settings[open]>summary{border-color:#387b69;box-shadow:inset 0 0 0 1px #387b69}
+#app #play-settings>summary:focus-visible{outline:3px solid #226b75;outline-offset:2px}
+#app #play-settings-panel{
+ box-sizing:border-box;left:50%;right:auto;transform:translateX(-50%);
+ width:min(410px,calc(100% - 12px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr))
+}
+.play-settings-label{display:none}
+#app #play-settings-panel .play-settings-label{display:inline}
+#app .play-navigation #play-settings-panel .icon-button{
+ display:inline-flex;justify-content:flex-start;align-items:center;gap:5px;
+ width:100%!important;min-width:0!important;height:44px!important;min-height:44px!important;
+ padding:6px 8px!important;font-size:13px!important;line-height:1.12;
+ white-space:normal;text-align:left
+}
+#app #play-settings-panel :is(#sound,#music-toggle,#vibration-toggle)[aria-pressed="false"]::after{
+ content:"";position:absolute;z-index:3;pointer-events:none;left:8px;top:50%;width:20px;height:2px;
+ background:#e21d29;border-radius:3px;transform:translateY(-50%) rotate(-43deg)
+}
+#app #play-settings-panel #vibration-toggle{position:relative}
+@media(max-width:599px){
+ #app #play-settings .play-settings-title{display:none}
+}
+@media(max-width:360px){
+ #app.portrait .play-navigation{gap:2px;padding-inline:3px}
+ #app.portrait #game-mid-controls{gap:2px}
+ #app .play-navigation #play-settings-panel .icon-button{
+  flex-direction:column;justify-content:center;gap:3px;padding:4px!important;
+  height:58px!important;text-align:center
+ }
+ #app #play-settings-panel :is(#sound,#music-toggle,#vibration-toggle)[aria-pressed="false"]::after{
+  left:calc(50% - 10px);top:13px
+ }
+}
 #app .parent-age{gap:3px;font-size:11px}
 #app .topbar .age-radio{padding:2px 6px!important;font-size:14px}
 #app .app-update-button{gap:4px;font-size:13px}
