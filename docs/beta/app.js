@@ -34,6 +34,7 @@
     if(tools.parentElement!==artHost)artHost.insertBefore(tools,artBefore);
     const bubbleHost=pack&&root.dataset.view==='bubbles'?companion:room;
     if(bubbles.parentElement!==bubbleHost)bubbleHost.insertBefore(bubbles,bubbleHost===room?mat:null);
+    if(root===app)syncStudioBrush();
   }
   function normalSceneSize(){
     const key=[app.style.getPropertyValue('--frame-w'),app.style.getPropertyValue('--frame-h'),app.dataset.view,app.dataset.age,state.paintMode,state.bubbleMode].join('/');
@@ -616,10 +617,28 @@
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
   const studioToolsWrap=$('white-board-studio-tools-wrap'),studioTools=$('white-board-studio-tools');
+  const studioBrush=$('studio-header-brush'),studioBrushSize=$('studio-header-brush-size'),studioBrushValue=$('studio-header-brush-value');
+  function syncStudioBrush(){
+    const studioOpen=app.hasAttribute('data-creative-studio');
+    const tools=studioOpen?studioFrame.contentWindow?.SaNaStudioTools:null;
+    const inHeader=Boolean(tools?.setBrushInHeader&&app.hasAttribute('data-packed-controls'));
+    studioBrush.hidden=!inHeader;
+    tools?.setBrushInHeader?.(inHeader);
+    if(inHeader){
+      studioBrushSize.value=tools.getBrushSize();
+      studioBrushValue.value=studioBrushSize.value;
+    }
+  }
+  studioBrushSize.addEventListener('input',()=>{
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    if(!tools?.setBrushSize)return;
+    studioBrushValue.value=tools.setBrushSize(studioBrushSize.value);
+  });
   function syncStudioTools(){
     const tools=studioFrame.contentWindow?.SaNaStudioTools;
     studioTools.disabled=!tools;
     studioTools.value=tools?.getCategory()??'beam';
+    syncStudioBrush();
   }
   studioTools.addEventListener('change',()=>{
     const tools=studioFrame.contentWindow?.SaNaStudioTools;
@@ -650,7 +669,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v400';
+        frame.src='whiteboard-creative-studio.html?v401';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -663,6 +682,7 @@
     studioButton.setAttribute('aria-pressed',String(open));
     studioToolsWrap.hidden=!open;
     if(open)syncStudioTools();
+    else syncStudioBrush();
     studioFrame.inert=!open;
     studioFrame.setAttribute('aria-hidden',String(!open));
   }

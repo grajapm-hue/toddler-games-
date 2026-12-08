@@ -508,3 +508,53 @@
     padding-inline: 4px !important;
   }
 }
+
+/* Place the Creative Studio Brush next to SaNa's guidance when the header is visible. */
+#app[data-creative-studio][data-packed-controls] > .companion-bar #hint {
+  flex: 0 1 auto;
+  text-align: start;
+}
+#studio-header-brush[hidden] { display: none; }
+#studio-header-brush {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 3px 8px;
+  border: 1px solid #638c77;
+  border-radius: 9px;
+  background: #f1f5e6;
+  color: #173e35;
+  font: 800 var(--child-label-size)/1.15 system-ui, sans-serif;
+}
+#studio-header-brush input {
+  inline-size: clamp(54px, 6vw, 96px);
+  min-block-size: 28px;
+  margin: 0;
+  accent-color: #286755;
+  cursor: pointer;
+}
+#studio-header-brush output {
+  inline-size: 2ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 479px) and (orientation: portrait) {
+  #app.portrait[data-creative-studio][data-packed-controls] > .companion-bar {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  #app.portrait[data-creative-studio][data-packed-controls] > .companion-bar .sana-badge { grid-area: 1 / 1; }
+  #app.portrait[data-creative-studio][data-packed-controls] > .companion-bar #hint { grid-area: 1 / 2 / 2 / -1; }
+  #app.portrait[data-creative-studio][data-packed-controls] > .companion-bar #studio-header-brush {
+    grid-area: 2 / 1 / 3 / 3;
+    justify-self: start;
+  }
+  #app.portrait[data-creative-studio][data-packed-controls] > .companion-bar #game-session-actions { grid-area: 2 / 3; }
+  #app.portrait[data-creative-studio][data-packed-controls] > .companion-bar #art-tools {
+    grid-area: 3 / 1 / 4 / -1;
+    justify-self: center;
+  }
+}

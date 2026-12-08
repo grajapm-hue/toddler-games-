@@ -178,7 +178,9 @@
       ],
       tools: [
         ['Solid colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose one of the color dots for a solid stroke. Rainbow changes the color along the stroke. Choose a color again to return to solid ink.'],
-        ['Brush width', '#brushSize,#sizeVal', 'Move the Brush slider for a thinner or wider stroke. The number shows the current width.'],
+        ['Brush width', [preview('#studio-header-brush-size,#studio-header-brush-value',{parent:true}),'#brushSize,#sizeVal'], app
+          ? 'Use Brush beside SaNa’s message. In fullscreen, Brush is in the drawing toolbar. The number shows the current width.'
+          : 'Move the Brush slider for a thinner or wider stroke. The number shows the current width.'],
         ['Eraser', '#eraserBtn', 'Tap Eraser, then rub the area to remove. Choose a color or Rainbow to draw again.'],
         ['Drawing history', '#undoBtn,#redoBtn', 'Undo and Redo step through drawing, photo, background and angle changes. In Dot Cut mode, these buttons become Undo dot and Redo dot.'],
         ['Background', '#bgWhiteBtn,#bgBlackBtn,#bgGridBtn', 'Choose White, Black or Grid. Black makes the beam easier to see, and Grid gives you lines to draw against.'],
