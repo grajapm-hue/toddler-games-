@@ -353,3 +353,158 @@
   #app[data-packed-controls] > .companion-bar #hint { flex-basis: min(100%, 95px); }
   #app.portrait .play-navigation #white-board-haptics { display: none !important; }
 }
+
+/* Keep the words children use to play readable across all books. */
+#app {
+  --child-label-size: 16px;
+  --child-prompt-size: clamp(17px, 1.25vw, 23px);
+}
+#app #hint {
+  font-size: var(--child-prompt-size);
+  line-height: 1.2;
+}
+#app #hint-copy { overflow-wrap: anywhere; }
+#app #show-me, #app #again,
+#app .play-navigation :is(#game-home, #game-back, #game-front, #fit-playroom, .screen-export-trigger),
+#app :is(#art-tools, #bubble-settings) :is(button, select, label),
+#app #play-options :is(button, .level) {
+  font-size: var(--child-label-size);
+  line-height: 1.15;
+}
+#app :is(#art-tools .art-tool, #bubble-full-set) {
+  height: auto !important;
+  min-height: 32px !important;
+}
+#app #art-tools :is(.paint-label, .brush-sizes > span) { font-size: var(--child-label-size); }
+#app:not([data-view="home"]) :is(#activity-name, #result-score, #bubble-score),
+#app #jump-and-move-room .monkey-climb-hud,
+#app #neuro-room :is(.neuro-tools, .neuro-drawing-tools, .neuro-lane-tools) :is(button, select, label),
+#app #neuro-room :is(.neuro-size-label, .neuro-color-row button) {
+  font-size: var(--child-label-size);
+}
+#app #jump-and-move-room .monkey-climb-hud { font-size: clamp(16px, 1.05vw, 20px); }
+#app #neuro-room :is(.neuro-tools, .neuro-drawing-tools, .neuro-lane-tools) :is(button, select) { line-height: 1.15; }
+#app #neuro-room :is(#neuro-writing-category, .writing-category-trigger) { width: auto; }
+#app #activity-view #puzzle-caption-slot :is(#activity-name, #result-score) {
+  font-size: var(--child-label-size) !important;
+  line-height: 1.15 !important;
+}
+#app[data-view="puzzle"] #puzzle-caption-slot { width: min(190px, 55%); }
+#app[data-view="puzzle"] #picture-puzzle.stacked :is(.puzzle-stage, .puzzle-demo-pair) { padding-top: 44px; }
+#app[data-view="puzzle"] #activity-view #item-progress-strip > :is(.item-chip, .puzzle-grid-label, .puzzle-placed),
+#app[data-view="puzzle"] #activity-view #item-progress-strip .item-chip > span {
+  font-size: var(--child-label-size);
+  line-height: 1.05;
+}
+#app #glossy-room :is(#glossy-category-toggle, #glossy-category-name, #glossy-inventory, #glossy-inventory span, #glossy-count),
+#app #glossy-room :is(.glossy-shelf-heading, .glossy-build-heading, .glossy-store-pager, .glossy-category-menu) button:not(:is(#glossy-rotate-left, #glossy-rotate-right)),
+#app #glossy-room .glossy-palette > summary,
+#app #robot-machines-room .robot-control-heading :is(h2, select),
+#app #robot-machines-room .robot-assemble-title h2 {
+  font-size: var(--child-label-size);
+}
+#app #robot-machines-room :is(.robot-picker summary, .robot-picker-options button, .robot-edit-tools label, .robot-assemble-title output) {
+  font-size: var(--child-label-size) !important;
+}
+@media (min-width: 761px) {
+  #app #robot-machines-room :is(.robot-actions, .robot-pages) button,
+  #app #robot-machines-room .robot-toolbar .robot-tool-row :is(button, select):not(:is(#robot-rotate-left, #robot-rotate-right, #robot-zoom-out, #robot-zoom-in)) {
+    font-size: var(--child-label-size) !important;
+  }
+}
+
+/* Give the picker label and its arrow separate space on every screen. */
+#app[data-white-board] #art-tools #white-board-guide-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+  flex: 0 0 auto;
+  min-height: 36px !important;
+  height: auto !important;
+  padding: 4px 10px !important;
+  font-size: clamp(17px, 1vw, 19px);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: normal;
+}
+#app[data-white-board] #art-tools #white-board-guide-trigger[hidden] { display: none !important; }
+#app #white-board-guide-trigger::after {
+  position: static;
+  flex: 0 0 7px;
+  transform: translateY(-2px) rotate(45deg);
+}
+#app #white-board-guide-trigger[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.writing-category-menu button {
+  min-height: 40px;
+  font: 700 17px/1.2 system-ui, sans-serif;
+  white-space: normal;
+}
+
+@media (max-width: 479px) {
+  #app.portrait[data-view="puzzle"] #activity-view .play-mat > #item-progress-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    grid-template-rows: repeat(2, 39px) !important;
+    height: 85px !important;
+    min-height: 85px !important;
+    max-height: 85px !important;
+  }
+  #app.portrait[data-view="puzzle"] #activity-view #item-progress-strip > :is(.item-chip, .puzzle-grid-label, .puzzle-placed) {
+    width: 100% !important;
+    min-height: 39px !important;
+    height: 39px !important;
+    max-height: 39px !important;
+  }
+}
+
+#app.portrait #hint { font-size: var(--child-prompt-size); line-height: 1.2; }
+#app #hint-copy { font-size: var(--child-prompt-size); }
+#app #count-room-picker,
+#app #neuro-room :is(.neuro-thumb, .neuro-pages > button),
+#app #glossy-room :is(#glossy-category-toggle, #glossy-inventory, #glossy-colour-toggle),
+#app[data-view="brush"] #art-tools :is(#brush-modes button, .art-tool, .white-board-choice, #white-board-studio-tools),
+#app[data-view="brush"] #art-tools .brush-sizes > .paint-label,
+#app[data-view="brush"] #white-board-actions :is(#white-board-undo, #white-board-redo),
+#app.immersive #game-session-actions button {
+  font-size: var(--child-label-size);
+  line-height: 1.15;
+}
+#app.narrow[data-view="brush"] #art-tools :is(.art-tool, #brush-modes button),
+#app[data-view="brush"][data-creative-studio] #art-tools :is(#white-board-studio-toggle, .white-board-choice, #white-board-studio-tools) {
+  font-size: var(--child-label-size);
+}
+#app[data-white-board] #art-tools #white-board-guide {
+  width: auto;
+  min-width: 145px;
+  flex: 0 0 auto;
+  font-size: 17px;
+  font-weight: 800;
+}
+#app[data-creative-studio] #art-tools #white-board-studio-tools { max-width: none; }
+#app .robot-picker summary > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#app #glossy-room #glossy-category-toggle { width: auto !important; }
+#app #glossy-room #glossy-category-name { white-space: normal; overflow-wrap: anywhere; }
+
+/* Spend the current row before wrapping, with compact action placement on small phones. */
+@media (min-width: 700px) and (max-width: 900px) {
+  #app[data-view="brush"][data-packed-controls] > .companion-bar #art-tools:not([hidden]) { gap: 4px; }
+  #app[data-view="brush"][data-packed-controls] > .companion-bar #art-tools #paint-tools { gap: 2px; }
+  #app[data-view="brush"][data-packed-controls] > .companion-bar #art-tools :is(.brush-sizes, #brush-modes) button { padding-inline: 4px !important; }
+}
+@media (max-width: 360px) and (orientation: portrait) {
+  #app.portrait .companion-bar #game-session-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  #app.portrait .companion-bar #game-session-actions :is(#show-me, #again) { width: 100% !important; }
+  #app.portrait[data-packed-controls] > .companion-bar #hint { flex-basis: min(100%, 165px); }
+  #app.portrait[data-white-board] #art-tools :is(#white-board-background button, .white-board-choice, #white-board-rainbow, #erase-paint) {
+    padding-inline: 4px !important;
+  }
+}

@@ -391,9 +391,15 @@
   </style>
   <link rel="stylesheet" href="parent-guide.css?v322">
   <style>
+    .toolbar :is(button:not(.color-btn), select, label, .tool-group),
+    #studio-demo-topic, #studio-tool-picker-wrap, #guideBar {
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .toolbar :is(button:not(.color-btn), select) { min-height: 32px; }
     #studio-demo-controls{display:inline-flex;align-items:center;gap:3px}
     #studio-demo-controls[hidden],#studio-demo-controls button[hidden]{display:none!important}
-    #studio-demo-topic{max-width:126px;min-height:24px;border:1px solid #8bad9d;border-radius:6px;background:#f7fff9;color:#173e35;font:600 11px system-ui}
+    #studio-demo-topic{max-width:min(185px, 46vw);min-height:32px;border:1px solid #8bad9d;border-radius:6px;background:#f7fff9;color:#173e35;font:700 16px system-ui}
     #studio-demo-start{background:#ffe795;color:#3b2b03}
     #studio-demo-layer{position:fixed;inset:0;z-index:50}
     #studio-demo-layer[data-ready]{background:#fff}
@@ -471,7 +477,7 @@
           <label for="rotX">Tilt X:</label>
           <input type="range" id="rotX" min="-360" max="360" value="0" style="width:68px;">
           <span id="xVal">0°</span>
-          <button type="button" id="centerBtn" class="btn" style="padding:3px 6px; font-size:11px;">0°</button>
+          <button type="button" id="centerBtn" class="btn" style="padding:3px 6px;">0°</button>
         </div>
 
         <button type="button" id="dotCutBtn" class="btn btn-cut" aria-pressed="false">Dot Cut</button>

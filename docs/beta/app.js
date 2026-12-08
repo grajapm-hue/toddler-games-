@@ -98,9 +98,16 @@
         const matrix=scene.getScreenCTM(),scale=matrix&&Math.hypot(matrix.a,matrix.b),font=parseFloat(node.getAttribute('font-size'))||base;
         if(scale>0&&font*scale<16)node.setAttribute('font-size',16/scale);
       }
+      const primaryCaption=node.matches('.target>text,[data-cave-object] text:last-child,[data-slide-door-action],[data-count-counter],[data-label-for="harvest-prompt"]:not([data-count-instruction])');
+      const matrix=primaryCaption?scene.getScreenCTM():null;
+      const scale=matrix&&Math.hypot(matrix.a,matrix.b);
+      const currentFont=parseFloat(node.getAttribute('font-size'))||base;
+      if(primaryCaption&&scale>0&&currentFont*scale<16)node.setAttribute('font-size',16/scale);
       let box=glyphBox(node);if(!box)return;
       const panel=[...scene.querySelectorAll('[data-text-panel]')].find(rect=>node.dataset.labelFor===rect.dataset.textPanel||node.dataset.labelFor?.startsWith(rect.dataset.textPanel+'-'));
-      const maxWidth=node.hasAttribute('data-color-label')?Number(scene.querySelector('[data-abacus-label-panel]').getAttribute('width'))/2-20:panel&&!panel.dataset.textPanel.startsWith('train-number-')?Number(panel.getAttribute('width'))-16:Infinity;
+      let maxWidth=node.hasAttribute('data-color-label')?Number(scene.querySelector('[data-abacus-label-panel]').getAttribute('width'))/2-20:panel&&!panel.dataset.textPanel.startsWith('train-number-')?Number(panel.getAttribute('width'))-16:Infinity;
+      if(node.matches('.target>text'))maxWidth=188;
+      if(node.hasAttribute('data-slide-door-action')&&node.getAttribute('x')==='890')maxWidth=205;
       if(box.width>maxWidth){if(abacusHeading){node.setAttribute('textLength',maxWidth);node.setAttribute('lengthAdjust','spacingAndGlyphs');}else node.setAttribute('font-size',parseFloat(getComputedStyle(node).fontSize)*maxWidth/box.width);box=glyphBox(node);}
       const font=parseFloat(getComputedStyle(node).fontSize),edgeCount=node.matches('[data-abacus-left],[data-abacus-right]'),px=edgeCount?2:Math.max(3,font*.22),py=Math.max(1.5,font*.1);
       const [fill,stroke]=captionTint(node);
@@ -643,7 +650,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v399';
+        frame.src='whiteboard-creative-studio.html?v400';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
