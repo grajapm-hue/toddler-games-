@@ -35,7 +35,7 @@
     ['Fit playroom', '#fit-playroom,#exit-playroom-fit', 'Fill the screen with the playroom and its game controls. Use the exit button in the bottom-right corner or press Escape to return.'],
     ['Home and SaNa', required('#home,.brand'), 'Return to the SaNa welcome screen.'],
     ['Update app', required('#update-app'), 'Check for an app update. The number shows the release running on this device.'],
-    ['Print / Save', '.screen-export-trigger', 'Tap the printer to preview the playroom. Edit File or print name, then print or save as JPEG, PNG, SVG or PDF.']
+    ['Print / Save', '.screen-export-trigger', 'Tap the printer to preview the playroom. Choose JPEG, PNG, SVG or PDF, enter a name, then tap Download. To print, edit the name and tap Print.']
   ];
 
   const rooms = {

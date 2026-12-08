@@ -21,11 +21,13 @@
   dialog.innerHTML = '<header><h2 id="screen-export-title">Print or save</h2><form method="dialog"><button aria-label="Close print and save">Close</button></form></header>'
     + '<p class="screen-export-status" role="status"></p><img class="screen-export-preview" alt="Preview of the print or download" hidden>'
     + '<div class="screen-export-name-field"><label for="screen-export-name">File or print name</label>'
-    + '<input id="screen-export-name" type="text" maxlength="80" autocomplete="off" spellcheck="false"></div>'
-    + '<button type="button" data-export="print" disabled>Print</button>'
+    + '<input id="screen-export-name" form="screen-export-download" type="text" maxlength="80" autocomplete="off" spellcheck="false"></div>'
+    + '<div id="screen-export-choices"><button type="button" data-export="print" disabled>Print</button>'
     + '<div class="screen-export-formats" role="group" aria-label="Download file format">'
     + ['JPEG', 'PNG', 'SVG', 'PDF'].map(format => '<button type="button" data-export="' + format.toLowerCase() + '" disabled>' + format + '</button>').join('')
-    + '</div>';
+    + '</div></div>'
+    + '<form id="screen-export-download" hidden><button type="button" id="screen-export-back">Back</button>'
+    + '<button type="submit" id="screen-export-confirm" disabled>Download</button></form>';
   document.body.append(dialog);
 
   const heading = dialog.querySelector('#screen-export-title');
@@ -33,11 +35,16 @@
   const status = dialog.querySelector('.screen-export-status');
   const nameInput = dialog.querySelector('#screen-export-name');
   const preview = dialog.querySelector('.screen-export-preview');
-  const actions = [...dialog.querySelectorAll('[data-export]')];
+  const choices = dialog.querySelector('#screen-export-choices');
+  const downloadForm = dialog.querySelector('#screen-export-download');
+  const confirmDownload = dialog.querySelector('#screen-export-confirm');
+  const backToFormats = dialog.querySelector('#screen-export-back');
+  const actions = [...choices.querySelectorAll('[data-export]')];
   let generation = 0;
   let snapshot = null;
   let previewUrl = '';
   let suggestedName = '';
+  let selectedFormat = '';
 
   function addTrigger(host, name, before = null) {
     if (!host) return;
@@ -66,6 +73,7 @@
 
   function enableActions(enabled) {
     for (const button of actions) button.disabled = !enabled;
+    confirmDownload.disabled = backToFormats.disabled = !enabled;
   }
 
   function clearPreview() {
@@ -210,6 +218,7 @@
     const run = ++generation;
     suggestedName = screenFilename();
     nameInput.value = suggestedName;
+    showChoices();
     snapshot = null;
     clearPreview();
     enableActions(false);
@@ -245,7 +254,8 @@
     if (!dialog.open || event.key !== 'Escape') return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    dialog.close();
+    if (!downloadForm.hidden && !confirmDownload.disabled) cancelDownload();
+    else dialog.close();
   }, true);
 
   function save(blob, extension, basename) {
@@ -345,14 +355,44 @@
     }
   }
 
-  dialog.addEventListener('click', async event => {
-    const button = event.target.closest('[data-export]');
-    if (!button || !snapshot || button.disabled) return;
+  function showChoices(restoreFocus = false) {
+    const previousFormat = selectedFormat;
+    selectedFormat = '';
+    downloadForm.hidden = true;
+    choices.hidden = false;
+    if (restoreFocus) choices.querySelector('[data-export="' + previousFormat + '"]')?.focus();
+  }
+
+  for (const button of actions) {
+    button.addEventListener('click', () => {
+      if (!snapshot || button.disabled) return;
+      const format = button.dataset.export;
+      if (format === 'print') {
+        void exportFile(format);
+      } else {
+        selectedFormat = format;
+        confirmDownload.textContent = 'Download ' + format.toUpperCase();
+        status.textContent = 'Enter a name for your ' + format.toUpperCase() + '.';
+        choices.hidden = true;
+        downloadForm.hidden = false;
+        nameInput.focus();
+        nameInput.select();
+      }
+    });
+  }
+
+  backToFormats.addEventListener('click', cancelDownload);
+  downloadForm.addEventListener('submit', event => {
+    event.preventDefault();
+    if (!downloadForm.hidden && snapshot && !confirmDownload.disabled) void exportFile(selectedFormat);
+  });
+
+  async function exportFile(format) {
     const canvas = snapshot;
-    const format = button.dataset.export;
     const run = generation;
     const basename = exportName();
     nameInput.value = basename;
+    let saved = false;
     enableActions(false);
     try {
       if (format === 'print') {
@@ -361,14 +401,25 @@
         const blob = format === 'svg' ? saveSvg(canvas, basename)
           : format === 'pdf' ? await savePdf(canvas, basename)
           : await canvasBlob(canvas, 'image/' + format, .94);
-        if (generation === run) save(blob, format, basename);
+        if (generation === run) {
+          save(blob, format, basename);
+          saved = true;
+        }
       }
       if (generation === run) status.textContent = format === 'print' ? 'Print preview opened.' : format.toUpperCase() + ' download started.';
     } catch (error) {
       console.warn('Screen export:', error);
       if (generation === run) status.textContent = 'That export could not be opened. Try again.';
     } finally {
-      if (generation === run) enableActions(true);
+      if (generation === run) {
+        enableActions(true);
+        if (saved) showChoices(true);
+      }
     }
-  });
+  }
+
+  function cancelDownload() {
+    status.textContent = 'Print this view or choose a file format.';
+    showChoices(true);
+  }
 })();

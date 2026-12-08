@@ -46,6 +46,8 @@
 #screen-export-dialog button:disabled { opacity: .55; cursor: default; }
 #screen-export-dialog button[data-export="print"] { width: 100%; background: #ffe49a; }
 #screen-export-dialog .screen-export-formats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
+#screen-export-download:not([hidden]) { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px; }
+#screen-export-confirm { background: #ffe49a !important; }
 #screen-export-dialog .screen-export-status { min-height: 1.4em; margin: 10px 0 6px; }
 #screen-export-dialog .screen-export-preview { display: block; width: 100%; max-height: min(30vh, 200px); object-fit: contain; margin: 10px 0; }
 #screen-export-dialog .screen-export-preview[hidden] { display: none; }
