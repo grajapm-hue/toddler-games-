@@ -31,8 +31,7 @@
     ['Game sound', required('#sound'), 'Turn game sounds and the Demo voice on or off.'],
     ['Background music', required('#music-toggle'), 'Use Music to turn the background track on or off. It can play while game sounds are off.'],
     ['Touch feedback', required('#vibration-toggle'), 'Turn touch vibration on or off where the device supports it.'],
-    ['Fullscreen', '#fullscreen,#exit-play', 'Expand the playing area using the square. Use the fullscreen exit square to bring the header back.'],
-    ['Fit playroom', '#fit-playroom,#exit-playroom-fit', 'Fill the screen with the playroom and its game controls. Use the exit button in the bottom-right corner or press Escape to return.'],
+    ['Fit playroom and Normal view', '#fit-playroom', 'Tap Fit playroom for more space to play. Tap Normal view in the bottom-right corner or press Escape to return.'],
     ['Home and SaNa', required('#home,.brand'), 'Return to the SaNa welcome screen.'],
     ['Update app', required('#update-app'), 'Check for an app update. The number shows the release running on this device.'],
     ['Print / Save', '.screen-export-trigger', 'Tap the printer to preview the playroom. Choose JPEG, PNG, SVG or PDF, enter a name, then tap Download. To print, edit the name and tap Print.']
@@ -110,7 +109,6 @@
         ['Clear board', '#white-board-clear', 'Clear the current page’s ink. The guide and its example stay. Use Undo to bring the ink back.'],
         ['Board color and grid', '#white-board-background button', 'Choose pure White or Black. Toggle Grid separately for either background. Demo shows how Grid stays on when you change the board color.'],
         ['Touch feedback', '#white-board-haptics', 'Turn touch feedback on or off for supported devices.'],
-        ['Board fullscreen', '#white-board-fullscreen,#exit-play', 'Expand the board. Tap the exit square to bring back the rest of the playroom.'],
         ['New on White Board', '#again', 'New clears the ink from the active page. The selected guide stays, and Undo can restore the ink.'],
         ['White Board Demo', '#show-me', 'The tour shows free drawing, erasing, board controls and the letter, number and sign practice pages. Your marks and history stay ready to continue.'],
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
@@ -179,7 +177,7 @@
       tools: [
         ['Solid colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose one of the color dots for a solid stroke. Rainbow changes the color along the stroke. Choose a color again to return to solid ink.'],
         ['Brush width', [preview('#studio-header-brush-size,#studio-header-brush-value',{parent:true}),'#brushSize,#sizeVal'], app
-          ? 'Use Brush beside SaNa’s message. In fullscreen, Brush is in the drawing toolbar. The number shows the current width.'
+          ? 'Use Brush beside SaNa’s message. In Fit playroom, Brush is in the drawing toolbar. The number shows the current width.'
           : 'Move the Brush slider for a thinner or wider stroke. The number shows the current width.'],
         ['Eraser', '#eraserBtn', 'Tap Eraser, then rub the area to remove. Choose a color or Rainbow to draw again.'],
         ['Drawing history', '#undoBtn,#redoBtn', 'Undo and Redo step through drawing, photo, background and angle changes. In Dot Cut mode, these buttons become Undo dot and Redo dot.'],
@@ -358,15 +356,12 @@
   }
 
   const trigger = makeTrigger('how-to-play');
-  let fullTrigger;
   if (app) {
     document.getElementById('update-app').after(trigger);
     const ageRange = element('span','','Age 2 to 5');
     ageRange.id = 'age-range';
     ageRange.setAttribute('aria-label','Games for ages 2 to 5');
     trigger.after(ageRange);
-    fullTrigger = makeTrigger('how-to-play-full');
-    app.querySelector('.play-mat').append(fullTrigger);
   } else {
     studioToolbar.append(trigger);
   }
@@ -669,7 +664,6 @@
   }
 
   trigger.addEventListener('click',open);
-  fullTrigger?.addEventListener('click',open);
   closeButton.addEventListener('click',close);
   shade.addEventListener('click',event => {
     if (event.target === shade) close();

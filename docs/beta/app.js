@@ -22,16 +22,16 @@
     lilac:['#e9e1f2','#a591b5'],peach:['#f3dfd3','#b5927e']
   };
   const colourTints=[['#f6e0dd','#b9877f'],['#f5e5d3','#b99a75'],['#f6f0d5','#baad72'],['#dfebd9','#8aa67a'],['#dcebf5','#7e9fb7'],['#e3e3f3','#9396b9'],['#ebe1f2','#a591b5'],['#f4e1eb','#b78fa3'],['#e9e0d7','#a58e79'],['#f8f5ed','#aaa699']];
-  const normalSceneSizes=new Map();
-  function placeGameTools(root=app,immersive=root.classList.contains('immersive')){
+  function placeGameTools(){
+    const root=app;
     const tools=root.querySelector('#art-tools'),bubbles=root.querySelector('#bubble-settings');
     const mat=root.querySelector('.play-mat'),room=root.querySelector('#activity-view'),companion=root.querySelector('.companion-bar');
     const fit=root.classList.contains('playroom-fit');
     const view=root.dataset.view;
-    const pack=!immersive&&!fit&&!root.classList.contains('short-play')&&['abacus','drag','slide','brush','bubbles','puzzle'].includes(view);
+    const pack=!fit&&!root.classList.contains('short-play')&&['abacus','drag','slide','brush','bubbles','puzzle'].includes(view);
     root.toggleAttribute('data-packed-controls',pack);
-    const artHost=immersive?mat:pack&&root.dataset.view==='brush'?companion:room;
-    const artBefore=immersive?root.querySelector('#scene'):artHost===room?mat:null;
+    const artHost=pack&&view==='brush'?companion:room;
+    const artBefore=artHost===room?mat:null;
     if(tools.parentElement!==artHost)artHost.insertBefore(tools,artBefore);
     const bubbleHost=pack&&root.dataset.view==='bubbles'?companion:room;
     if(bubbles.parentElement!==bubbleHost)bubbleHost.insertBefore(bubbles,bubbleHost===room?mat:null);
@@ -44,33 +44,7 @@
     const wideProgress=window.innerWidth>=1000&&['drag','slide'].includes(view);
     const stripHost=pack&&(view==='puzzle'||wideProgress)?companion:mat;
     if(strip.parentElement!==stripHost)stripHost.append(strip);
-    if(root===app)syncStudioBrush();
-  }
-  function normalSceneSize(){
-    const key=[app.style.getPropertyValue('--frame-w'),app.style.getPropertyValue('--frame-h'),app.dataset.view,app.dataset.age,state.paintMode,state.bubbleMode].join('/');
-    if(!app.classList.contains('immersive')){const size={width:scene.clientWidth,height:scene.clientHeight};normalSceneSizes.set(key,size);return size;}
-    if(normalSceneSizes.has(key))return normalSceneSizes.get(key);
-    // Measure the existing normal CSS layout without changing the live game or its state.
-    const copy=app.cloneNode(true);copy.classList.remove('immersive','rotated');copy.setAttribute('aria-hidden','true');copy.inert=true;
-    copy.querySelector('#play-settings-panel').append(copy.querySelector('#vibration-toggle'));
-    placeGameTools(copy,false);
-    Object.assign(copy.style,{left:'-20000px',top:'0',transform:'none',visibility:'hidden',pointerEvents:'none'});document.body.appendChild(copy);
-    const board=copy.querySelector('#scene'),size={width:board.clientWidth,height:board.clientHeight};copy.remove();normalSceneSizes.set(key,size);return size;
-  }
-  function fullscreenCaptionFont(node,base,size){
-    let width=scene.viewBox.baseVal.width,height=scene.viewBox.baseVal.height,font=base;
-    if(state.activity==='abacus'&&state.age===4){
-      width=1000;height=Math.max(140,Math.min(440,width*size.height/Math.max(1,size.width)));
-      const compact=height<280,unit=1000/Math.max(1,size.width),key=node.dataset.labelFor||'';
-      font=key==='train-title'||key==='train-target'?Math.max(compact?23:32,14*unit):key.startsWith('train-number-')?Math.max(24,15*unit):node.hasAttribute('data-train-engine')?Math.max(compact?17:24,12*unit):Math.max(compact?24:36,14*unit);
-    }else if(state.activity==='abacus'&&state.age===5){
-      width=Math.max(1000,600*size.width/Math.max(1,size.height));height=600;
-      const scale=600/Math.max(1,size.height);
-      if(node.matches('[data-color-label],[data-abacus-left],[data-abacus-right]'))font=Math.min(42,Math.max(20,14*scale));
-      if(node.hasAttribute('data-abacus-equation'))font=Math.min(34,Math.max(26,14*scale));
-    }
-    const normalScale=Math.min(size.width/width,size.height/height),m=scene.getScreenCTM(),currentScale=Math.hypot(m.a,m.b);
-    return font*normalScale*1.12/Math.max(.001,currentScale);
+    syncStudioBrush();
   }
   function captionTint(node){
     if(node.hasAttribute('data-color-label')){const row=Number(node.dataset.colorLabel);return row===5?['#f8f5ed',colourTints[row][1]]:['#09120d',colourTints[row][1]];}
@@ -88,7 +62,6 @@
   // Keep the original SVG nodes and hit areas intact, including during bead updates.
   function fitSceneTextTabs(nodes=null){
     const captions=nodes||scene.querySelectorAll('.scene-caption,[data-color-label],[data-abacus-left],[data-abacus-right],[data-train-engine],[data-train-instruction],[data-slide-door-action],.target>text,[data-cave-object] text:last-child');
-    const immersive=app.classList.contains('immersive'),normalSize=normalSceneSize();
     const glyphBox=node=>{
       const glyphs=Array.from({length:node.getNumberOfChars()},(_,i)=>node.getExtentOfChar(i));
       if(!glyphs.length)return null;
@@ -104,7 +77,7 @@
       if(abacusHeading){node.removeAttribute('textLength');node.removeAttribute('lengthAdjust');}
       const base=parseFloat(node.getAttribute('font-size'));
       node.querySelectorAll('tspan[font-size]').forEach(span=>{span.dataset.captionFont ||= span.getAttribute('font-size');span.setAttribute('font-size',span.dataset.captionFont);});
-      if(immersive){const font=fullscreenCaptionFont(node,base,normalSize);node.setAttribute('font-size',font);node.querySelectorAll('tspan[data-caption-font]').forEach(span=>span.setAttribute('font-size',Number(span.dataset.captionFont)*font/base));}
+
       if(abacusHeading){
         const matrix=scene.getScreenCTM(),scale=matrix&&Math.hypot(matrix.a,matrix.b),font=parseFloat(node.getAttribute('font-size'))||base;
         if(scale>0&&font*scale<16)node.setAttribute('font-size',16/scale);
@@ -520,7 +493,7 @@
   let whiteBoardSelected=false;
   const whiteBoard=$('white-board'),boardSurface=$('white-board-surface'),boardInk=$('white-board-ink');
   const boardClear=$('white-board-clear'),boardUndo=$('white-board-undo'),boardRedo=$('white-board-redo');
-  const boardFullscreen=$('white-board-fullscreen'),boardHaptics=$('white-board-haptics');
+  const boardHaptics=$('white-board-haptics');
   const boardBackground=$('white-board-background'),boardStyleKey='sanaWhiteBoardStyleV1';
   const boardStyle=window.SaNaWriting.surfaceControls(boardBackground,whiteBoard,'white',style=>{
     try{if(!window.SaNaTour?.isSample)localStorage.setItem(boardStyleKey,JSON.stringify(style));}catch{}
@@ -565,7 +538,6 @@
   });
   const boardsByAge=new Map();
   let boardStroke=null,activeBoard=null,boardMaskId=0;
-  const sessionActions=$('game-session-actions'),normalActionBar=sessionActions.parentElement;
   let selectedGuide='',previousBrushPaintMode=false,rainbowBrush=false;
   const rainbowButton=$('white-board-rainbow');
   const studioButton=$('white-board-studio-toggle'),boardDemoButton=$('show-me');
@@ -679,7 +651,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v401';
+        frame.src='whiteboard-creative-studio.html?v404';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -733,7 +705,6 @@
     }
   }
   function placeBoardControls(){
-    const full=app.classList.contains('immersive');
     const blank=boardStrip.hasAttribute('data-board-blank');
     const target=blank?boardToolbar:boardStrip;
     const toggle=app.querySelector('.white-board-choice');
@@ -744,11 +715,8 @@
     if(blank){
       if(boardClear.parentElement!==boardControls)boardControls.append(boardClear,boardHistory);
     }
-    const actionsTarget=full?(blank?boardToolbar:boardControls):$('game-mid-controls');
-    if(boardActions.parentElement!==actionsTarget){
-      if(full)actionsTarget.append(boardActions);
-      else actionsTarget.insertBefore(boardActions,playSettings);
-    }
+    const actionsTarget=$('game-mid-controls');
+    if(boardActions.parentElement!==actionsTarget)actionsTarget.insertBefore(boardActions,playSettings);
   }
   function showBoardChoices(){
     const strip=$('item-progress-strip');
@@ -1050,7 +1018,7 @@
     if(boardSurface.hasPointerCapture(id))boardSurface.releasePointerCapture(id);
   }
   function updateWhiteBoard(){
-    const active=onWhiteBoard(),full=app.classList.contains('immersive');
+    const active=onWhiteBoard();
     const opening=whiteBoard.hidden;
     if(!active){
       toggleCreativeStudio(false);
@@ -1075,11 +1043,6 @@
     }
     updateGuidePicker();
     if(active&&$('item-progress-strip').dataset.boardChoices)placeBoardControls();
-    $('white-board-heading').hidden=!active||!full;
-    boardFullscreen.setAttribute('aria-pressed',String(full));
-    boardFullscreen.setAttribute('aria-label',full?'Exit White Board full screen':'White Board full screen');
-    boardFullscreen.title=boardFullscreen.getAttribute('aria-label');
-    boardFullscreen.querySelector('use').setAttribute('href',full?'#exit-fullscreen-icon':'#fullscreen-icon');
   }
   function updateBoardActions(){
     boardClear.disabled=!activeBoard.layer.childElementCount;
@@ -1219,7 +1182,6 @@
   boardUndo.addEventListener('click',()=>stepBoardHistory('undo'));
   boardRedo.addEventListener('click',()=>stepBoardHistory('redo'));
   boardHaptics.addEventListener('click',()=>$('vibration-toggle').click());
-  boardFullscreen.addEventListener('click',()=>{void immersiveMode(!app.classList.contains('immersive'));});
   const brushCount=()=>brushLimits[state.age]||16;
   const brushPicture=()=>{const [name,region]=brushPictures[brushIndex%brushCount()];return {name,region,target:.97,dirt:[[420,155],[520,155],[600,185],[390,245],[500,240],[600,275],[450,320],[560,330]]};};
   const brushThumbColors={apple:'#ee5651',flower:'#55bdf4',star:'#ffcd43',car:'#6ad765',butterfly:'#bd83ef',fish:'#ffac54',sun:'#ffc94e',tree:'#60b66c',house:'#f09c6b',heart:'#f06e90',balloon:'#8e9ff2',bird:'#71b9e4',cat:'#d9aa77',dog:'#d8aa79',rainbow:'#e8a2d9',boat:'#75b4ee'};
@@ -1293,7 +1255,6 @@
     const welcome=app.querySelector('a.brand');if(welcome)welcome.href=ageProfiles.navigation('index.html');
   }
   function chooseParentAge(value){
-    if(app.classList.contains('immersive'))return;
     if(String(state.age??'')===String(value))return;
     const activity=state.activity,paintMode=state.paintMode,showWhiteBoard=onWhiteBoard();
     save();ageProfiles.select(value);state.age=ageProfiles.getAge();const selected=preferences();
@@ -1320,7 +1281,7 @@
   function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
   function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
-  function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));$('game-mid-controls').insertBefore($('fullscreen'),playSettings);state.activity=id;state.paintMode=paintMode;app.dataset.view=id;placeGameTools();syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
+  function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));state.activity=id;state.paintMode=paintMode;app.dataset.view=id;placeGameTools();syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
   function resetRound({nextPairSet=false}={}){
     roundSerial++;
     clearTimeout(slideAdvanceTimer);slideDoorAnimating=false;cancelCountAdvance();$('art-reward').hidden=true;stopBubbles();cancelGesture();clearEffects();state.done=false;state.selected=null;state.strokes=[];
@@ -1669,7 +1630,7 @@
       if(gradients.size)svg.prepend(defs);svg.dataset.glossyThumb='true';
     }
   }
-  // Shared, game-specific progress strip. Never moves to a side in immersive mode.
+  // Shared progress strip for each game.
   function showItemStrip(items){
     const strip=$('item-progress-strip');if(!strip)return;
     delete strip.dataset.boardChoices;
@@ -1819,7 +1780,7 @@
     $('bubble-full-set').hidden=state.age===null;$('bubble-full-set').setAttribute('aria-pressed',String(state.bubbleSet==='full'));
   }
   function fitBubbleField(){
-    if(!app.classList.contains('immersive'))state.bubbleNormalHeight=Math.max(1,scene.clientHeight);
+    state.bubbleNormalHeight=Math.max(1,scene.clientHeight);
     const width=Math.max(1,440*scene.clientWidth/Math.max(1,scene.clientHeight));
     if(Math.abs(width-state.bubbleWidth)>.5){
       state.bubbleWidth=width;
@@ -1839,7 +1800,7 @@
     const height=Math.max(1,scene.clientHeight),scale=(state.bubbleNormalHeight||height)/height;
     const desired=bubbleDiameters[selectedBubbleSize()]*220/height;
     // SVG units grow on expansion. Scale the cap back so the visible diameter
-    // stays the same; extra fullscreen space supplies more rows, not larger bodies.
+    // stays the same; extra playroom space supplies more rows, not larger bodies.
     return Math.max(2,Math.min(({small:50,medium:66,large:84})[selectedBubbleSize()]*scale*1.2,desired*1.2,state.bubbleWidth*.44));
   }
   function bubbleLayout(){
@@ -2290,6 +2251,12 @@
     if(!doc)return;
     listenForTouchFeedback(doc,frame);
     doc.addEventListener('pointerdown',closeStudioTours,true);
+    doc.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!event.defaultPrevented&&frame===studioFrame&&!frame.inert&&app.classList.contains('playroom-fit')){
+        event.preventDefault();
+        fitPlayroom(false);
+      }
+    });
   }
   listenForTouchFeedback(document);
   scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});
@@ -2620,50 +2587,12 @@
     // Orientation and visible viewport dimensions can settle on different frames.
     fitSettleTimer=setTimeout(()=>{fitFrame();fitRequest=requestAnimationFrame(()=>{fitRequest=0;fitFrame();});},180);
   }
-  // Use SaNa's in-page immersive layout without requesting browser fullscreen.
-  // Android/Chrome owns the origin-labelled fullscreen security banner; web apps
-  // cannot customize or suppress it. Installed PWAs already hide browser chrome.
-  let immersiveNoticeTimer=null;
-  function immersiveNotice(){
-    let notice=document.getElementById('sana-immersive-notice');
-    if(!notice){
-      notice=document.createElement('div');notice.id='sana-immersive-notice';
-      notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-      Object.assign(notice.style,{position:'absolute',bottom:'12px',left:'50%',transform:'translateX(-50%)',padding:'6px 12px',borderRadius:'12px',background:'rgba(255,250,220,.93)',color:'#18453c',font:'600 13px system-ui,sans-serif',zIndex:'30',pointerEvents:'none',whiteSpace:'nowrap',maxWidth:'90%',textAlign:'center'});
-      app.appendChild(notice);
-    }
-    notice.textContent='SaNa play mode · Tap × to exit';notice.hidden=false;
-    clearTimeout(immersiveNoticeTimer);
-    immersiveNoticeTimer=setTimeout(()=>{notice.hidden=true;},2200);
-  }
-  async function immersiveMode(active){
-    picturePuzzle.stopDemo();
-    if(demoActive){stopDemo();hint('Your turn! Play the game.');}
-    if(active&&!app.classList.contains('immersive'))normalSceneSize();
-    cancelGesture();cookies.cancelDrag();finishBoardStroke();app.classList.toggle('immersive',active);
-    (active&&state.activity!=='neuro'?app.querySelector('.play-mat'):normalActionBar).append(sessionActions);
-    updateWhiteBoard();
-    placeGameTools(app,active);
-    if(active)app.querySelector('.play-mat').append($('vibration-toggle'));
-    else if(state.activity)$('play-settings-panel').append($('vibration-toggle'));
-    playSettings.open=false;
-    const button=$('fullscreen'),label=active?'Exit fullscreen':'Fullscreen';
-    button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(active));button.title=label;
-    button.querySelector('use').setAttribute('href',active?'#exit-fullscreen-icon':'#fullscreen-icon');
-    // Do not call requestFullscreen: it exposes the hosting origin in a browser-owned banner.
-    if(active)immersiveNotice();
-    else{
-      clearTimeout(immersiveNoticeTimer);
-      const notice=document.getElementById('sana-immersive-notice');if(notice)notice.hidden=true;
-      (onWhiteBoard()?boardFullscreen:button).focus({preventScroll:true});
-    }
-    fitFrame();
-    refreshSceneTextTabs();
-  }
   const fitPlayroomButton=$('fit-playroom');
-  const exitFitButton=$('exit-playroom-fit');
+  const fitActions=$('playroom-fit-actions');
+  const fitLabel=fitPlayroomButton.querySelector('span');
+  const fitIcon=fitPlayroomButton.querySelector('use');
   function fitPlayroom(active) {
-    if(active&&(!state.activity||app.classList.contains('immersive')))return;
+    if(active&&!state.activity)return;
     if(active===app.classList.contains('playroom-fit'))return;
     stopDemo();
     cancelGesture();
@@ -2673,45 +2602,26 @@
     app.classList.toggle('playroom-fit',active);
     placeGameTools();
     refreshSceneTextTabs();
-    (active?exitFitButton:fitPlayroomButton).focus({preventScroll:true});
+    const label=active?'Normal view':'Fit playroom';
+    fitLabel.textContent=label;
+    fitPlayroomButton.setAttribute('aria-label',label);
+    fitPlayroomButton.title=label;
+    fitIcon.setAttribute('href',active?'#exit-fullscreen-icon':'#playroom-fit-icon');
+    if(active)fitActions.append(fitPlayroomButton);
+    else $('game-home').after(fitPlayroomButton);
+    fitPlayroomButton.focus({preventScroll:true});
   }
-  fitPlayroomButton.addEventListener('click',()=>fitPlayroom(true));
-  exitFitButton.addEventListener('click',()=>fitPlayroom(false));
+  fitPlayroomButton.addEventListener('click',()=>fitPlayroom(!app.classList.contains('playroom-fit')));
   const gameSteps=()=>Object.keys(activities).flatMap(activity=>[1].flatMap(level=>(activity==='bubbles'?['plain','numbers','letters','shapes']:activity==='brush'?['clean','paint']:['']).map(mode=>({activity,level,mode}))));
   function currentStep(){return gameSteps().findIndex(step=>step.activity===state.activity&&((state.activity==='abacus'&&state.age===null)||step.level===state.level)&&step.mode===(state.activity==='bubbles'?state.bubbleMode:state.activity==='brush'?(state.paintMode?'paint':'clean'):''));}
   function stepLabel(step){return step?`${activities[step.activity].title} · ${['','Easy','Medium','Challenge'][step.level]}${step.mode?' · '+(bubbleModes[step.mode]?.label||step.mode):''}`:'Games';}
   function updateGameNavigation(){const index=currentStep(),steps=gameSteps();for(const [id,direction] of [['game-back',-1],['game-front',1]]){$(id).title=stepLabel(steps[index+direction]);$(id).setAttribute('aria-description',$(id).title);}}
-  function gameMenu(){fitPlayroom(false);immersiveMode(false);home();$('home').focus({preventScroll:true});}
+  function gameMenu(){fitPlayroom(false);home();$('home').focus({preventScroll:true});}
   function stepGame(direction){const next=gameSteps()[currentStep()+direction];if(!next){void gameMenu();return;}setLevel(next.level,false);if(next.activity==='bubbles')state.bubbleMode=next.mode;startActivity(next.activity,next.mode==='paint');}
   $('game-back').addEventListener('click',()=>stepGame(-1));$('game-front').addEventListener('click',()=>stepGame(1));$('game-home').addEventListener('click',gameMenu);
-  // Expand inside the page to keep browser-owned fullscreen notices out of play.
-  $('fullscreen').addEventListener('click',()=>{void immersiveMode(!app.classList.contains('immersive'));});
-  $('exit-play').addEventListener('click',()=>{void immersiveMode(false);});
-  // v1.14: position exit at the actual progress strip's bottom edge,
-  // including after age/game changes, viewport rotation and layout reflow.
-  const exitPlayMat=app.querySelector('.play-mat');
-  const exitStrip=$('item-progress-strip');
-  function alignExitToThumbnails(){
-    if(!exitPlayMat||!exitStrip)return;
-    // offsetTop/offsetHeight are in the UNROTATED playroom coordinate system.
-    // getBoundingClientRect() measures the already-rotated portrait screen,
-    // so subtracting its rectangles placed this button in the wrong corner.
-    const visible=!exitStrip.hidden&&exitStrip.offsetHeight>0;
-    const top=visible?exitStrip.offsetTop+exitStrip.offsetHeight:0;
-    exitPlayMat.style.setProperty('--sana-exit-top',`${Math.max(0,Math.round(top))}px`);
-  }
-  new ResizeObserver(alignExitToThumbnails).observe(exitStrip);
-  new ResizeObserver(alignExitToThumbnails).observe(exitPlayMat);
-  new MutationObserver(alignExitToThumbnails).observe(exitStrip,{attributes:true,attributeFilter:['hidden','class','style']});
-  window.addEventListener('resize',alignExitToThumbnails,{passive:true});
-  requestAnimationFrame(alignExitToThumbnails);
-
-  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&app.classList.contains('immersive')){app.classList.remove('immersive');$('fullscreen').setAttribute('aria-pressed','false');fitFrame();}});
-  document.addEventListener('fullscreenchange',fitFrame);
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]'))return;
     if(app.classList.contains('playroom-fit'))fitPlayroom(false);
-    else if(app.classList.contains('immersive'))immersiveMode(false);
     else if(playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}
   });
   window.addEventListener('resize',scheduleFrameFit);window.visualViewport?.addEventListener('resize',scheduleFrameFit);window.addEventListener('orientationchange',scheduleFrameFit);
@@ -2769,7 +2679,7 @@
         }
       }
     }
-    if(params.get('fullscreen')==='1')void immersiveMode(true);
+    if(params.get('fit')==='1'||params.get('fullscreen')==='1')fitPlayroom(true);
   }
   window.SaNaTour?.connect({
     open:openTourRoom,

@@ -8,13 +8,7 @@
 .screen-export-trigger:focus-visible, #screen-export-dialog button:focus-visible {
   outline: 3px solid #226b75; outline-offset: 2px;
 }
-#app:not([data-view="home"]) .screen-export-home,
-#app:not(.immersive) .screen-export-full { display: none; }
-#app.immersive .screen-export-full {
-  position: absolute; z-index: 110; bottom: max(10px, env(safe-area-inset-bottom));
-  left: 50%; transform: translateX(-50%); box-shadow: 0 2px 8px #10262342;
-}
-#app.immersive #sana-immersive-notice { bottom: max(54px, calc(env(safe-area-inset-bottom) + 44px)) !important; }
+#app:not([data-view="home"]) .screen-export-home { display: none; }
 #app .screen-export-game { flex: none; min-width: 42px; min-height: 38px; }
 @media (max-width: 850px), (max-height: 540px) {
   .screen-export-trigger span { display: none; }
@@ -58,7 +52,7 @@
   border: 0;
   border-radius: 0;
 }
-#app.playroom-fit :is(.topbar, .companion-bar, .activity-heading, .play-navigation, #white-board-fullscreen) {
+#app.playroom-fit :is(.topbar, .companion-bar, .activity-heading, .play-navigation) {
   display: none !important;
 }
 #app.playroom-fit #activity-view { padding: 0; gap: 0; }
@@ -87,7 +81,18 @@
   cursor: pointer;
 }
 #playroom-fit-actions button svg { width: 23px; height: 23px; }
-#playroom-fit-actions button span { display: none; }
+#playroom-fit-actions .screen-export-trigger span { display: none; }
+#playroom-fit-actions #fit-playroom {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-width: 40px;
+  padding-inline: 9px;
+  white-space: nowrap;
+  font: 800 16px/1.2 system-ui, sans-serif;
+}
 #playroom-fit-actions button:focus-visible, #fit-playroom:focus-visible {
   outline: 3px solid #226b75;
   outline-offset: 2px;

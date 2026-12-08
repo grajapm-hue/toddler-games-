@@ -29,7 +29,7 @@
     if (age) url.searchParams.set('age', age);
     url.searchParams.set('demo', activity);
     if (room) url.searchParams.set('room', room);
-    if (app.classList.contains('immersive')) url.searchParams.set('fullscreen','1');
+    if (app.classList.contains('playroom-fit')) url.searchParams.set('fit','1');
     function remember(key,value) {
       if (value!==undefined&&value!==null) url.searchParams.set(key,value);
     }
@@ -344,6 +344,7 @@
   }
 
   async function shared(p) {
+    if ($('#app').classList.contains('playroom-fit')) await p.tap('#fit-playroom','Tap Normal view to bring the controls back.');
     await p.tap('#play-settings > summary','Open Sound and vibration to find sound, music and touch feedback.');
     await p.tap('#sound','Game sound plays the activity sounds.',{explain:true});
     // The sample respects the player’s own music and vibration preferences.
@@ -354,10 +355,8 @@
     await p.tap('#guide-tab-tools','Controls explains the game you are watching.');
     await p.tap('#guide-tab-shared','Game buttons lists the controls shared by games.');
     await p.tap('#guide-close','Close the guide to keep playing.');
-    if (!$('#app').classList.contains('immersive')) {
-      await p.tap('#fullscreen','Use the square for more room to play.');
-    }
-    if ($('#app').classList.contains('immersive')) await p.tap('#exit-play','Tap the square again to bring the controls back.');
+    await p.tap('#fit-playroom','Tap Fit playroom for more room to play.');
+    if ($('#app').classList.contains('playroom-fit')) await p.tap('#fit-playroom','Tap Normal view to bring the controls back.');
     await p.tap('#again','New starts a fresh practice round.');
     const age=game.age();
     const other=age===2?3:2;
@@ -618,8 +617,6 @@
       await p.waitFor(()=>!$('[data-board-demo]'),15000);
     }
     await p.tap('#white-board-haptics','Touch feedback changes the response to finger taps.',{explain:true});
-    await p.tap('#white-board-fullscreen','Use the square to see a bigger White Board.');
-    await p.tap('#white-board-fullscreen','Tap the square again to return to all controls.');
   }
 
   async function studio(p) {
