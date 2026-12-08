@@ -20,6 +20,8 @@
   dialog.setAttribute('aria-labelledby', 'screen-export-title');
   dialog.innerHTML = '<header><h2 id="screen-export-title">Print or save</h2><form method="dialog"><button aria-label="Close print and save">Close</button></form></header>'
     + '<p class="screen-export-status" role="status"></p><img class="screen-export-preview" alt="Preview of the print or download" hidden>'
+    + '<div class="screen-export-name-field"><label for="screen-export-name">File or print name</label>'
+    + '<input id="screen-export-name" type="text" maxlength="80" autocomplete="off" spellcheck="false"></div>'
     + '<button type="button" data-export="print" disabled>Print</button>'
     + '<div class="screen-export-formats" role="group" aria-label="Download file format">'
     + ['JPEG', 'PNG', 'SVG', 'PDF'].map(format => '<button type="button" data-export="' + format.toLowerCase() + '" disabled>' + format + '</button>').join('')
@@ -29,12 +31,13 @@
   const heading = dialog.querySelector('#screen-export-title');
   const closeButton = dialog.querySelector('form button');
   const status = dialog.querySelector('.screen-export-status');
+  const nameInput = dialog.querySelector('#screen-export-name');
   const preview = dialog.querySelector('.screen-export-preview');
   const actions = [...dialog.querySelectorAll('[data-export]')];
   let generation = 0;
   let snapshot = null;
   let previewUrl = '';
-  let fileBase = '';
+  let suggestedName = '';
 
   function addTrigger(host, name, before = null) {
     if (!host) return;
@@ -93,6 +96,16 @@
       || (studio ? 'Creative Studio' : app ? 'Games' : 'Welcome');
     const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return 'sana-' + (slug || 'screen') + (playing() ? '-playroom' : '');
+  }
+
+  function exportName() {
+    const name = nameInput.value.trim()
+      .replace(/[. ]+$/, '')
+      .replace(/(?:\.(?:jpe?g|png|svg|pdf))+$/i, '')
+      .replace(/[<>:"/\\|?*\u0000-\u001f\u007f]+/g, '-')
+      .replace(/^[. ]+|[. ]+$/g, '');
+    if (!/[^\s.-]/.test(name)) return suggestedName;
+    return /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])\s*(?:\.|$)/i.test(name) ? '_' + name : name;
   }
 
   function cookiePatterns() {
@@ -195,7 +208,8 @@
 
   async function open() {
     const run = ++generation;
-    fileBase = screenFilename();
+    suggestedName = screenFilename();
+    nameInput.value = suggestedName;
     snapshot = null;
     clearPreview();
     enableActions(false);
@@ -245,17 +259,18 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  function saveSvg(canvas) {
+  function saveSvg(canvas, basename) {
     const {width, height} = canvas;
     const picture = canvas.toDataURL('image/png');
+    const svgTitle = basename.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return new Blob([
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">'
-      + '<title>SaNa print and save</title><image width="' + width + '" height="' + height + '" href="' + picture + '"/></svg>'
+      + '<title>' + svgTitle + '</title><image width="' + width + '" height="' + height + '" href="' + picture + '"/></svg>'
     ], {type: 'image/svg+xml'});
   }
 
   // One A4 page with a JPEG image stream. Offsets are calculated in bytes for the PDF cross-reference.
-  async function savePdf(canvas) {
+  async function savePdf(canvas, basename) {
     const image = new Uint8Array(await (await canvasBlob(canvas, 'image/jpeg', .94)).arrayBuffer());
     const {width, height} = canvas;
     const [pageWidth, pageHeight] = width >= height ? [841.89, 595.28] : [595.28, 841.89];
@@ -263,12 +278,16 @@
     const w = width * scale, h = height * scale;
     const command = 'q\n' + [w, 0, 0, h, (pageWidth - w) / 2, (pageHeight - h) / 2].map(n => n.toFixed(3)).join(' ')
       + ' cm\n/Screen Do\nQ\n';
+    // PDF title strings use UTF-16BE with a byte-order mark.
+    let pdfTitle = 'FEFF';
+    for (let i = 0; i < basename.length; i++) pdfTitle += basename.charCodeAt(i).toString(16).padStart(4, '0');
     const objects = [
       ['<< /Type /Catalog /Pages 2 0 R >>'],
       ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
       ['<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageWidth + ' ' + pageHeight + '] /Resources << /XObject << /Screen 4 0 R >> >> /Contents 5 0 R >>'],
       ['<< /Type /XObject /Subtype /Image /Width ' + width + ' /Height ' + height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + image.length + ' >>\nstream\n', image, '\nendstream'],
-      ['<< /Length ' + encoder.encode(command).length + ' >>\nstream\n', command, 'endstream']
+      ['<< /Length ' + encoder.encode(command).length + ' >>\nstream\n', command, 'endstream'],
+      ['<< /Title <' + pdfTitle + '> >>']
     ];
     const bytes = [];
     const offsets = [];
@@ -288,11 +307,11 @@
     const xref = length;
     write('xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n');
     for (const offset of offsets) write(String(offset).padStart(10, '0') + ' 00000 n \n');
-    write('trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    write('trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R /Info 6 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
     return new Blob(bytes, {type: 'application/pdf'});
   }
 
-  async function print(canvas) {
+  async function print(canvas, basename) {
     const frame = document.createElement('iframe');
     frame.title = 'Printable SaNa view';
     frame.className = 'screen-export-print-frame';
@@ -307,13 +326,17 @@
     try {
       await ready;
       await frame.contentDocument.images[0].decode();
+      frame.contentDocument.title = basename;
       const view = frame.contentWindow;
       const restoreFocus = () => {
         if (dialog.open) closeButton.focus({preventScroll: true});
       };
       view.addEventListener('afterprint', () => {frame.remove();restoreFocus();}, {once: true});
       view.focus();
-      view.print();
+      const pageTitle = document.title;
+      document.title = basename;
+      try {view.print();}
+      finally {document.title = pageTitle;}
       restoreFocus();
       setTimeout(() => frame.remove(), 60000);
     } catch (error) {
@@ -328,14 +351,15 @@
     const canvas = snapshot;
     const format = button.dataset.export;
     const run = generation;
-    const basename = fileBase;
+    const basename = exportName();
+    nameInput.value = basename;
     enableActions(false);
     try {
       if (format === 'print') {
-        await print(canvas);
+        await print(canvas, basename);
       } else {
-        const blob = format === 'svg' ? saveSvg(canvas)
-          : format === 'pdf' ? await savePdf(canvas)
+        const blob = format === 'svg' ? saveSvg(canvas, basename)
+          : format === 'pdf' ? await savePdf(canvas, basename)
           : await canvasBlob(canvas, 'image/' + format, .94);
         if (generation === run) save(blob, format, basename);
       }

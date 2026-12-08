@@ -36,6 +36,13 @@
   min-height: 40px; padding: 6px 10px; border: 1px solid #628d83;
   border-radius: 8px; background: #e1f1ea; color: #173e35; font: 750 14px system-ui, sans-serif; cursor: pointer;
 }
+#screen-export-dialog .screen-export-name-field { display: grid; gap: 4px; margin: 10px 0; }
+#screen-export-name {
+  box-sizing: border-box; min-width: 0; width: 100%; min-height: 42px;
+  padding: 6px 9px; border: 1px solid #628d83; border-radius: 8px;
+  color: #173e35; background: #fff; font: 600 16px/1.3 system-ui, sans-serif;
+}
+#screen-export-name:focus-visible { outline: 3px solid #226b75; outline-offset: 2px; }
 #screen-export-dialog button:disabled { opacity: .55; cursor: default; }
 #screen-export-dialog button[data-export="print"] { width: 100%; background: #ffe49a; }
 #screen-export-dialog .screen-export-formats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 7px; }
