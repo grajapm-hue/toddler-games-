@@ -32,9 +32,10 @@
     ['Background music', required('#music-toggle'), 'Use Music to turn the background track on or off. It can play while game sounds are off.'],
     ['Touch feedback', required('#vibration-toggle'), 'Turn touch vibration on or off where the device supports it.'],
     ['Fullscreen', '#fullscreen,#exit-play', 'Expand the playing area using the square. Use the fullscreen exit square to bring the header back.'],
+    ['Fit playroom', '#fit-playroom,#exit-playroom-fit', 'Fill the screen with the playroom and its game controls. Use the exit button in the bottom-right corner or press Escape to return.'],
     ['Home and SaNa', required('#home,.brand'), 'Return to the SaNa welcome screen.'],
     ['Update app', required('#update-app'), 'Check for an app update. The number shows the release running on this device.'],
-    ['Print / Save', '.screen-export-trigger', 'Tap the printer to print the screen or save it as a JPEG, PNG, SVG or PDF. It captures the normal or fullscreen view you are using.']
+    ['Print / Save', '.screen-export-trigger', 'Tap the printer to print just the playroom or save it as a JPEG, PNG, SVG or PDF. The preview shows the game area with its progress and drawings.']
   ];
 
   const rooms = {

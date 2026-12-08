@@ -6,20 +6,28 @@
   const studio = document.getElementById('studio-tool-picker');
   if (window.frameElement || (!app && !cover && !studio)) return;
 
-  const source = app || cover || document.body;
+  const source = app || cover || document.getElementById('stage');
+  if (!source) return;
+  const playing = () => Boolean(app && app.dataset.view !== 'home');
+  const shell = '.topbar,.companion-bar,.activity-heading,.play-navigation,#play-version,#exit-play,'
+    + '#playroom-fit-actions,.screen-export-trigger,#sana-immersive-notice,#vibration-toggle,'
+    + '#game-session-actions,#white-board-fullscreen,#white-board-haptics,[data-demo-motion]';
+  const title = () => playing() ? 'Print or save playroom' : studio ? 'Print or save drawing' : 'Print or save this page';
   const encoder = new TextEncoder();
   const printIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3"/><path d="M6 14h12v7H6zM17 11.5h1"/></svg>';
   const dialog = document.createElement('dialog');
   dialog.id = 'screen-export-dialog';
   dialog.setAttribute('aria-labelledby', 'screen-export-title');
-  dialog.innerHTML = '<header><h2 id="screen-export-title">Print or save this screen</h2><form method="dialog"><button aria-label="Close print and save">Close</button></form></header>'
-    + '<p class="screen-export-status" role="status"></p><img class="screen-export-preview" alt="Preview of the current screen" hidden>'
+  dialog.innerHTML = '<header><h2 id="screen-export-title">Print or save</h2><form method="dialog"><button aria-label="Close print and save">Close</button></form></header>'
+    + '<p class="screen-export-status" role="status"></p><img class="screen-export-preview" alt="Preview of the print or download" hidden>'
     + '<button type="button" data-export="print" disabled>Print</button>'
     + '<div class="screen-export-formats" role="group" aria-label="Download file format">'
     + ['JPEG', 'PNG', 'SVG', 'PDF'].map(format => '<button type="button" data-export="' + format.toLowerCase() + '" disabled>' + format + '</button>').join('')
     + '</div>';
   document.body.append(dialog);
 
+  const heading = dialog.querySelector('#screen-export-title');
+  const closeButton = dialog.querySelector('form button');
   const status = dialog.querySelector('.screen-export-status');
   const preview = dialog.querySelector('.screen-export-preview');
   const actions = [...dialog.querySelectorAll('[data-export]')];
@@ -33,9 +41,11 @@
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'screen-export-trigger ' + name;
-    button.setAttribute('aria-label', 'Print or save this screen');
+    const label = name === 'screen-export-cover' || name === 'screen-export-home' ? 'Print or save this page'
+      : name === 'screen-export-studio' ? 'Print or save drawing' : 'Print or save playroom';
+    button.setAttribute('aria-label', label);
     button.setAttribute('aria-haspopup', 'dialog');
-    button.title = 'Print or save this screen';
+    button.title = label;
     button.innerHTML = printIcon + '<span>Print / Save</span>';
     button.addEventListener('click', open);
     host.insertBefore(button, before);
@@ -44,6 +54,7 @@
     addTrigger(app.querySelector('.topbar'), 'screen-export-home', app.querySelector('.topbar #fullscreen'));
     addTrigger(app.querySelector('#game-mid-controls'), 'screen-export-game');
     addTrigger(app, 'screen-export-full');
+    addTrigger(app.querySelector('#playroom-fit-actions'), 'screen-export-fit', app.querySelector('#exit-playroom-fit'));
   } else if (cover) {
     addTrigger(cover.querySelector('.release-tools'), 'screen-export-cover');
   } else {
@@ -81,7 +92,7 @@
     const title = app?.querySelector('#book-title:not([hidden])')?.textContent
       || (studio ? 'Creative Studio' : app ? 'Games' : 'Welcome');
     const slug = title.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    return 'sana-' + (slug || 'screen') + (app?.classList.contains('immersive') || document.fullscreenElement ? '-fullscreen' : '');
+    return 'sana-' + (slug || 'screen') + (playing() ? '-playroom' : '');
   }
 
   function cookiePatterns() {
@@ -124,21 +135,47 @@
     }
   }
 
+  function playroomBounds() {
+    const room = app.querySelector('#activity-view');
+    const mat = room.querySelector('.play-mat');
+    const content = [...room.children].filter(node => node !== mat).concat([...mat.children]);
+    const boxes = content.filter(node => !node.matches(shell) && !node.matches('dialog') && getComputedStyle(node).visibility !== 'hidden')
+      .map(node => node.getBoundingClientRect()).filter(box => box.width > 0 && box.height > 0);
+    const frame = mat.getBoundingClientRect();
+    if (!boxes.length) return frame;
+    return {
+      left: frame.left,
+      top: Math.min(...boxes.map(box => box.top)),
+      right: frame.right,
+      bottom: Math.min(frame.bottom, Math.max(...boxes.map(box => box.bottom)))
+    };
+  }
+
+  function captureBounds() {
+    if (app) return playing() ? playroomBounds() : app.querySelector('#home-view').getBoundingClientRect();
+    return (cover?.querySelector('.hero') || source).getBoundingClientRect();
+  }
+
   async function capture() {
     const bounds = source.getBoundingClientRect();
     const width = Math.ceil(bounds.width);
     const height = Math.ceil(bounds.height);
+    const area = captureBounds();
     const cropped = {
-      left: Math.max(0, -bounds.left),
-      top: Math.max(0, -bounds.top),
-      right: Math.min(width, window.innerWidth - bounds.left),
-      bottom: Math.min(height, window.innerHeight - bounds.top)
+      left: Math.max(0, area.left - bounds.left, -bounds.left),
+      top: Math.max(0, area.top - bounds.top, -bounds.top),
+      right: Math.min(width, area.right - bounds.left, window.innerWidth - bounds.left),
+      bottom: Math.min(height, area.bottom - bounds.top, window.innerHeight - bounds.top)
     };
+    if (cropped.right <= cropped.left || cropped.bottom <= cropped.top) throw Error('Nothing to capture');
     const scale = Math.min(2, Math.sqrt(8000000 / (width * height)));
     const patterns = cookiePatterns();
     const canvas = await window.modernScreenshot.domToCanvas(source, {
       width, height, scale, font: false, timeout: 12000, backgroundColor: '#fff',
       filter: node => includeNode(node, patterns),
+      onCloneNode: clone => {
+        for (const element of clone.querySelectorAll(shell)) element.style.setProperty('opacity', '0', 'important');
+      },
       onEmbedNode: shareLargeBackgrounds,
       features: { restoreScrollPosition: true },
       fetch: { requestInit: { cache: 'force-cache' } },
@@ -162,7 +199,8 @@
     snapshot = null;
     clearPreview();
     enableActions(false);
-    status.textContent = 'Preparing your screen…';
+    heading.textContent = title();
+    status.textContent = playing() ? 'Preparing your playroom…' : 'Preparing your preview…';
     (document.fullscreenElement || document.body).append(dialog);
     dialog.showModal();
     app?.setAttribute('data-screen-export-open', '');
@@ -177,8 +215,8 @@
       status.textContent = 'Print this view or choose a file format.';
       enableActions(true);
     } catch (error) {
-      console.warn('Screen capture:', error);
-      if (run === generation && dialog.open) status.textContent = 'The screen could not be captured. Close this window and try again.';
+      console.warn('Playroom capture:', error);
+      if (run === generation && dialog.open) status.textContent = 'The preview could not be prepared. Close this window and try again.';
     }
   }
 
@@ -212,7 +250,7 @@
     const picture = canvas.toDataURL('image/png');
     return new Blob([
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">'
-      + '<title>SaNa screen</title><image width="' + width + '" height="' + height + '" href="' + picture + '"/></svg>'
+      + '<title>SaNa print and save</title><image width="' + width + '" height="' + height + '" href="' + picture + '"/></svg>'
     ], {type: 'image/svg+xml'});
   }
 
@@ -256,23 +294,27 @@
 
   async function print(canvas) {
     const frame = document.createElement('iframe');
-    frame.title = 'Printable SaNa screen';
+    frame.title = 'Printable SaNa view';
     frame.className = 'screen-export-print-frame';
     frame.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none';
     frame.tabIndex = -1;
     const [orientation, width, height] = canvas.width >= canvas.height ? ['landscape', 277, 190] : ['portrait', 190, 277];
-    frame.srcdoc = '<!doctype html><title>SaNa screen</title><style>@page{size:A4 ' + orientation + ';margin:10mm}'
+    frame.srcdoc = '<!doctype html><title>SaNa print and save</title><style>@page{size:A4 ' + orientation + ';margin:10mm}'
       + 'body{margin:0}img{display:block;width:' + width + 'mm;height:' + height + 'mm;object-fit:contain}</style>'
-      + '<img alt="SaNa screen" src="' + canvas.toDataURL('image/png') + '">';
+      + '<img alt="SaNa print view" src="' + canvas.toDataURL('image/png') + '">';
     const ready = new Promise(resolve => frame.addEventListener('load', resolve, {once: true}));
-    document.body.append(frame);
+    dialog.append(frame);
     try {
       await ready;
       await frame.contentDocument.images[0].decode();
       const view = frame.contentWindow;
-      view.addEventListener('afterprint', () => frame.remove(), {once: true});
+      const restoreFocus = () => {
+        if (dialog.open) closeButton.focus({preventScroll: true});
+      };
+      view.addEventListener('afterprint', () => {frame.remove();restoreFocus();}, {once: true});
       view.focus();
       view.print();
+      restoreFocus();
       setTimeout(() => frame.remove(), 60000);
     } catch (error) {
       frame.remove();

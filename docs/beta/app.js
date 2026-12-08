@@ -2616,11 +2616,27 @@
     fitFrame();
     refreshSceneTextTabs();
   }
+  const fitPlayroomButton=$('fit-playroom');
+  const exitFitButton=$('exit-playroom-fit');
+  function fitPlayroom(active) {
+    if(active&&(!state.activity||app.classList.contains('immersive')))return;
+    if(active===app.classList.contains('playroom-fit'))return;
+    stopDemo();
+    cancelGesture();
+    cookies.cancelDrag();
+    finishBoardStroke();
+    playSettings.open=false;
+    app.classList.toggle('playroom-fit',active);
+    refreshSceneTextTabs();
+    (active?exitFitButton:fitPlayroomButton).focus({preventScroll:true});
+  }
+  fitPlayroomButton.addEventListener('click',()=>fitPlayroom(true));
+  exitFitButton.addEventListener('click',()=>fitPlayroom(false));
   const gameSteps=()=>Object.keys(activities).flatMap(activity=>[1].flatMap(level=>(activity==='bubbles'?['plain','numbers','letters','shapes']:activity==='brush'?['clean','paint']:['']).map(mode=>({activity,level,mode}))));
   function currentStep(){return gameSteps().findIndex(step=>step.activity===state.activity&&((state.activity==='abacus'&&state.age===null)||step.level===state.level)&&step.mode===(state.activity==='bubbles'?state.bubbleMode:state.activity==='brush'?(state.paintMode?'paint':'clean'):''));}
   function stepLabel(step){return step?`${activities[step.activity].title} · ${['','Easy','Medium','Challenge'][step.level]}${step.mode?' · '+(bubbleModes[step.mode]?.label||step.mode):''}`:'Games';}
   function updateGameNavigation(){const index=currentStep(),steps=gameSteps();for(const [id,direction] of [['game-back',-1],['game-front',1]]){$(id).title=stepLabel(steps[index+direction]);$(id).setAttribute('aria-description',$(id).title);}}
-  function gameMenu(){immersiveMode(false);home();$('home').focus({preventScroll:true});}
+  function gameMenu(){fitPlayroom(false);immersiveMode(false);home();$('home').focus({preventScroll:true});}
   function stepGame(direction){const next=gameSteps()[currentStep()+direction];if(!next){void gameMenu();return;}setLevel(next.level,false);if(next.activity==='bubbles')state.bubbleMode=next.mode;startActivity(next.activity,next.mode==='paint');}
   $('game-back').addEventListener('click',()=>stepGame(-1));$('game-front').addEventListener('click',()=>stepGame(1));$('game-home').addEventListener('click',gameMenu);
   // Expand inside the page to keep browser-owned fullscreen notices out of play.
@@ -2647,7 +2663,12 @@
 
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&app.classList.contains('immersive')){app.classList.remove('immersive');$('fullscreen').setAttribute('aria-pressed','false');fitFrame();}});
   document.addEventListener('fullscreenchange',fitFrame);
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&app.classList.contains('immersive'))immersiveMode(false);else if(event.key==='Escape'&&playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}});
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]'))return;
+    if(app.classList.contains('playroom-fit'))fitPlayroom(false);
+    else if(app.classList.contains('immersive'))immersiveMode(false);
+    else if(playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}
+  });
   window.addEventListener('resize',scheduleFrameFit);window.visualViewport?.addEventListener('resize',scheduleFrameFit);window.addEventListener('orientationchange',scheduleFrameFit);
   window.addEventListener('pageshow',scheduleFrameFit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFrameFit();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();stopAppSounds();}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});

@@ -42,3 +42,52 @@
 #screen-export-dialog .screen-export-status { min-height: 1.4em; margin: 10px 0 6px; }
 #screen-export-dialog .screen-export-preview { display: block; width: 100%; max-height: min(30vh, 200px); object-fit: contain; margin: 10px 0; }
 #screen-export-dialog .screen-export-preview[hidden] { display: none; }
+
+/* Playroom fit uses the game's regular layout with the app bars removed. */
+#app.playroom-fit {
+  grid-template-rows: minmax(0,1fr) !important;
+  border: 0;
+  border-radius: 0;
+}
+#app.playroom-fit :is(.topbar, .companion-bar, .activity-heading, .play-navigation, #white-board-fullscreen) {
+  display: none !important;
+}
+#app.playroom-fit #activity-view { padding: 0; gap: 0; }
+#app.playroom-fit :is(.play-mat, .monkey-climb-stage) { border: 0; border-radius: 0; box-shadow: none; }
+#playroom-fit-actions { display: none; }
+#app.playroom-fit #playroom-fit-actions {
+  display: flex;
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(8px, env(safe-area-inset-bottom));
+  z-index: 110;
+  gap: 5px;
+}
+#playroom-fit-actions button {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 5px;
+  border: 2px solid #628d83;
+  border-radius: 9px;
+  background: #edf8f2;
+  color: #173e35;
+  box-shadow: 0 2px 8px #10262342;
+  cursor: pointer;
+}
+#playroom-fit-actions button svg { width: 23px; height: 23px; }
+#playroom-fit-actions button span { display: none; }
+#playroom-fit-actions button:focus-visible, #fit-playroom:focus-visible {
+  outline: 3px solid #226b75;
+  outline-offset: 2px;
+}
+#app .play-navigation #fit-playroom { background: #edf8f2; }
+#app .play-navigation #fit-playroom span { margin-inline-start: 3px; }
+@media (max-width: 850px) {
+  #app .play-navigation #fit-playroom span { display: none; }
+}
+@media (max-width: 400px) {
+  #app.portrait .play-navigation #game-home span { display: none; }
+}
