@@ -139,6 +139,7 @@
         strip.querySelector('#puzzle-again').addEventListener('click',()=>{if(!busy&&picture){stopDemo();shuffle();}});
         strip.querySelector('#puzzle-default').addEventListener('click',()=>{if(!busy)void activate('sana');});
       }
+      if(gallery.parentElement!==strip)strip.prepend(gallery);
       strip.querySelector('#puzzle-grid-label').innerHTML=`<span>${age} × ${age}</span><small>Grid</small>`;
       strip.querySelector('#puzzle-placed').innerHTML=`<span>${placedCount()} / ${age*age}</span><small>Placed</small>`;
       strip.querySelector('.puzzle-upload-label').hidden=busy;
@@ -199,7 +200,7 @@
       removing=false;deleting=false;active=true;age=[2,3,4,5].includes(value)?value:2;panel.hidden=false;hostStatus();busy=true;const token=++generation;stopDemo();syncStrip();boardNode.dataset.ready='false';
       await initial;if(!active||token!==generation)return;await activate(activeImage,{fresh:true,remember:false});
     }
-    function leave(){removing=false;deleting=false;active=false;generation++;stopDemo();clearTimeout(winTimer);panel.hidden=true;cancelDrag();statusHome.append(statusNode);gallery.hidden=true;if(statusLabel===null)statusHome.removeAttribute('aria-label');else statusHome.setAttribute('aria-label',statusLabel);}
+    function leave(){removing=false;deleting=false;active=false;generation++;stopDemo();clearTimeout(winTimer);panel.hidden=true;cancelDrag();statusHome.append(statusNode,gallery);gallery.hidden=true;if(statusLabel===null)statusHome.removeAttribute('aria-label');else statusHome.setAttribute('aria-label',statusLabel);}
     async function choose(files){
       if(!files.length)return;
       removing=false;stopDemo();cancelDrag();const token=++generation;busy=true;syncStrip();boardNode.dataset.ready='false';readyChanged();await initial;

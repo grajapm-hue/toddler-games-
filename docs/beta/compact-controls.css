@@ -446,22 +446,6 @@
   white-space: normal;
 }
 
-@media (max-width: 479px) {
-  #app.portrait[data-view="puzzle"] #activity-view .play-mat > #item-progress-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    grid-template-rows: repeat(2, 39px) !important;
-    height: 85px !important;
-    min-height: 85px !important;
-    max-height: 85px !important;
-  }
-  #app.portrait[data-view="puzzle"] #activity-view #item-progress-strip > :is(.item-chip, .puzzle-grid-label, .puzzle-placed) {
-    width: 100% !important;
-    min-height: 39px !important;
-    height: 39px !important;
-    max-height: 39px !important;
-  }
-}
-
 #app.portrait #hint { font-size: var(--child-prompt-size); line-height: 1.2; }
 #app #hint-copy { font-size: var(--child-prompt-size); }
 #app #count-room-picker,
@@ -557,4 +541,143 @@
     grid-area: 3 / 1 / 4 / -1;
     justify-self: center;
   }
+}
+
+/* Put short controls in the guidance row when that row is available. */
+#app[data-packed-controls] > .companion-bar #hint {
+  flex: 0 1 auto;
+  text-align: start;
+}
+#app[data-packed-controls] > .companion-bar > .game-status-top {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+#app[data-packed-controls] > .companion-bar .game-status-top #game-results {
+  min-height: 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+}
+#app[data-packed-controls] > .companion-bar .game-status-top #activity-name { white-space: normal; }
+#app[data-packed-controls] :is(#art-tools, #bubble-settings) { min-width: 0; }
+#app[data-white-board] > .companion-bar > .game-status-top { display: none !important; }
+#app[data-packed-controls] > .companion-bar #bubble-settings {
+  justify-content: safe center;
+}
+#app:is([data-view="drag"], [data-view="slide"]) > .companion-bar > :is(#item-progress-strip, [data-demo-progress]):not([hidden]) {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 3px;
+  gap: 3px;
+  background: #f1f5e6eb;
+  border: 1px solid #93aa88;
+  border-radius: 8px;
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  touch-action: pan-x;
+}
+#app:is([data-view="drag"], [data-view="slide"]) > .companion-bar :is(#item-progress-strip, [data-demo-progress]) .item-chip {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 1px 3px;
+}
+#app #game-status-top:has(> #count-room-picker:not([hidden])) {
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+#app #game-status-top > #count-room-picker { order: 0; margin: 0; }
+#app:is(.immersive,[data-cookie-room]) #game-status-top:has(> #count-room-picker:not([hidden])) #game-results {
+  display: none !important;
+}
+
+/* Gallery and puzzle tabs share one strip in the playroom and flow into the
+   guidance row in normal view. A saved-picture library can scroll within it. */
+#app[data-view="puzzle"] #game-status-top { display: none !important; }
+#app[data-view="puzzle"][data-packed-controls] > .companion-bar > #item-progress-strip:not([hidden]) { display: contents; }
+#app[data-view="puzzle"] #activity-view .play-mat > #item-progress-strip:not([hidden]) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  align-self: stretch;
+  padding: 3px 4px !important;
+  overflow: visible !important;
+}
+#app[data-view="puzzle"] #item-progress-strip #puzzle-gallery {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: min(275px, 46vw);
+  min-width: 107px;
+  height: 39px;
+  gap: 3px;
+}
+#app[data-view="puzzle"] #puzzle-gallery .puzzle-choices { min-width: 49px; height: 39px; padding: 0; }
+#app[data-view="puzzle"] #puzzle-gallery .puzzle-choice-track { justify-content: flex-start; }
+#app[data-view="puzzle"] #item-progress-strip :is(.item-chip, .puzzle-grid-label, .puzzle-placed),
+#app[data-view="puzzle"] #activity-view #item-progress-strip > :is(.item-chip, .puzzle-grid-label, .puzzle-placed) {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  width: max-content !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  max-height: 38px !important;
+  padding: 1px 5px !important;
+}
+#app[data-view="puzzle"] #puzzle-remove { height: 38px !important; min-height: 38px !important; width: 54px !important; }
+#app[data-view="puzzle"] #puzzle-remove small { font-size: 12px; }
+#app[data-view="puzzle"][data-packed-controls] #puzzle-caption-slot { display: none; }
+#app[data-view="puzzle"][data-packed-controls] #picture-puzzle.stacked :is(.puzzle-stage, .puzzle-demo-pair) { padding-top: 0; }
+@media (max-width: 600px) {
+  #app[data-packed-controls] > .companion-bar #hint { flex: 1 0 min(100%, 155px); }
+  #app[data-view="puzzle"] #item-progress-strip #puzzle-gallery { min-width: 102px; }
+}
+
+/* The exercise selector and its scrolling thumbnails share the room's tool
+   row at widths that can show several exercises at once. */
+@media (min-width: 1000px) {
+  #app #neuro-room:not([data-mode="free"], [data-mode="letters"]):not([hidden]) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #app #neuro-room:not([data-mode="free"], [data-mode="letters"]) > #neuro-boards {
+    grid-column: 1 / -1;
+  }
+}
+@media (orientation: landscape) and (max-width: 709px) {
+  #app #glossy-room .glossy-store-pager {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  #app #glossy-room .glossy-store-pager button { padding-inline: 4px !important; }
+  #app #robot-machines-room .robot-pages button { padding-inline: 4px !important; }
+}
+
+@media (min-width: 800px) {
+  #app[data-white-board]:not([data-creative-studio])[data-packed-controls] > .companion-bar #hint {
+    flex: 1 0 min(100%, 290px);
+  }
+}
+@media (min-width: 1540px) and (orientation: landscape) {
+  #app #glossy-room .glossy-shelf:has(> .glossy-store-pager:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  #app #glossy-room .glossy-shelf > .glossy-store-pager { grid-area: 1 / 2; }
+  #app #glossy-room .glossy-shelf > .glossy-store-canvas { grid-area: 2 / 1 / 3 / -1; }
 }

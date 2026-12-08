@@ -27,13 +27,23 @@
     const tools=root.querySelector('#art-tools'),bubbles=root.querySelector('#bubble-settings');
     const mat=root.querySelector('.play-mat'),room=root.querySelector('#activity-view'),companion=root.querySelector('.companion-bar');
     const fit=root.classList.contains('playroom-fit');
-    const pack=!immersive&&!fit&&!root.classList.contains('short-play')&&['brush','bubbles'].includes(root.dataset.view);
+    const view=root.dataset.view;
+    const pack=!immersive&&!fit&&!root.classList.contains('short-play')&&['abacus','drag','slide','brush','bubbles','puzzle'].includes(view);
     root.toggleAttribute('data-packed-controls',pack);
     const artHost=immersive?mat:pack&&root.dataset.view==='brush'?companion:room;
     const artBefore=immersive?root.querySelector('#scene'):artHost===room?mat:null;
     if(tools.parentElement!==artHost)artHost.insertBefore(tools,artBefore);
     const bubbleHost=pack&&root.dataset.view==='bubbles'?companion:room;
     if(bubbles.parentElement!==bubbleHost)bubbleHost.insertBefore(bubbles,bubbleHost===room?mat:null);
+    const status=root.querySelector('#game-status-top'),countPicker=root.querySelector('#count-room-picker');
+    const strip=root.querySelector('#item-progress-strip');
+    const statusHost=pack&&view!=='puzzle'?companion:mat;
+    if(status.parentElement!==statusHost)statusHost.append(status);
+    const countHost=pack&&view==='abacus'?companion:status;
+    if(countPicker.parentElement!==countHost)countHost.append(countPicker);
+    const wideProgress=window.innerWidth>=1000&&['drag','slide'].includes(view);
+    const stripHost=pack&&(view==='puzzle'||wideProgress)?companion:mat;
+    if(strip.parentElement!==stripHost)stripHost.append(strip);
     if(root===app)syncStudioBrush();
   }
   function normalSceneSize(){
