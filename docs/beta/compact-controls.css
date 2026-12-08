@@ -385,12 +385,6 @@
 #app #jump-and-move-room .monkey-climb-hud { font-size: clamp(16px, 1.05vw, 20px); }
 #app #neuro-room :is(.neuro-tools, .neuro-drawing-tools, .neuro-lane-tools) :is(button, select) { line-height: 1.15; }
 #app #neuro-room :is(#neuro-writing-category, .writing-category-trigger) { width: auto; }
-#app #activity-view #puzzle-caption-slot :is(#activity-name, #result-score) {
-  font-size: var(--child-label-size) !important;
-  line-height: 1.15 !important;
-}
-#app[data-view="puzzle"] #puzzle-caption-slot { width: min(190px, 55%); }
-#app[data-view="puzzle"] #picture-puzzle.stacked :is(.puzzle-stage, .puzzle-demo-pair) { padding-top: 44px; }
 #app[data-view="puzzle"] #activity-view #item-progress-strip > :is(.item-chip, .puzzle-grid-label, .puzzle-placed),
 #app[data-view="puzzle"] #activity-view #item-progress-strip .item-chip > span {
   font-size: var(--child-label-size);
@@ -639,8 +633,6 @@
 }
 #app[data-view="puzzle"] #puzzle-remove { height: 38px !important; min-height: 38px !important; width: 54px !important; }
 #app[data-view="puzzle"] #puzzle-remove small { font-size: 12px; }
-#app[data-view="puzzle"][data-packed-controls] #puzzle-caption-slot { display: none; }
-#app[data-view="puzzle"][data-packed-controls] #picture-puzzle.stacked :is(.puzzle-stage, .puzzle-demo-pair) { padding-top: 0; }
 @media (max-width: 600px) {
   #app[data-packed-controls] > .companion-bar #hint { flex: 1 0 min(100%, 155px); }
   #app[data-view="puzzle"] #item-progress-strip #puzzle-gallery { min-width: 102px; }

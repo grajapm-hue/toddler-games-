@@ -40,12 +40,6 @@
 #app.portrait .guide-trigger{min-height:44px;font-size:12px;padding:5px}
 #app.portrait[data-view="puzzle"] #activity-view .play-mat>#item-progress-strip{grid-template-rows:44px!important;height:50px!important;min-height:50px!important;max-height:50px!important}
 #app.portrait[data-view="puzzle"] #item-progress-strip>:is(.item-chip,.puzzle-grid-label,.puzzle-placed){height:44px!important;min-height:44px!important;max-height:44px!important}
-#app.portrait[data-view="puzzle"] .puzzle-stage,#app.portrait[data-view="puzzle"] .puzzle-demo-pair{padding-top:28px}
-#app.portrait[data-view="puzzle"] #puzzle-caption-slot{width:90%}
-#app[data-view="puzzle"] #picture-puzzle.stacked .puzzle-stage{flex-direction:column;gap:4px;padding-top:28px}
-#app[data-view="puzzle"] #picture-puzzle.stacked #puzzle-caption-slot{top:0;width:90%}
-#app[data-view="puzzle"] #picture-puzzle.stacked .puzzle-half+.puzzle-half:before{display:none}
-#app[data-view="puzzle"] #picture-puzzle.stacked .puzzle-demo-pair{flex-direction:column;gap:4px;padding-top:28px}
 #play-settings{position:relative;flex:none}
 #play-settings>summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;font:900 24px/1 system-ui;color:#173e35}
 #play-settings>summary::-webkit-details-marker{display:none}

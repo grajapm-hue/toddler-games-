@@ -49,7 +49,7 @@
     const panel=document.createElement('section');panel.id='picture-puzzle';panel.hidden=true;panel.setAttribute('aria-label','Picture Puzzle');
     panel.style.setProperty('--puzzle-bleed-x',bleedX*100+'%');
     panel.style.setProperty('--puzzle-bleed-y',bleedY*100+'%');
-    panel.innerHTML='<div class="puzzle-stage"><div id="puzzle-caption-slot"></div><section class="puzzle-half" aria-label="Scrambled pieces"><span class="puzzle-panel-label">Pieces</span><div class="puzzle-canvas"><div id="puzzle-board" class="puzzle-grid" data-puzzle-side="pieces" role="group" aria-label="Choose a picture piece" data-ready="false"></div></div></section><section class="puzzle-half" aria-label="Your picture"><span class="puzzle-panel-label">Your picture</span><div class="puzzle-canvas"><div id="puzzle-target-board" class="puzzle-grid" data-puzzle-side="picture" role="group" aria-label="Drop pieces here to make the picture"></div><img id="puzzle-reference" class="puzzle-reference" alt="Complete picture to help make your picture" hidden></div></section><div id="puzzle-demo-hand" hidden aria-hidden="true">☝️</div></div><span id="puzzle-message" class="visually-hidden" role="status" aria-live="polite"></span>';
+    panel.innerHTML='<div class="puzzle-stage"><section class="puzzle-half" aria-label="Scrambled pieces"><span class="puzzle-panel-label">Pieces</span><div class="puzzle-canvas"><div id="puzzle-board" class="puzzle-grid" data-puzzle-side="pieces" role="group" aria-label="Choose a picture piece" data-ready="false"></div></div></section><section class="puzzle-half" aria-label="Your picture"><span class="puzzle-panel-label">Your picture</span><div class="puzzle-canvas"><div id="puzzle-target-board" class="puzzle-grid" data-puzzle-side="picture" role="group" aria-label="Drop pieces here to make the picture"></div><img id="puzzle-reference" class="puzzle-reference" alt="Complete picture to help make your picture" hidden></div></section><div id="puzzle-demo-hand" hidden aria-hidden="true">☝️</div></div><span id="puzzle-message" class="visually-hidden" role="status" aria-live="polite"></span>';
     scene.after(panel);
     const $=id=>panel.querySelector('#'+id),boardNode=$('puzzle-board'),targetNode=$('puzzle-target-board'),stage=panel.querySelector('.puzzle-stage'),halves=[...stage.querySelectorAll(':scope>.puzzle-half')],reference=$('puzzle-reference'),hand=$('puzzle-demo-hand'),message=$('puzzle-message');
     const definitions=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -57,7 +57,7 @@
     let artwork=null,geometrySize=0;
     const file=document.createElement('input');file.type='file';file.multiple=true;file.accept='image/*';file.id='puzzle-file';file.hidden=true;panel.append(file);
     let active=false,age=2,board=null,picture=null,numbers=true,preview=false,busy=true,generation=0,demoToken=0,demoTimer=null,demoResolve=null,demoSaved=null,winTimer=null,won=false,selected=null,drag=null,ghost=null,ignoreClick=false;
-    const statusHome=document.getElementById('game-status-top'),statusNode=document.getElementById('game-results'),caption=$('puzzle-caption-slot'),statusLabel=statusHome.getAttribute('aria-label');
+    const statusHome=document.getElementById('game-status-top');
     const gallery=document.createElement('div');gallery.id='puzzle-gallery';gallery.hidden=true;gallery.setAttribute('aria-label','Choose a picture to play');gallery.innerHTML='<div class="puzzle-choices"><div class="puzzle-choice-track" role="list" aria-label="Puzzle pictures"></div></div><button type="button" id="puzzle-remove" aria-label="Remove selected picture from this game" title="Remove selected picture from this game"><span aria-hidden="true">×</span><small>Remove</small></button>';statusHome.append(gallery);
     const choices=gallery.querySelector('.puzzle-choices'),track=gallery.querySelector('.puzzle-choice-track'),removeButton=gallery.querySelector('#puzzle-remove'),rounds=new Map();
     let pictures=[],activeImage='sana',gallerySignature='',pictureSerial=0,removing=false,deleting=false;
@@ -105,15 +105,34 @@
 
     const placedCount=()=>board?.placed.filter(Boolean).length||0;
     function fit(){
-      if(!active||!picture)return;
-      const portrait=app.classList.contains('portrait'),stacked=portrait&&stage.clientHeight>=360;
-      panel.classList.toggle('stacked',stacked);
-      const width=Math.max(1,stacked?Math.min(stage.clientWidth-24,(stage.clientHeight-108)/2*picture.ratio):Math.min((stage.clientWidth-30)/2,(stage.clientHeight-(portrait?72:44))*picture.ratio)),height=width/picture.ratio;
-      panel.style.setProperty('--puzzle-width',width+'px');panel.style.setProperty('--puzzle-height',height+'px');
-      caption.style.top=portrait?'0px':Math.max(0,halves[0].offsetTop+halves[0].querySelector('.puzzle-panel-label').offsetTop-5)+'px';
+      if(!active||!picture||!artwork||!stage.clientWidth||!stage.clientHeight)return;
+      const style=getComputedStyle(stage);
+      const gap=parseFloat(style.gap);
+      const width=stage.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      const height=stage.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+      // Use the arrangement that displays more of the photograph on a portrait screen.
+      const label=halves[0].querySelector('.puzzle-panel-label');
+      const labelSpace=label.offsetHeight+parseFloat(getComputedStyle(halves[0]).gap);
+      const sidePictureWidth=Math.min((width-gap)/2,(height-labelSpace)*picture.ratio);
+      const stackedPictureWidth=Math.min(width,((height-gap)/2-labelSpace)*picture.ratio);
+      panel.classList.toggle('stacked',app.classList.contains('portrait')&&stackedPictureWidth>sidePictureWidth);
+      const canvas=boardNode.parentElement;
+      const boardWidth=canvas.clientWidth,boardHeight=canvas.clientHeight;
+      if(!boardWidth||!boardHeight)return;
+      panel.style.setProperty('--puzzle-width',boardWidth+'px');
+      panel.style.setProperty('--puzzle-height',boardHeight+'px');
+
+      // Piece coordinates are square units even when the boards have different
+      // physical proportions. Fit the image in those units without stretching it.
+      const fitPhoto=picture.custom?Math.min:Math.max;
+      const photoWidth=age*fitPhoto(1,picture.ratio*boardHeight/boardWidth);
+      const photoHeight=age*fitPhoto(1,boardWidth/(picture.ratio*boardHeight));
+      artwork.setAttribute('x',(age-photoWidth)/2);
+      artwork.setAttribute('y',(age-photoHeight)/2);
+      artwork.setAttribute('width',photoWidth);
+      artwork.setAttribute('height',photoHeight);
     }
     new ResizeObserver(()=>{if(panel.hasAttribute('data-puzzle-demo'))stopDemo();if(drag){cancelDrag();render();}fit();}).observe(stage);
-    function hostStatus(){caption.append(statusNode);gallery.hidden=false;statusHome.setAttribute('aria-label','Picture choices');}
     const roundKey=(id=activeImage)=>age+'/'+id;
     function renderGallery(){
       if(!active)return;
@@ -156,8 +175,8 @@
           return `<path id="puzzle-shape-${value}" d="${d}" vector-effect="non-scaling-stroke"/>
             <clipPath id="puzzle-clip-${value}"><path d="${d}"/></clipPath>`;
         }).join('');
-        definitions.innerHTML=`<defs><image id="puzzle-artwork" width="${age}" height="${age}" preserveAspectRatio="none"/>${paths}</defs>`;
-        artwork=definitions.querySelector('image');geometrySize=age;
+        definitions.innerHTML=`<defs><g id="puzzle-artwork"><rect width="${age}" height="${age}" fill="#e8f0dd"/><image id="puzzle-photo-source" preserveAspectRatio="none"/></g>${paths}</defs>`;
+        artwork=definitions.querySelector('#puzzle-photo-source');geometrySize=age;
       }
       if(artwork.getAttribute('href')!==picture.src)artwork.setAttribute('href',picture.src);
     }
@@ -178,6 +197,7 @@
     function render(){
       if(!active||!board||!picture)return;
       const done=solved(board);Object.assign(boardNode.dataset,{size:String(age),order:JSON.stringify(board.tiles),placed:JSON.stringify(board.placed),done:String(done),source:picture.custom?'custom':'default',image:activeImage,ready:String(!busy),numbers:String(numbers)});
+      panel.toggleAttribute('data-custom-picture',picture.custom);
       panel.dataset.numbers=String(numbers);targetNode.dataset.numbers=String(numbers);targetNode.dataset.done=String(done);panel.style.setProperty('--grid',age);updateArtwork();
       if(boardNode.children.length!==age*age){
         boardNode.innerHTML=board.tiles.map(value=>pieceButton(value)).join('');
@@ -197,10 +217,10 @@
       }catch{if(active&&token===generation){busy=false;retry.dataset.image=id;retry.hidden=false;if(picture&&board)render();else syncStrip();say('This picture could not be opened. Try picture again or choose another.');readyChanged();}}
     }
     async function start(value){
-      removing=false;deleting=false;active=true;age=[2,3,4,5].includes(value)?value:2;panel.hidden=false;hostStatus();busy=true;const token=++generation;stopDemo();syncStrip();boardNode.dataset.ready='false';
+      removing=false;deleting=false;active=true;age=[2,3,4,5].includes(value)?value:2;panel.hidden=false;gallery.hidden=false;busy=true;const token=++generation;stopDemo();syncStrip();boardNode.dataset.ready='false';
       await initial;if(!active||token!==generation)return;await activate(activeImage,{fresh:true,remember:false});
     }
-    function leave(){removing=false;deleting=false;active=false;generation++;stopDemo();clearTimeout(winTimer);panel.hidden=true;cancelDrag();statusHome.append(statusNode,gallery);gallery.hidden=true;if(statusLabel===null)statusHome.removeAttribute('aria-label');else statusHome.setAttribute('aria-label',statusLabel);}
+    function leave(){removing=false;deleting=false;active=false;generation++;stopDemo();clearTimeout(winTimer);panel.hidden=true;cancelDrag();statusHome.append(gallery);gallery.hidden=true;}
     async function choose(files){
       if(!files.length)return;
       removing=false;stopDemo();cancelDrag();const token=++generation;busy=true;syncStrip();boardNode.dataset.ready='false';readyChanged();await initial;
