@@ -179,7 +179,7 @@
     glossy:{title:'Glossy Blocks',label:'Glossy Blocks',word:'Blocks',caption:'build, count and create',note:'',hint:'Pick a block to build.'},
     machines:{title:'Kids Assemble Exploring',label:'Kids Assemble Exploring',word:'Machines',caption:'assemble and explore machines',note:'Choose a machine, then build it part by part.',hint:'Pick a machine part from Stores and place it in Assemble.'},
     neuro:{title:'Little Hands Neuro Gym',label:'Little Hands Neuro Gym',word:'Trace',caption:'trace glowing paths with both hands',note:'',hint:'Start at each dot. Follow the track to its star.'},
-    jump:{ages:[5],title:'Jump and Move',label:'Jump and Move',word:'Jump',caption:'climb banana trees with SaNa',note:'',hint:'Tap a tree, or use the arrows. Up jumps.'}
+    jump:{title:'Jump and Move',label:'Jump and Move',word:'Jump',caption:'climb banana trees with SaNa',note:'',hint:'Tap a tree, or use the arrows. Up jumps.'}
   };
   let saved={};try{const stored=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'{}');saved=stored&&typeof stored==='object'?stored:{};}catch{/* Settings are optional. */}
   const hasAgeSettings=saved.ageSettings&&typeof saved.ageSettings==='object'&&!Array.isArray(saved.ageSettings);
@@ -1226,19 +1226,13 @@
   const cardGrid=$('activity-grid');
   let chooserPage=0;
   const extraBooks=['glossy','machines','neuro','jump'];
-  const activityAvailable=id=>Object.hasOwn(activities,id)&&(!activities[id].ages||activities[id].ages.includes(state.age));
   const welcomeRow=app.querySelector('#home-view .welcome');
   welcomeRow.append($('first-games'),$('more-games'));
   function setChooserPage(page){
     chooserPage=page===1?1:0;
-    let visibleCount=0;
-    for(const card of cardGrid.querySelectorAll('[data-activity]')){
-      const id=card.dataset.activity;
-      card.hidden=!activityAvailable(id)||extraBooks.includes(id)!==(chooserPage===1);
-      if(!card.hidden)visibleCount++;
-    }
+    for(const card of cardGrid.querySelectorAll('[data-activity]'))card.hidden=(extraBooks.includes(card.dataset.activity))!==(chooserPage===1);
     cardGrid.classList.toggle('extra-games',chooserPage===1);
-    cardGrid.setAttribute('aria-label','Choose from '+visibleCount+(chooserPage?' more games':' games'));
+    cardGrid.setAttribute('aria-label',chooserPage?'Choose from four more games':'Choose from six games');
     $('more-games').hidden=chooserPage===1;$('more-games').disabled=false;$('more-games').title='Open more games';$('more-games-label').textContent='More games';
     $('first-games').hidden=chooserPage===0;$('first-games').disabled=false;$('first-games').title='Back to first games';
     $('card-page').textContent=chooserPage?'More games':'First six games';
@@ -1275,11 +1269,7 @@
     state.bubbleSpeed=Object.hasOwn(bubbleSpeeds,selected.bubbleSpeed)?selected.bubbleSpeed:null;state.bubbleSize=Object.hasOwn(bubbleDiameters,selected.bubbleSize)?selected.bubbleSize:null;
     state.bubbleSet=selected.bubbleSet==='full'||state.age===null?'full':'starter';state.bubbleMode=profile().bubbleMode;state.brushSize=profile().brushSize;
     try{history.replaceState(null,'',ageProfiles.navigation(location.pathname+location.search));}catch{/* The current page choice still works without history access. */}
-    save();levelControls();parentAgeControls();
-    document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');
-    if(!activity){setChooserPage(chooserPage);return;}
-    if(!activityAvailable(activity)){gameMenu();return;}
-    startActivity(activity,paintMode,showWhiteBoard);
+    save();levelControls();parentAgeControls();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(activity)startActivity(activity,paintMode,showWhiteBoard);else hint('Choose any picture and play together. Every game is open.');
   }
   ageOptions.forEach((option,index)=>{
     option.addEventListener('click',()=>chooseParentAge(option.dataset.ageOption));
@@ -1295,12 +1285,10 @@
     heading.textContent=title;
     heading.hidden=!title;
   }
-  function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();setChooserPage(chooserPage);$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
+  function home(){whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
   function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
-  function startActivity(id,paintMode=false,showWhiteBoard=false){
-    if(!activityAvailable(id))return;
-    whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));state.activity=id;state.paintMode=paintMode;app.dataset.view=id;placeGameTools();syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
+  function startActivity(id,paintMode=false,showWhiteBoard=false){whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));state.activity=id;state.paintMode=paintMode;app.dataset.view=id;placeGameTools();syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
   function resetRound({nextPairSet=false}={}){
     roundSerial++;
     clearTimeout(slideAdvanceTimer);slideDoorAnimating=false;cancelCountAdvance();$('art-reward').hidden=true;stopBubbles();cancelGesture();clearEffects();state.done=false;state.selected=null;state.strokes=[];
@@ -2631,7 +2619,7 @@
     fitPlayroomButton.focus({preventScroll:true});
   }
   fitPlayroomButton.addEventListener('click',()=>fitPlayroom(!app.classList.contains('playroom-fit')));
-  const gameSteps=()=>Object.keys(activities).filter(activityAvailable).flatMap(activity=>[1].flatMap(level=>(activity==='bubbles'?['plain','numbers','letters','shapes']:activity==='brush'?['clean','paint']:['']).map(mode=>({activity,level,mode}))));
+  const gameSteps=()=>Object.keys(activities).flatMap(activity=>[1].flatMap(level=>(activity==='bubbles'?['plain','numbers','letters','shapes']:activity==='brush'?['clean','paint']:['']).map(mode=>({activity,level,mode}))));
   function currentStep(){return gameSteps().findIndex(step=>step.activity===state.activity&&((state.activity==='abacus'&&state.age===null)||step.level===state.level)&&step.mode===(state.activity==='bubbles'?state.bubbleMode:state.activity==='brush'?(state.paintMode?'paint':'clean'):''));}
   function stepLabel(step){return step?`${activities[step.activity].title} · ${['','Easy','Medium','Challenge'][step.level]}${step.mode?' · '+(bubbleModes[step.mode]?.label||step.mode):''}`:'Games';}
   function updateGameNavigation(){const index=currentStep(),steps=gameSteps();for(const [id,direction] of [['game-back',-1],['game-front',1]]){$(id).title=stepLabel(steps[index+direction]);$(id).setAttribute('aria-description',$(id).title);}}
@@ -2658,7 +2646,6 @@
   // Release a previous document's lock when the platform exposes it.
   try{screen.orientation?.unlock?.();}catch{/* Native rotation remains device controlled. */}
   function openTourRoom(activity,params){
-    if(!activityAvailable(activity))return;
     const room=params.get('room');
     if(activity==='bubbles'){
       const mode=params.get('mode'),speed=params.get('speed'),size=params.get('size');
