@@ -119,12 +119,12 @@
       intro: 'Explore the farm with Mama and her five Shih Tzu puppies.',
       play: [
         ['Gather and lead', '#puppy-parade-field', 'Touch Mama and the puppies line up behind her. Drag Mama or hold an arrow key to lead the litter. Press Space to gather.'],
-        ['Follow the food trail', '#puppy-parade-field', 'Lead Mama to the paw prints or tap a bowl. The puppies take turns at three food bowls, then drink together at the pool. Press F to feed.'],
+        ['Follow the food trail', '#puppy-parade-field', 'Tap any food plate. Mama and each puppy have their own plate, and they eat together before visiting the pool. The six plates refill after a meal. Press F to feed.'],
         ['Play fetch', '#puppy-parade-field', 'Tap any colored ball to roll it and a nearby puppy will chase it. Tap a bone-shaped treat to send a puppy to fetch and eat it. Press B for a ball or E for a treat.'],
-        ['Try the tunnel', '#puppy-parade-field', 'Lead Mama to any tunnel entrance or tap a tunnel. The puppies follow her through one by one. Press T for a tunnel.'],
+        ['Try the tunnel', '#puppy-parade-field', 'Tap either colored opening. Watch the dogs go into that opening, walk through the covered bend, and come out the other side. Press T for a tunnel.'],
         ['Swim or drink together', '#puppy-parade-field', 'Drag Mama through the shallow pool and the puppies follow her into the water. Tap the pool or water bowl to bring everyone to the edge for a drink. Press W for the pool.'],
         ['Sleep together', '#puppy-parade-field', 'Tap the big bed and Mama and all five puppies curl up together. Tap it again to wake them. Press S for the bed.'],
-        ['Rest or come out', '#puppy-parade-field', 'Lead Mama to the kennels or tap one of them to put the puppies down for a rest. Tap a kennel again to call them out. Press K for the kennels.']
+        ['Rest or come out', '#puppy-parade-field', 'Lead Mama to the big puppy home or tap either door to let them rest. Tap the home again to call them out. Press K for the puppy home.']
       ],
       tools: [['Start again', required('#again'), 'New lets the puppies start their farm visit again.']]
     },

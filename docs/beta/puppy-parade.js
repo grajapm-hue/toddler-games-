@@ -1,29 +1,64 @@
 (() => {
   'use strict';
 
-  const names = ['field','mama','mama-step','mama-eat','mama-sleep','tan','tan-step','tan-eat','tan-sleep',
-    'patch','patch-step','patch-eat','patch-sleep','kennel-red','kennel-yellow','tunnel','ball','bed','pool','bone','march'];
+  const names = ['field','mama','mama-eat','mama-sleep','tan','tan-eat','tan-sleep',
+    'patch','patch-eat','patch-sleep','puppy-home','curved-tunnel','ball','bed','pool','bone','march','walk-cycle'];
+  const strideFrames = {
+    'mama-front-0':[39,4,151,224],
+    'mama-front-1':[267,4,156,224],
+    'mama-front-2':[499,4,151,224],
+    'mama-front-3':[727,4,155,224],
+    'tan-front-0':[48,234,133,224],
+    'tan-front-1':[276,234,137,224],
+    'tan-front-2':[508,234,133,224],
+    'tan-front-3':[736,234,138,224],
+    'patch-front-0':[46,464,137,224],
+    'patch-front-1':[273,464,143,224],
+    'patch-front-2':[506,464,137,224],
+    'patch-front-3':[733,464,143,224],
+    'mama-side-0':[3,763,224,155],
+    'mama-side-1':[233,752,224,166],
+    'mama-side-2':[463,757,224,161],
+    'mama-side-3':[693,760,224,158],
+    'tan-side-0':[3,1000,224,148],
+    'tan-side-1':[233,992,224,156],
+    'tan-side-2':[463,998,224,150],
+    'tan-side-3':[693,998,224,150],
+    'patch-side-0':[3,1229,224,149],
+    'patch-side-1':[233,1219,224,159],
+    'patch-side-2':[463,1225,224,153],
+    'patch-side-3':[693,1226,224,152],
+    'mama-back-0':[52,1384,126,224],
+    'mama-back-1':[282,1384,126,224],
+    'mama-back-2':[513,1384,123,224],
+    'mama-back-3':[742,1384,126,224],
+    'tan-back-0':[53,1614,123,224],
+    'tan-back-1':[283,1614,124,224],
+    'tan-back-2':[514,1614,122,224],
+    'tan-back-3':[741,1614,127,224],
+    'patch-back-0':[54,1844,121,224],
+    'patch-back-1':[282,1844,125,224],
+    'patch-back-2':[515,1844,119,224],
+    'patch-back-3':[743,1844,124,224]
+  };
   const marchFrames = {
     'mama-front':[46,6,185,270],
-    'mama-front-step':[325,6,184,270],
     'tan-front':[41,284,195,270],
-    'tan-front-step':[321,284,192,270],
     'patch-front':[44,562,190,270],
-    'patch-front-step':[320,562,194,270],
     'mama-back':[621,6,148,270],
-    'mama-back-step':[898,6,150,270],
     'tan-back':[618,284,154,270],
-    'tan-back-step':[896,284,154,270],
-    'patch-back':[619,562,151,270],
-    'patch-back-step':[898,562,150,270]
+    'patch-back':[619,562,151,270]
   };
   const dishes = [
     ['#d64738','#8e2322','#ffd6a4'],
     ['#e7a71e','#966513','#fff1ac'],
     ['#387fd7','#215187','#c5efff'],
+    ['#80a84b','#416a30','#e0f29b'],
+    ['#a467c1','#6e4388','#f2d3ff'],
+    ['#db8446','#92532d','#ffdaae'],
     ['#39a3c3','#1d657f','#aeecfb']
   ];
-  const numbers = ['One','Two','Three'];
+  const waterBowl = dishes.length-1;
   const arrowKeys = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
   const shortcuts = {f:'food',b:'ball',t:'tunnel',k:'kennel',s:'bed',w:'pool',e:'bone'};
   const startingSpots = [[.49,.65],[.24,.72],[.64,.63],[.33,.86],[.71,.89],[.80,.59]];
@@ -40,13 +75,13 @@
     const keys = new Set();
     let art, loading, active = false, frame = 0, last = 0;
     let width = 0, height = 0, ratio = 1, short = 0, mamaWidth = 0;
-    let dogs = [], stations, balls = [], treats = [], clock = 0;
+    let dogs = [], stations, balls = [], treats = [], clock = 0, refillIn = 0;
     let pointer = null, destination = null, pack = null, visit = null, resting = null;
     const emptyBowls = new Set();
 
     async function loadSprite(name) {
       const source = './puppy-parade-art/'+name+'.webp';
-      for (const suffix of ['', '?sana_retry=v426']) {
+      for (const suffix of ['', '?sana_retry=v427']) {
         const img = new Image();
         let timer;
         try {
@@ -87,35 +122,50 @@
 
     function measureStations() {
       const portrait = width < height*.88;
-      const kennel = clamp(short*.27,64,188);
-      const bowl = clamp(short*.087,25,66);
-      const tunnel = clamp(short*.22,63,158);
+      const compactLandscape = !portrait && height<280;
+      const bowl = clamp(short*.071,20,51);
+      const tunnel = Math.min(mamaWidth*2.60,width*(portrait?.54:.31),height*.62);
       const ballSize = clamp(short*.085,34,68);
-      const kennelSpots = portrait ? [[.20,.26],[.47,.29]] : [[.16,.43],[.31,.41]];
-      const tunnelSpots = portrait ? [[.82,.29],[.17,.57],[.78,.89]] : [[.43,.34],[.61,.73],[.90,.42]];
-      const boneSpots = portrait ? [[.13,.42],[.28,.50],[.15,.72],[.54,.90],[.94,.76]]
-        : [[.12,.58],[.38,.57],[.43,.90],[.73,.57],[.94,.89]];
-      const ballSpots = portrait ? [[.22,.88],[.43,.48],[.87,.69]] : [[.34,.79],[.53,.60],[.91,.65]];
-      const firstBowl = at(portrait ? .32 : .54,portrait ? .40 : .44);
-      const spacing = bowl*(portrait ? 1.34 : 1.28);
-      const bedSize = clamp(short*.46,132,345);
+      const tunnelSpots = portrait ? [[.30,.505],[.74,.72],[.54,.88]] : [[.52,.34],[.55,.86],[.855,.45]];
+      const boneSpots = portrait ? [[.12,.30],[.88,.55],[.40,.58],[.11,.86],[.70,.94]]
+        : [[.12,.59],[.33,.62],[.37,.91],[.72,.57],[.94,.90]];
+      const ballSpots = portrait ? [[.18,.59],[.93,.32],[.90,.93]] : [[.34,.79],[.40,.58],[.91,.64]];
+      const plateCenter = at(portrait ? .53 : compactLandscape ? .555 : .53,
+        portrait ? .295 : compactLandscape ? .88 : .505);
+      const spacing = portrait ? Math.min(mamaWidth*.62,width*.205) : Math.min(mamaWidth*.80,width*.120);
+      const bedSize = Math.min(clamp(short*.46,132,345),width*(portrait?.43:.50));
       const poolSize = clamp(short*.36,109,278);
       const prop = (name,p,size) => ({...p,size,height:size*(art ? art[name].height/art[name].width : .64)});
+      const tunnelAspect = art ? art['curved-tunnel'].height/art['curved-tunnel'].width : .50;
+      const homeAspect = art ? art['puppy-home'].height/art['puppy-home'].width : .42;
+      const homeSize = Math.min(width*.92,Math.max(tunnel*1.23,tunnel*tunnelAspect*1.20/homeAspect));
+      const home = prop('puppy-home',at(portrait ? .50 : .18,portrait ? .231 : .445),homeSize);
+      home.x = clamp(home.x,homeSize*.5+5,width-homeSize*.5-5);
+      home.y = Math.max(home.y,home.height+4);
       return {
-        kennels:kennelSpots.map(([u,v],index) => ({
-          ...at(u,v),size:kennel,name:index ? 'kennel-yellow' : 'kennel-red'
+        home,
+        kennels:[-.237,.226].map(side=>({
+          x:home.x+home.size*side,y:home.y-home.height*.075,size:home.size*.25
         })),
-        bowls:dishes.map((color,index) => ({
-          x:firstBowl.x+index*spacing,y:firstBowl.y+(index%2)*bowl*.17,size:bowl,color
-        })),
-        tunnels:tunnelSpots.map(([u,v]) => {
-          const p = at(u,v), direction = u>.72 ? -1 : 1;
-          return {...p,size:tunnel,direction,
-            entry:{x:p.x-direction*tunnel*.32,y:p.y-tunnel*.05},
-            exit:{x:p.x+direction*tunnel*.51,y:p.y-tunnel*.15}};
+        bowls:dishes.map((color,index) => {
+          if (index===waterBowl) return {...at(portrait?.88:compactLandscape?.95:.81,
+            portrait?.37:compactLandscape?.91:.51),size:bowl,color};
+          const row = portrait ? Math.floor(index/3) : 0;
+          const across = portrait ? index%3-1 : index-2.5;
+          return {x:plateCenter.x+across*spacing,y:plateCenter.y+row*height*.061,size:bowl*(index===0?1.23:1),color};
         }),
-        bed:prop('bed',at(portrait ? .50 : .18,portrait ? .73 : .88),bedSize),
-        pool:prop('pool',at(portrait ? .70 : .82,portrait ? .58 : .83),poolSize),
+        tunnels:tunnelSpots.map(([u,v],index) => {
+          const w = tunnel*(portrait&&index===2?.96:1);
+          const h = w*tunnelAspect;
+          const safe = Math.max(w*.5+5,w*.332+mamaWidth*.52+6);
+          const x = clamp(width*u,safe,width-safe);
+          const y = clamp(height*v,h+4,height-mamaWidth*.82-8);
+          return {x,y,size:w,height:h,length:w*.67+h*.47,
+            mouths:[-.326,.332].map(side=>({x:x+w*side,y:y-h*.053,centerY:y-h*.268,rx:w*.124,ry:h*.220}))};
+        }),
+        bed:prop('bed',at(portrait ? .23 : .18,portrait ? .72 : .88),bedSize),
+        pool:prop('pool',at(portrait ? .79 : compactLandscape ? .875 : .82,
+          portrait ? .535 : compactLandscape ? .79 : .83),poolSize),
         bones:boneSpots.map(([u,v])=>({...at(u,v),size:clamp(short*.080,27,54)})),
         balls:ballSpots.map(([u,v],index)=>({...at(u,v),size:ballSize,hue:[0,158,273][index]}))
       };
@@ -123,6 +173,7 @@
 
     const size = dog => dog.adult ? mamaWidth : mamaWidth*.55;
     const travelSpeed = () => mamaWidth*1.38;
+    const dogHeight = dog => size(dog)*art[dog.name].height/art[dog.name].width;
 
     function waterGeometry() {
       const p = stations.pool;
@@ -200,17 +251,20 @@
       if (left<.5) dog.pace = 0;
       const travelled = before-left;
       dog.moving = travelled > .18;
-      if (travelled) {
-        const turnThreshold = dog.view==='side' ? .82 : 1.22;
-        if (Math.abs(dx)>Math.abs(dy)*turnThreshold) {
-          dog.view = 'side';
-          dog.facing = Math.sign(dx);
-        } else {
-          dog.view = dy<0 ? 'back' : 'front';
-        }
-        dog.stride += Math.min(travelled/(size(dog)*.27),dt*(dog.adult?3.5:4.5));
-      }
+      if (travelled) footfall(dog,dx,dy,travelled);
       return left;
+    }
+
+    function footfall(dog,dx,dy,travelled) {
+      const turnThreshold = dog.view==='side' ? .82 : 1.22;
+      if (Math.abs(dx)>Math.abs(dy)*turnThreshold) {
+        dog.view = 'side';
+        dog.facing = Math.sign(dx);
+      } else {
+        dog.view = dy<0 ? 'back' : 'front';
+      }
+      const stepLength = size(dog)*(dog.adult?.43:.61);
+      dog.stride = (dog.stride+travelled/stepLength*2)%4;
     }
 
     function roam(dog,dt) {
@@ -296,6 +350,14 @@
     }
 
     function clearVisit() {
+      if (visit?.kind==='tunnel') {
+        const route = tunnelRoute();
+        for (const dog of dogs) {
+          const phase = visit.passages[dog.index].phase;
+          const mouth = phase==='emerge' ? route.exit : route.entry;
+          if (['enter','covered','emerge'].includes(phase)) Object.assign(dog,outsideMouth(mouth,dog));
+        }
+      }
       if (resting || ['kennel','bed','tunnel'].includes(visit?.kind)) wake();
       for (const dog of dogs) dog.pose = '';
       visit = null;
@@ -346,7 +408,7 @@
       hint('Fetch the ball!');
     }
 
-    function startVisit({kind,index=0}) {
+    function startVisit({kind,index=0,reverse=false}) {
       if (kind==='bone') {
         fetchBone(index);
         return;
@@ -364,11 +426,18 @@
       clearVisit();
       destination = null;
       cancelChases();
-      if (kind==='food') emptyBowls.clear();
+      if (kind==='food') {
+        emptyBowls.clear();
+        refillIn = 0;
+      }
       gather();
-      visit = {kind,station:index,index:0,turn:0,phase:'approach',elapsed:0};
-      const notices = {food:'Follow the paw prints to the bowls.',tunnel:'One puppy at a time through the tunnel.',
-        kennel:'Time to rest in the kennels.',bed:'Nap time together on the big bed.',pool:'Come to the pool for a drink.'};
+      visit = {kind,station:index,phase:'approach',elapsed:0};
+      if (kind==='tunnel') {
+        visit.reverse = reverse;
+        visit.passages = dogs.map((_,i)=>({phase:i?'queued':'approach',progress:0}));
+      }
+      const notices = {food:'Find your own food plate.',tunnel:reverse?'Enter blue. Come out red.':'Enter red. Come out blue.',
+        kennel:'Time to rest in the puppy home.',bed:'Nap time together on the big bed.',pool:'Come to the pool for a drink.'};
       hint(notices[kind]);
     }
 
@@ -383,75 +452,103 @@
     }
 
     function eat(dt) {
-      const mama = dogs[0];
-      const bowl = stations.bowls[visit.index];
       const speed = travelSpeed();
+      let arrived = true;
+      for (const dog of dogs) {
+        const plate = stations.bowls[dog.index];
+        const face = dog.adult ? 1 : -1;
+        const spot = {x:plate.x-face*size(dog)*.46,y:plate.y+plate.size*.13};
+        if (walk(dog,spot,speed,dt)>5) {
+          arrived = false;
+          continue;
+        }
+        dog.facing = face;
+        dog.moving = false;
+      }
+      if (!arrived) return;
       if (visit.phase==='approach') {
-        const left = walk(mama,{x:bowl.x-mamaWidth*.43,y:bowl.y+bowl.size*.48},speed,dt);
-        follow(dt);
-        if (left>5) return;
-        visit.phase = 'turn';
-        hint('Bowl '+(visit.index+1)+' of 3. Take turns!');
-        speak(numbers[visit.index]);
-        return;
+        visit.phase = 'eating';
+        hint('Everyone has a plate. Time to eat!');
+        speak('Time to eat!');
       }
-      const puppy = dogs[visit.turn+1];
-      follow(dt,puppy);
-      const spot = {x:bowl.x+size(puppy)*.47,y:bowl.y+bowl.size*.07};
-      if (walk(puppy,spot,speed*1.2,dt)>4) return;
-      puppy.facing = -1;
-      puppy.moving = false;
-      puppy.pose = 'eat';
+      for (const dog of dogs) dog.pose = 'eat';
       visit.elapsed += dt;
-      if (visit.elapsed<.34) return;
-      puppy.pose = '';
-      visit.elapsed = 0;
-      if (++visit.turn<5) return;
-      emptyBowls.add(visit.index);
-      if (++visit.index>=3) {
-        startVisit({kind:'pool'});
-        return;
-      }
-      visit.turn = 0;
-      visit.phase = 'approach';
+      if (visit.elapsed<2.65) return;
+      for (const dog of dogs) emptyBowls.add(dog.index);
+      refillIn = 7.5;
+      startVisit({kind:'pool'});
+    }
+
+    function tunnelRoute() {
+      const tunnel = stations.tunnels[visit.station];
+      const entry = tunnel.mouths[Number(visit.reverse)], exit = tunnel.mouths[Number(!visit.reverse)];
+      return {tunnel,entry,exit};
+    }
+
+    function outsideMouth(mouth,dog) {
+      return inside({x:mouth.x,y:mouth.y+dogHeight(dog)*1.02},dog);
+    }
+
+    function crossMouth(dog,mouth,passage,entering,dt) {
+      const near = outsideMouth(mouth,dog).y;
+      const under = mouth.y-mouth.ry*.62;
+      const length = near-under;
+      const travelled = Math.min(length*(1-passage.progress),travelSpeed()*.78*dt);
+      passage.progress += travelled/length;
+      if (passage.progress>1-1e-7) passage.progress = 1;
+      dog.x = mouth.x;
+      dog.y = near+(under-near)*(entering?passage.progress:1-passage.progress);
+      dog.moving = travelled>.05;
+      if (travelled) footfall(dog,0,entering?-1:1,travelled);
     }
 
     function throughTunnel(dt) {
-      const dog = dogs[visit.turn];
-      const tunnel = stations.tunnels[visit.station];
-      const speed = travelSpeed();
-      for (let index=visit.turn+1;index<dogs.length;index++) {
-        const place = index-visit.turn;
-        walk(dogs[index],{
-          x:tunnel.entry.x-tunnel.direction*mamaWidth*.42*place,
-          y:tunnel.entry.y+mamaWidth*.14*place
-        },speed,dt);
-      }
-      if (visit.phase==='inside') {
-        visit.elapsed += dt;
-        if (visit.elapsed<.43) return;
-        Object.assign(dog,inside(tunnel.exit,dog));
-        dog.hidden = false;
-        dog.pace = 0;
-        dog.view = 'side';
-        dog.facing = tunnel.direction;
-        dog.goal = inside({x:tunnel.exit.x+tunnel.direction*size(dog)*.52,y:tunnel.exit.y+size(dog)*.53},dog);
-        visit.phase = 'exit';
-      }
-      if (visit.phase==='exit') {
-        if (walk(dog,dog.goal,speed,dt)>5) return;
-        dog.moving = false;
-        dog.goal = null;
-        if (++visit.turn===dogs.length) {
-          finishVisit('Everyone made it through!');
-          return;
+      const {tunnel,entry,exit} = tunnelRoute();
+      const speed = travelSpeed(), direction = Math.sign(exit.x-entry.x);
+      const passages = visit.passages;
+      for (const dog of dogs) {
+        const i = dog.index, stage = passages[i], before = passages[i-1];
+        if (stage.phase==='queued') {
+          if (['covered','emerge','leave','done'].includes(before.phase)) stage.phase = 'approach';
+          else {
+            const atDoor = outsideMouth(entry,dog);
+            walk(dog,{x:atDoor.x-direction*mamaWidth*.24*i,y:atDoor.y+mamaWidth*.12*i},speed,dt);
+            continue;
+          }
         }
-        visit.phase = 'approach';
-      } else if (walk(dog,tunnel.entry,speed,dt)<=5) {
-        dog.hidden = true;
-        visit.phase = 'inside';
-        visit.elapsed = 0;
+        if (stage.phase==='approach') {
+          if (walk(dog,outsideMouth(entry,dog),speed,dt)<=3) stage.phase = 'enter';
+        } else if (stage.phase==='enter') {
+          crossMouth(dog,entry,stage,true,dt);
+          if (stage.progress===1) {
+            dog.hidden = true;
+            stage.phase = 'covered';
+            stage.progress = 0;
+          }
+        } else if (stage.phase==='covered') {
+          const t = stage.progress = Math.min(1,stage.progress+speed*.90*dt/tunnel.length);
+          dog.x = entry.x+(exit.x-entry.x)*t;
+          dog.y = entry.y-entry.ry*.62-4*t*(1-t)*tunnel.height*.69;
+          if (t===1) {
+            dog.hidden = false;
+            dog.pace = 0;
+            dog.view = 'front';
+            stage.phase = 'emerge';
+            stage.progress = 0;
+          }
+        } else if (stage.phase==='emerge') {
+          crossMouth(dog,exit,stage,false,dt);
+          if (stage.progress===1) stage.phase = 'leave';
+        } else if (stage.phase==='leave') {
+          const near = outsideMouth(exit,dog);
+          const away = {x:near.x+direction*mamaWidth*(.39+.18*i),y:near.y+mamaWidth*(.13+i%3*.22)};
+          if (walk(dog,away,speed,dt)<5) {
+            dog.moving = false;
+            stage.phase = 'done';
+          }
+        }
       }
+      if (passages.every(stage=>stage.phase==='done')) finishVisit('Everyone came out the other side!');
     }
 
     function toKennels(dt) {
@@ -467,7 +564,7 @@
         } else arrived = false;
       }
       if (arrived) {
-        finishVisit('Tap a kennel to call the puppies out.');
+        finishVisit('Tap the puppy home to call them out.');
         resting = 'kennel';
       }
     }
@@ -561,18 +658,21 @@
     function nearbyStation(position) {
       if (inPool(position)) return {kind:'pool'};
       const candidates = [
-        {kind:'food',p:stations.bowls[0],reach:stations.bowls[0].size*.61},
-        {kind:'food',p:stations.bowls[1],reach:stations.bowls[1].size*.54},
+        ...stations.bowls.map((p,index)=>({kind:index===waterBowl?'pool':'food',p,reach:p.size*.56})),
         {kind:'kennel',p:stations.kennels[0],reach:stations.kennels[0].size*.36},
         {kind:'kennel',p:stations.kennels[1],reach:stations.kennels[1].size*.36},
         {kind:'bed',p:{x:stations.bed.x,y:stations.bed.y-stations.bed.height*.48},reach:stations.bed.height*.47},
-        ...stations.tunnels.map((pipe,index)=>({kind:'tunnel',index,p:pipe.entry,reach:pipe.size*.27}))
+        ...stations.tunnels.flatMap((pipe,index)=>pipe.mouths.map((p,side)=>({kind:'tunnel',index,reverse:side===1,p,reach:p.rx*.94})))
       ];
       return candidates.find(({p,reach}) => distance(position,p)<reach);
     }
 
     function update(dt) {
       const mama = dogs[0];
+      if (refillIn>0) {
+        refillIn = Math.max(0,refillIn-dt);
+        if (!refillIn) emptyBowls.clear();
+      }
       for (const treat of treats) treat.cooldown = Math.max(0,treat.cooldown-dt);
       if (visit) {
         if (visit.kind==='food') eat(dt);
@@ -599,8 +699,9 @@
     }
 
     function drawImage(name,x,y,w,{face=-1,anchor=.5,base=1,angle=0}={}) {
-      const source = marchFrames[name];
-      const img = source ? art.march : art[name];
+      const stride = strideFrames[name];
+      const source = stride || marchFrames[name];
+      const img = stride ? art['walk-cycle'] : source ? art.march : art[name];
       const h = w*(source ? source[3]/source[2] : img.height/img.width);
       ctx.save();
       ctx.translate(x,y);
@@ -613,6 +714,12 @@
 
     function drawBowl(bowl,index) {
       const {x,y,size:p,color:[rim,base,light]} = bowl;
+      ctx.save();
+      if (index!==waterBowl) {
+        ctx.translate(0,y);
+        ctx.scale(1,.73);
+        ctx.translate(0,-y);
+      }
       ctx.fillStyle = '#35262240';
       ctx.beginPath();
       ctx.ellipse(x,y+p*.23,p*.52,p*.19,0,0,Math.PI*2);
@@ -630,11 +737,11 @@
       ctx.beginPath();
       ctx.ellipse(x,y,p*.47,p*.24,0,0,Math.PI*2);
       ctx.fill();
-      ctx.fillStyle = index===3?'#609ebf':emptyBowls.has(index)?base:'#815024';
+      ctx.fillStyle = index===waterBowl?'#609ebf':emptyBowls.has(index)?base:'#815024';
       ctx.beginPath();
       ctx.ellipse(x,y,p*.39,p*.175,0,0,Math.PI*2);
       ctx.fill();
-      if (index<3 && !emptyBowls.has(index)) {
+      if (index!==waterBowl && !emptyBowls.has(index)) {
         for (let spot=0;spot<13;spot++) {
           const angle = spot*2.39996,radius = Math.sqrt((spot+1)/14);
           ctx.fillStyle = spot%2 ? '#d8a15b' : '#b87539';
@@ -643,17 +750,18 @@
           ctx.fill();
         }
       }
-      if (index===3) {
+      if (index===waterBowl) {
         ctx.strokeStyle = '#daf5fe';
         ctx.lineWidth = Math.max(1,p*.025);
         ctx.beginPath();
         ctx.ellipse(x,y,p*.19,p*.055,-.12,.15,2.8);
         ctx.stroke();
       }
+      ctx.restore();
     }
 
-    function paw(x,y,r) {
-      ctx.fillStyle = '#6846209b';
+    function paw(x,y,r,ink='#6846209b') {
+      ctx.fillStyle = ink;
       ctx.beginPath();
       ctx.ellipse(x,y+r*.28,r*.36,r*.26,0,0,Math.PI*2);
       ctx.fill();
@@ -693,13 +801,101 @@
 
     function dogPicture(dog) {
       const swimming = inPool(dog) && dog.pose!=='eat';
-      const stepping = dog.moving && !swimming && Math.floor(dog.stride)%2;
-      const view = dog.pose==='eat' || dog.view==='side' ? '' : '-'+dog.view;
-      const image = dog.name+view+(dog.pose==='eat' ? '-eat' : stepping ? '-step' : '');
-      const source = marchFrames[image], reference = art[dog.name];
+      const standing = dog.view==='side' ? dog.name : dog.name+'-'+dog.view;
+      const image = dog.pose==='eat' ? dog.name+'-eat' :
+        dog.moving && !swimming ? dog.name+'-'+dog.view+'-'+Math.floor(dog.stride) : standing;
+      const source = strideFrames[image] || marchFrames[image], reference = art[dog.name];
       const aspect = source ? source[3]/source[2] : art[image].height/art[image].width;
       const width = size(dog)*(source ? (reference.height/reference.width)/aspect : 1);
-      return {image,width,height:width*aspect,face:source?-1:dog.facing,swimming};
+      const face = dog.pose==='eat' || dog.view==='side' ? dog.facing : -1;
+      return {image,width,height:width*aspect,face,swimming};
+    }
+
+    function clipAtTunnelMouth(dog) {
+      if (visit?.kind!=='tunnel') return;
+      const stage = visit.passages[dog.index];
+      if (stage.phase!=='enter' && stage.phase!=='emerge') return;
+      const {entry,exit} = tunnelRoute();
+      const entering = stage.phase==='enter';
+      const mouth = entering ? entry : exit;
+      ctx.beginPath();
+      ctx.ellipse(mouth.x,mouth.centerY,mouth.rx,mouth.ry,0,0,Math.PI*2);
+      ctx.rect(0,mouth.y,width,height-mouth.y);
+      ctx.clip();
+      ctx.globalAlpha *= entering ? clamp((1-stage.progress)/.26,0,1) : clamp(stage.progress/.25,0,1);
+    }
+
+    function behindTunnel(dog) {
+      if (dog.onBed || dog.hidden || ['enter','emerge'].includes(visit?.passages?.[dog.index]?.phase)) return false;
+      return stations.tunnels.some(pipe=>Math.abs(dog.x-pipe.x)<pipe.size*.57 &&
+        dog.y<pipe.y-pipe.height*.05 && dog.y>pipe.y-pipe.height);
+    }
+
+    function drawDog(dog) {
+      if (dog.onBed) {
+        const place = bedPlace(dog);
+        drawImage(dog.name+'-sleep',place.x,place.y,stations.bed.size*(dog.adult?.31:.21),
+          {face:dog.index%2?1:-1});
+        return;
+      }
+      if (dog.hidden) return;
+      const {image,width:w,face,swimming} = dogPicture(dog);
+      const bob = dog.moving ? Math.sin(dog.stride*Math.PI)*w*.016 : 0;
+      ctx.save();
+      clipAtTunnelMouth(dog);
+      if (swimming) {
+        ctx.beginPath();
+        ctx.rect(0,0,width,dog.y+2);
+        ctx.clip();
+      }
+      ctx.fillStyle = '#26362337';
+      ctx.beginPath();
+      ctx.ellipse(dog.x,dog.y,w*.36,w*.066,0,0,Math.PI*2);
+      ctx.fill();
+      drawImage(image,dog.x,dog.y+bob+(swimming?size(dog)*.19:0),w,{face});
+      ctx.restore();
+    }
+
+    function groundShadow(x,y,rx,ry,opacity) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(rx,ry);
+      const shadow = ctx.createRadialGradient(0,0,.12,0,0,1);
+      shadow.addColorStop(0,'rgba(31,28,13,'+opacity+')');
+      shadow.addColorStop(.62,'rgba(38,37,17,'+(opacity*.64)+')');
+      shadow.addColorStop(1,'rgba(39,40,20,0)');
+      ctx.fillStyle = shadow;
+      ctx.fillRect(-1,-1,2,2);
+      ctx.restore();
+    }
+
+    function drawTunnel(pipe) {
+      groundShadow(pipe.x,pipe.y-pipe.height*.23,pipe.size*.39,pipe.height*.22,.18);
+      for (const mouth of pipe.mouths) {
+        groundShadow(mouth.x,pipe.y+pipe.size*.006,pipe.size*.172,pipe.size*.044,.46);
+        groundShadow(mouth.x,pipe.y-pipe.size*.009,pipe.size*.139,pipe.size*.020,.35);
+      }
+      drawImage('curved-tunnel',pipe.x,pipe.y,pipe.size);
+      pipe.mouths.forEach((mouth,i)=>{
+        const edge = i ? 1 : -1;
+        const baseX = mouth.x+edge*pipe.size*.145;
+        const baseY = pipe.y+pipe.size*.006;
+        const blade = Math.max(2.5,pipe.size*.012);
+        for (let n=0;n<4;n++) {
+          const x = baseX+edge*n*blade*.58;
+          const bend = edge*blade*(.35+n*.29);
+          ctx.fillStyle = ['#536c28','#779638','#526f2c','#789338'][n];
+          ctx.beginPath();
+          ctx.moveTo(x-blade*.14,baseY);
+          ctx.quadraticCurveTo(x,baseY-blade*.63,x+bend,baseY-blade*(1+n%2*.26));
+          ctx.quadraticCurveTo(x+bend*.32,baseY-blade*.42,x+blade*.23,baseY);
+          ctx.fill();
+        }
+        const ink = i?'#194b9688':'#922f2588';
+        const mark = Math.max(4,pipe.size*.026);
+        paw(mouth.x-mark*.44,mouth.y+mark*1.55,mark,ink);
+        paw(mouth.x+mark*.45,mouth.y+mark*2.60,mark,ink);
+      });
     }
 
     function draw() {
@@ -711,18 +907,16 @@
         const stepSize = first.size*.38;
         paw(first.x+(i%2?1:-1)*stepSize*.45-i*stepSize*.18,first.y+first.size*.72+i*stepSize,stepSize*.44);
       }
-      for (const house of stations.kennels) drawImage(house.name,house.x,house.y,house.size);
-      const {bed,pool} = stations;
+      const {bed,pool,home} = stations;
+      groundShadow(home.x,home.y,home.size*.53,home.size*.040,.37);
+      drawImage('puppy-home',home.x,home.y,home.size);
       drawImage('bed',bed.x,bed.y,bed.size);
       drawImage('pool',pool.x,pool.y,pool.size);
       drawRipples();
-      for (const pipe of stations.tunnels) {
-        ctx.fillStyle = '#27362342';
-        ctx.beginPath();
-        ctx.ellipse(pipe.x,pipe.y-pipe.size*.024,pipe.size*.45,pipe.size*.069,0,0,Math.PI*2);
-        ctx.fill();
-        drawImage('tunnel',pipe.x,pipe.y,pipe.size,{face:-pipe.direction});
-      }
+      const orderedDogs = [...dogs].sort((a,b)=>a.y-b.y);
+      const obscured = new Set(orderedDogs.filter(behindTunnel));
+      for (const dog of obscured) drawDog(dog);
+      for (const pipe of stations.tunnels) drawTunnel(pipe);
       stations.bowls.forEach(drawBowl);
       treats.forEach((treat,index)=>{
         if (treat.cooldown<=0) drawImage('bone',treat.x,treat.y,treat.size,{base:.54,angle:index%2?.13:-.10});
@@ -737,32 +931,10 @@
         drawImage('ball',ball.x,ball.y,ball.size,{base:.54,angle:ball.spin});
         ctx.restore();
       }
-      for (const dog of [...dogs].sort((a,b) => a.y-b.y)) {
-        if (dog.onBed) {
-          const place = bedPlace(dog);
-          drawImage(dog.name+'-sleep',place.x,place.y,bed.size*(dog.adult?.31:.21),
-            {face:dog.index%2?1:-1});
-          continue;
-        }
-        if (dog.hidden) continue;
-        const {image,width:w,face,swimming} = dogPicture(dog);
-        const bob = dog.moving ? Math.sin(dog.stride*Math.PI)*w*.012 : 0;
-        ctx.save();
-        if (swimming) {
-          ctx.beginPath();
-          ctx.rect(0,0,width,dog.y+2);
-          ctx.clip();
-        }
-        ctx.fillStyle = '#26362337';
-        ctx.beginPath();
-        ctx.ellipse(dog.x,dog.y,w*.36,w*.066,0,0,Math.PI*2);
-        ctx.fill();
-        drawImage(image,dog.x,dog.y+bob+(swimming?size(dog)*.19:0),w,{face});
-        ctx.restore();
-      }
+      for (const dog of orderedDogs) if (!obscured.has(dog)) drawDog(dog);
       stations.kennels.forEach((house,index) => {
         const sleeper = dogs.find(dog=>!dog.adult && dog.kennel===index);
-        if (sleeper) drawImage(sleeper.name+'-sleep',house.x,house.y-3,house.size*.30);
+        if (sleeper) drawImage(sleeper.name+'-sleep',house.x,house.y-3,house.size*.57);
       });
     }
 
@@ -800,12 +972,11 @@
       if (stations.bowls.slice(0,-1).some(bowl=>distance(p,bowl)<Math.max(23,bowl.size*.57))) return {kind:'food'};
       const bone = treats.findIndex(treat=>treat.cooldown<=0 && !treat.chaser && distance(p,treat)<Math.max(22,treat.size*.57));
       if (bone>=0) return {kind:'bone',index:bone};
-      for (const house of stations.kennels) {
-        if (Math.abs(p.x-house.x)<house.size*.53 && p.y<house.y+15 && p.y>house.y-house.size*.83) return {kind:'kennel'};
-      }
+      const home = stations.home;
+      if (Math.abs(p.x-home.x)<home.size*.51 && p.y<home.y+12 && p.y>home.y-home.height-4) return {kind:'kennel'};
       const tunnel = stations.tunnels.findIndex(pipe=>
-        Math.abs(p.x-pipe.x)<pipe.size*.53 && p.y<pipe.y+15 && p.y>pipe.y-pipe.size*.65);
-      if (tunnel>=0) return {kind:'tunnel',index:tunnel};
+        Math.abs(p.x-pipe.x)<pipe.size*.53 && p.y<pipe.y+15 && p.y>pipe.y-pipe.height-3);
+      if (tunnel>=0) return {kind:'tunnel',index:tunnel,reverse:p.x>stations.tunnels[tunnel].x};
       for (const kind of ['bed','pool']) {
         const place = stations[kind];
         if (Math.abs(p.x-place.x)<place.size*.53 && p.y<place.y+10 && p.y>place.y-place.height-4) return {kind};
@@ -906,13 +1077,14 @@
         active = true;
         room.hidden = false;
         emptyBowls.clear();
+        refillIn = 0;
         pack = visit = null;
         resting = null;
         clock = 0;
         resize();
         dogs = startingSpots.map(([u,v],index) => {
           const dog = {index,adult:index===0,name:index===0?'mama':index%2?'tan':'patch',view:'front',facing:index%2?1:-1,
-            stride:index,moving:false,pace:0,headingX:0,headingY:1,pose:'',kennel:null,onBed:false,hidden:false,goal:null,treat:null,ball:null};
+            stride:index*.5,moving:false,pace:0,headingX:0,headingY:1,pose:'',kennel:null,onBed:false,hidden:false,goal:null,treat:null,ball:null};
           return Object.assign(dog,inside(at(u,v),dog));
         });
         balls = stations.balls.map(ball=>({...ball,spin:0,target:null,chaser:null}));
