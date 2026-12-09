@@ -118,6 +118,7 @@
       title: 'Follow Mother Duck',
       intro: 'Watch Mother Duck and her six ducklings walk, peck at insects in the grass, and set off again.',
       play: [
+        ['Make a duck hop', '#duck-pond-field', 'Tap any duck to make it hop forward. A duck that lands in the pond makes a splash.'],
         ['Gather the ducklings', '#duck-pond-field', 'Touch Mother Duck and the ducklings join her one by one. Press Space to gather them with a keyboard.'],
         ['Lead the ducklings', '#duck-pond-field', 'Drag Mother Duck or hold the arrow keys. The ducklings follow her path. Lead them through the pond to see them splash, or pause to let them look for insects.']
       ],

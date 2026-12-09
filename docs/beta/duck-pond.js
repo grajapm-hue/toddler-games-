@@ -13,6 +13,7 @@
     [.207,.76],[.136,.80],[.062,.81],[0,.81]];
   const biteTime = .85;
   const finishTime = 1.32;
+  const hopTime = .42;
   const arrowKeys = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -101,11 +102,13 @@
         for (const bird of birds) {
           Object.assign(bird, inside(scale(bird), bird));
           if (bird.meal) bird.meal = {...bird.meal,...scale(bird.meal)};
+          if (bird.hop) bird.hop.end = inside(scale(bird.hop.end), bird);
         }
         splashes = [];
         trail = trail.map(scale);
         if (dragTarget) dragTarget = scale(dragTarget);
         if (grab) grab = scale(grab);
+        if (pointer) pointer.start = scale(pointer.start);
       }
       schedule();
     }
@@ -123,6 +126,28 @@
       bird.y += bird.headingY * step;
       if (Math.abs(dx) > Math.max(2, remaining * .23)) bird.facing = Math.sign(dx);
       bird.stride += dt * (bird.adult ? 8 : 11);
+    }
+
+    function beginHop(bird) {
+      if (bird.hop) return;
+      const stride = birdSize(bird).w * .60;
+      const end = inside({x:bird.x + bird.facing * stride,y:bird.y}, bird);
+      if (Math.abs(end.x - bird.x) < stride * .35) {
+        bird.facing *= -1;
+        end.x = inside({x:bird.x + bird.facing * stride,y:bird.y}, bird).x;
+      }
+      bird.meal = null;
+      bird.hop = {end,elapsed:0};
+    }
+
+    function advanceHop(bird, dt) {
+      const hop = bird.hop;
+      const remaining = hopTime - hop.elapsed;
+      walk(bird, hop.end, distance(bird,hop.end) / remaining, Math.min(dt,remaining));
+      hop.elapsed += dt;
+      if (dt < remaining) return;
+      bird.hop = null;
+      bird.landed = true;
     }
 
     function peckSpot(bird, meal) {
@@ -161,6 +186,10 @@
     }
 
     function forage(bird, dt) {
+      if (bird.hop) {
+        advanceHop(bird,dt);
+        return;
+      }
       if (!bird.meal || !onGrass(bird,bird.meal)) bird.meal = findInsect(bird);
       const meal = bird.meal;
       if (!meal) {
@@ -227,7 +256,8 @@
       const dx = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'));
       const dy = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp'));
       const keyboardTarget = {x:mother.x + dx * speed * dt, y:mother.y + dy * speed * dt};
-      walk(mother, inside(dragTarget ?? keyboardTarget, mother), speed, dt);
+      if (mother.hop) advanceHop(mother,dt);
+      else walk(mother, inside(dragTarget ?? keyboardTarget, mother), speed, dt);
       const spacing = Math.min(birdSize(mother).w * .55, Math.hypot(width,height) / 15);
       const spots = lineSpots(mother, spacing, chicks.length);
       const gatheringSpeed = clamp(speed * 1.46, 385, 1280);
@@ -240,6 +270,10 @@
           continue;
         }
         chick.meal = null;
+        if (chick.hop) {
+          advanceHop(chick,dt);
+          continue;
+        }
         const target = inside(spots[i], chick);
         walk(chick, target, gatheringSpeed, dt);
         if (i === joined && distance(chick,target) < 6) {
@@ -265,7 +299,9 @@
       for (const bird of birds) {
         bird.wet = inWater(bird.x,bird.y);
         bird.splashIn -= dt;
-        if (!bird.wet || !bird.moving || bird.splashIn > 0) continue;
+        const landed = bird.landed;
+        bird.landed = false;
+        if (!bird.wet || bird.hop || (!landed && (!bird.moving || bird.splashIn > 0))) continue;
         const size = birdSize(bird).w;
         splashes.push({
           x:bird.x - bird.headingX * size * .17,
@@ -273,7 +309,7 @@
           size,
           age:0
         });
-        bird.splashIn = clamp(size * .34 / bird.speed, .05, .19);
+        bird.splashIn = clamp(size * .34 / (bird.speed || 1), .05, .19);
       }
     }
 
@@ -319,20 +355,29 @@
       }
     }
 
+    function birdPicture(bird) {
+      const {w,h} = birdSize(bird);
+      const type = bird.adult ? 'mother' : 'duckling';
+      const eating = bird.meal?.elapsed || 0;
+      const pecking = (eating > .1 && eating < .33) || (eating > .56 && eating < .93);
+      const pose = pecking ? '-peck' : bird.moving && !bird.wet && !bird.hop && Math.floor(bird.stride)%2 ? '-step' : '';
+      const img = art[type + pose];
+      const imgWidth = pecking ? w * 1.10 : w;
+      const imgHeight = imgWidth * img.height / img.width;
+      const bob = bird.moving ? Math.sin(bird.stride * Math.PI) * h * .02 : 0;
+      const submerged = bird.wet ? h * .22 : 0;
+      const lift = bird.hop ? Math.sin(Math.PI * bird.hop.elapsed / hopTime) * h * .35 : 0;
+      return {img, width:imgWidth, height:imgHeight, top:-imgHeight+bob+submerged-lift};
+    }
+
     function draw() {
       const field = fieldViewport;
       ctx.drawImage(art.field,field.x,field.y,field.w,field.h);
       drawInsects();
       drawWater();
       for (const bird of [...birds].sort((a,b) => a.y - b.y)) {
-        const {w,h} = birdSize(bird);
-        const type = bird.adult ? 'mother' : 'duckling';
-        const eating = bird.meal?.elapsed || 0;
-        const pecking = (eating > .1 && eating < .33) || (eating > .56 && eating < .93);
-        const pose = pecking ? '-peck' : bird.moving && !bird.wet && Math.floor(bird.stride)%2 ? '-step' : '';
-        const img = art[type + pose];
-        const imgWidth = pecking ? w * 1.10 : w;
-        const imgHeight = imgWidth * img.height / img.width;
+        const {w} = birdSize(bird);
+        const picture = birdPicture(bird);
         ctx.fillStyle = 'rgba(20,35,16,.23)';
         ctx.beginPath();
         ctx.ellipse(bird.x, bird.y - 1, w * .37, w * .07, 0, 0, Math.PI*2);
@@ -342,12 +387,10 @@
         ctx.scale(-bird.facing, 1);
         if (bird.wet) {
           ctx.beginPath();
-          ctx.rect(-w/2,-h,w,h + 1);
+          ctx.rect(-w/2,picture.top,w,1-picture.top);
           ctx.clip();
         }
-        const bob = bird.moving ? Math.sin(bird.stride * Math.PI) * h * .02 : 0;
-        const submerged = bird.wet ? h * .22 : 0;
-        ctx.drawImage(img, -imgWidth/2, -imgHeight+bob+submerged, imgWidth, imgHeight);
+        ctx.drawImage(picture.img, -picture.width/2, picture.top, picture.width, picture.height);
         ctx.restore();
       }
     }
@@ -380,10 +423,10 @@
     }
 
     function releasePointer() {
-      const id = pointer;
+      const id = pointer?.id;
       pointer = null;
       grab = null;
-      if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+      if (id != null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     }
 
     function pause() {
@@ -395,28 +438,44 @@
 
     canvas.addEventListener('pointerdown', event => {
       if (!art || !active || isBlocked() || pointer !== null || event.button !== 0) return;
-      const mother = birds[0], p = point(event);
-      const {w,h} = birdSize(mother);
-      if (Math.abs(p.x-mother.x) > w/2+9 || p.y < mother.y-h-8 || p.y > mother.y+10) return;
+      const p = point(event);
+      const bird = [...birds].sort((a,b) => b.y-a.y).find(candidate => {
+        const {width,height,top} = birdPicture(candidate);
+        const padding = candidate.adult ? 9 : 6;
+        return Math.abs(p.x-candidate.x) <= width/2 + padding &&
+          p.y >= candidate.y + top - padding && p.y <= candidate.y + Math.min(0,top + height) + padding;
+      });
+      if (!bird) return;
       event.preventDefault();
       canvas.focus({preventScroll:true});
       keys.clear();
-      pointer = event.pointerId;
-      grab = {x:mother.x-p.x,y:mother.y-p.y};
-      dragTarget = {x:mother.x,y:mother.y};
-      canvas.setPointerCapture(pointer);
-      gather();
+      pointer = {id:event.pointerId,bird,start:p,moved:false};
+      canvas.setPointerCapture(pointer.id);
+      if (bird.adult) {
+        grab = {x:bird.x-p.x,y:bird.y-p.y};
+        dragTarget = {x:bird.x,y:bird.y};
+        gather();
+      }
     });
     canvas.addEventListener('pointermove', event => {
-      if (event.pointerId !== pointer) return;
+      if (event.pointerId !== pointer?.id) return;
       const p = point(event);
-      dragTarget = {x:p.x+grab.x,y:p.y+grab.y};
+      pointer.moved ||= distance(p,pointer.start) > 10;
+      if (pointer.moved && pointer.bird.adult) {
+        pointer.bird.hop = null;
+        dragTarget = {x:p.x+grab.x,y:p.y+grab.y};
+      }
     });
     canvas.addEventListener('pointerup', event => {
-      if (event.pointerId === pointer) releasePointer();
+      if (event.pointerId !== pointer?.id) return;
+      const {bird,moved,start} = pointer;
+      releasePointer();
+      if (moved || distance(point(event),start) > 10 || isBlocked()) return;
+      if (bird.adult) dragTarget = null;
+      beginHop(bird);
     });
     for (const name of ['pointercancel','lostpointercapture']) {
-      canvas.addEventListener(name, event => { if (event.pointerId === pointer) pause(); });
+      canvas.addEventListener(name, event => { if (event.pointerId === pointer?.id) pause(); });
     }
     canvas.addEventListener('keydown', event => {
       if (!art || !active || isBlocked() || pointer !== null) return;
