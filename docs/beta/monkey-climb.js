@@ -328,6 +328,8 @@ window.SaNaMonkeyClimb = {
     let fieldPointer=null,lastTap=null,autoMove=null;
     const visibleRoosts=[];
     const canopyFlights=new Map();
+    const visibleBankAnimals=[];
+    const bankEscapes=new Map();
     const {birdFlightEnd,birdReturnStart,birdFlightOrigin,birdFlightPose}=window.SaNaMonkeyForest;
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
     const canStartDemo=()=>active&&room.dataset.monkeyArt==='ready'&&!isBlocked();
@@ -413,6 +415,21 @@ window.SaNaMonkeyClimb = {
         &&Math.abs(y-roost.y)<roost.tall*.43+slop);
     }
 
+    function hitBankAnimal(point,pointerType) {
+      const {x,y}=worldPoint(point);
+      const padding=(pointerType==='touch'?9:3)/cameraScale;
+      return visibleBankAnimals.find(animal=>Math.abs(x-animal.x)<animal.wide*.42+padding
+        &&y>=animal.y-animal.tall-padding&&y<=animal.y+padding);
+    }
+
+    function scareBankAnimal(animal) {
+      if(bankEscapes.has(animal.index))return;
+      const nearby=[Math.max(-1,animal.index-1),animal.index,animal.index+1].map(bankHabitat);
+      const distance=burrow=>Math.hypot(animal.x-burrow.burrowX,animal.y-bankWildlifeGround(burrow.burrowX));
+      const burrow=nearby.reduce((nearest,option)=>distance(option)<distance(nearest)?option:nearest);
+      bankEscapes.set(animal.index,{start:performance.now(),from:animal.x,to:burrow.burrowX});
+    }
+
     function startCanopyFlight(roost) {
       if(canopyFlights.has(roost.id))return;
       const x=(roost.x-camX)*cameraScale;
@@ -478,11 +495,12 @@ window.SaNaMonkeyClimb = {
       const grab=hitMonkey(point,event.pointerType);
       if(grab)autoMove=null;
       const roost=grab?null:hitRoost(point,event.pointerType);
-      fieldPointer={...point,startX:point.x,startY:point.y,id:event.pointerId,grab,roost,dragged:false,target:worldPoint(point)};
+      const bankAnimal=grab||roost?null:hitBankAnimal(point,event.pointerType);
+      fieldPointer={...point,startX:point.x,startY:point.y,id:event.pointerId,grab,roost,bankAnimal,dragged:false,target:worldPoint(point)};
       canvas.setPointerCapture(event.pointerId);
     });
     function trackPointer(pointer,point) {
-      if(Math.hypot(point.x-pointer.startX,point.y-pointer.startY)>(pointer.roost?13:7))pointer.dragged=true;
+      if(Math.hypot(point.x-pointer.startX,point.y-pointer.startY)>(pointer.roost||pointer.bankAnimal?13:7))pointer.dragged=true;
       Object.assign(pointer,point);
     }
     canvas.addEventListener('pointermove',event=>{
@@ -510,6 +528,11 @@ window.SaNaMonkeyClimb = {
       if(pointer.roost&&!pointer.dragged){
         lastTap=null;
         startCanopyFlight(pointer.roost);
+        return;
+      }
+      if(pointer.bankAnimal&&!pointer.dragged){
+        lastTap=null;
+        scareBankAnimal(pointer.bankAnimal);
         return;
       }
       if(pointer.dragged){
@@ -724,6 +747,8 @@ window.SaNaMonkeyClimb = {
     function resetRound({keepTotals=false}={}) {
       visibleRoosts.length=0;
       canopyFlights.clear();
+      visibleBankAnimals.length=0;
+      bankEscapes.clear();
       forest.leave();
       setPhase('canopy');
       goal=treesPerLevel;
@@ -1191,6 +1216,11 @@ window.SaNaMonkeyClimb = {
       ['eagleFlap','./monkey-v411-eagle-flap.webp'],
       ['eagleAway','./monkey-v411-eagle-away.webp']
     ];
+    const bankWildlifeArt=Object.entries({
+      ratFeed:'rat-feed',ratRun:'rat-run',ratTuck:'rat-tuck',
+      bunnyFeed:'bunny-feed',bunnyRun:'bunny-hop',bunnyTuck:'bunny-land',
+      burrow:'burrow',carrot:'carrot'
+    }).map(([id,name])=>[id,'./monkey-v415-'+name+'.webp']);
     const wildlifeContrast={
       bat:'brightness(1.44) saturate(1.36) drop-shadow(0 0 2px #f8d596) drop-shadow(2px 3px 3px #201a10)',
       spider:'brightness(1.52) saturate(1.35) drop-shadow(0 0 2px #ffe5a6) drop-shadow(2px 3px 3px #251b13)'
@@ -1226,7 +1256,7 @@ window.SaNaMonkeyClimb = {
 
     function loadBackdrops() {
       const backdrops=Object.entries(canopyFiles).map(([id,file])=>[id,canopyArtPath+file]);
-      for(const [id,url] of [...backdrops,...forestAnimals,...takeoffArt,...eagleArt]){
+      for(const [id,url] of [...backdrops,...forestAnimals,...takeoffArt,...eagleArt,...bankWildlifeArt]){
         if(art[id]||loadingBackdrops.has(id))continue;
         loadingBackdrops.add(id);
         void loadImage(id,url).then(()=>{
@@ -1456,6 +1486,98 @@ window.SaNaMonkeyClimb = {
         const dx=-74*Math.sin(stride);
         const dy=23*Math.cos(stride)+dx*routeRise/6;
         drawFlyingInsect(art.ant,{x,y,wide:35+index%3,heading:1,tilt:Math.atan2(dy,dx),flutter:1});
+      }
+    }
+
+    const bankRunTime=850;
+    const bankReturnTime=3650;
+    const bankEscapeEnd=bankReturnTime+bankRunTime;
+
+    function bankHabitat(index) {
+      const species=(index+1)%2===0?'rat':'bunny';
+      const side=index<0||index%2===0?1:-1;
+      const burrowX=index*TIER_WIDTH+162+(Math.abs(index)%4)*12;
+      return {index,species,side,burrowX,foodX:burrowX+side*(species==='rat'?110:95)};
+    }
+
+    function bankWildlifeGround(x) {
+      const depth=Math.min(218,Math.max(40,height*.26));
+      return groundHeightAt(x)+depth;
+    }
+
+    function drawBurrow(x) {
+      const wide=Math.min(83,Math.max(49,height*.26));
+      const tall=spriteHeight(art.burrow,wide),y=bankWildlifeGround(x);
+      if(x+wide<camX||x-wide>camX+viewWidth()||y<camY||y-tall>camY+viewHeight())return;
+      ctx.drawImage(art.burrow,x-wide/2,y-tall,wide,tall);
+    }
+
+    function drawBankAnimal(habitat,now,time) {
+      const {index,species,side,foodX}=habitat;
+      const feedArt=art[species+'Feed'],runArt=art[species+'Run'],tuckArt=art[species+'Tuck'];
+      if(!feedArt||!runArt||!tuckArt||!(species==='rat'?art.ant:art.carrot))return;
+      const escape=bankEscapes.get(index);
+      const elapsed=escape?now-escape.start:0;
+      if(escape&&(reducedMotion.matches||elapsed>=bankRunTime&&elapsed<bankReturnTime))return;
+
+      let x=foodX,heading=-side,sprite=feedArt,scale=1,hop=0,opacity=1;
+      const nibble=(time+Math.abs(index)*.64)%4.5;
+      if(escape){
+        const returning=elapsed>=bankReturnTime;
+        const progress=(elapsed-(returning?bankReturnTime:0))/bankRunTime;
+        const travel=progress*progress*(3-2*progress);
+        const from=returning?escape.to:escape.from,to=returning?foodX:escape.to;
+        x=from+(to-from)*travel;
+        heading=to<from?1:-1;
+        sprite=Math.floor(progress*(species==='bunny'?9:14))%2===0?runArt:tuckArt;
+        hop=Math.abs(Math.sin(progress*Math.PI*(species==='bunny'?3:7)))*(species==='bunny'?14:3);
+        const outside=Math.min(1,(returning?progress:1-progress)/.25);
+        scale=.24+.76*outside;
+        opacity=outside;
+      }
+      // Keep the foreground wildlife within the bank on compact screens.
+      const maxTall=Math.max(34,height*.26/cameraScale);
+      const nativeWide=species==='rat'?112:91;
+      const wide=Math.min(nativeWide,maxTall/spriteHeight(feedArt,1))*scale;
+      const tall=spriteHeight(sprite,wide);
+      const ground=bankWildlifeGround(x);
+      const denOffset=escape?(1-scale)*11:0;
+      const y=ground-hop-denOffset;
+      if(x+wide<camX||x-wide>camX+viewWidth()||y<camY||y-tall>camY+viewHeight())return;
+
+      if(!escape){
+        const food=species==='rat'?art.ant:art.carrot;
+        const foodX=x+side*(wide*.38+(species==='rat'?8+Math.max(0,1-nibble/2.8)*20:7));
+        const foodScale=species==='rat'?1:Math.max(.55,1-nibble*.14);
+        if(nibble<(species==='rat'?3.08:3.8)){
+          const foodWidth=(species==='rat'?23:34)*foodScale;
+          const foodHeight=spriteHeight(food,foodWidth);
+          ctx.drawImage(food,foodX-foodWidth/2,bankWildlifeGround(foodX)-foodHeight-2,foodWidth,foodHeight);
+        }
+        visibleBankAnimals.push({index,species,x,y,wide,tall});
+      }
+
+      ctx.save();
+      ctx.globalAlpha=opacity;
+      ctx.translate(x,y);
+      ctx.scale(heading,1);
+      const bob=!escape&&nibble>2.65&&nibble<3.65?Math.sin(time*27)*1.2:0;
+      ctx.drawImage(sprite,-wide/2,-tall+bob,wide,tall);
+      ctx.restore();
+    }
+
+    function drawBankWildlife(now,time) {
+      visibleBankAnimals.length=0;
+      for(const [index,{start}] of bankEscapes){
+        if(now-start>=bankEscapeEnd)bankEscapes.delete(index);
+      }
+      if(!art.burrow)return;
+      const first=Math.max(-1,Math.floor((camX-160)/TIER_WIDTH));
+      const last=Math.floor((camX+viewWidth()+160)/TIER_WIDTH);
+      for(let index=first;index<=last;index++){
+        const habitat=bankHabitat(index);
+        drawBurrow(habitat.burrowX);
+        drawBankAnimal(habitat,now,time);
       }
     }
 
@@ -1774,6 +1896,7 @@ window.SaNaMonkeyClimb = {
         drawBankAnts(tier,time);
       }
       for(const tier of visible)drawFlowers(tier,time);
+      drawBankWildlife(now,time);
       for(const tier of visible)drawBananaTree(tier);
       for(const tier of visible){
         drawButterflies(tier,time);
