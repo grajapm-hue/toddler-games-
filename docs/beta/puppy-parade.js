@@ -81,7 +81,7 @@
 
     async function loadSprite(name) {
       const source = './puppy-parade-art/'+name+'.webp';
-      for (const suffix of ['', '?sana_retry=v429']) {
+      for (const suffix of ['', '?sana_retry=v430']) {
         const img = new Image();
         let timer;
         try {
@@ -134,9 +134,14 @@
       const ballSpots = portrait ? [[.09,.55],[.93,.32],[.90,.93]]
         : compactLandscape ? [[.34,.75],[.33,.56],[.74,.63]]
         : [[.34,.79],[.40,.58],[.963,.73]];
-      const plateCenter = at(portrait ? .53 : compactLandscape ? .555 : .53,
-        portrait ? .295 : compactLandscape ? .88 : .505);
-      const spacing = portrait ? Math.min(mamaWidth*.62,width*.205) : Math.min(mamaWidth*.80,width*.120);
+      const fit = app.classList.contains('playroom-fit');
+      const plateFloor = height-(fit ? Math.max(64,bowl*.46+8) : bowl*.46+8);
+      const frontRow = Math.min(height*.952,plateFloor);
+      const secondRow = Math.min(height*.902,frontRow-bowl*.76);
+      const foodSpots = portrait
+        ? [[.16,frontRow],[.305,frontRow],[.445,frontRow],[.23,secondRow],[.49,secondRow],[.76,secondRow]]
+        : [[.122,height*.952],[.226,height*.955],[.314,height*.931],
+           [.688,height*.928],[.786,height*.927],[.87,height*.927]];
       const bedSize = Math.min(clamp(short*.54,150,410),width*(portrait?.49:.50));
       const poolSize = clamp(short*.42,125,324);
       const aspect = (name,fallback) => art ? art[name].height/art[name].width : fallback;
@@ -157,11 +162,12 @@
           x:home.x+home.size*side,y:home.y-home.height*.075,size:home.size*.25
         })),
         bowls:dishes.map((color,index) => {
-          if (index===waterBowl) return {...at(portrait?.88:compactLandscape?.94:.81,
-            portrait?.37:compactLandscape?.91:.51),size:bowl,color};
-          const row = portrait ? Math.floor(index/3) : 0;
-          const across = portrait ? index%3-1 : index-2.5;
-          return {x:plateCenter.x+across*spacing,y:plateCenter.y+row*height*.061,size:bowl*(index===0?1.23:1),color};
+          if (index===waterBowl) return {
+            x:Math.max(width*(portrait?.079:.044),bowl*.57+7),
+            y:height*(portrait?.249:.538),size:bowl,color
+          };
+          const [u,y] = foodSpots[index];
+          return {x:width*u,y:Math.min(y,plateFloor),size:bowl*(index===0?1.23:1),color};
         }),
         tunnels:tunnelSpots.map(([u,v],index) => {
           const w = tunnel*(portrait&&index===2?.96:1);
@@ -466,8 +472,9 @@
       let arrived = true;
       for (const dog of dogs) {
         const plate = stations.bowls[dog.index];
-        const face = dog.adult ? 1 : -1;
-        const spot = {x:plate.x-face*size(dog)*.46,y:plate.y+plate.size*.13};
+        const dogWidth = size(dog);
+        const face = dog.adult && plate.x>dogWidth*.98+4 ? 1 : -1;
+        const spot = {x:plate.x-face*dogWidth*.46,y:plate.y+plate.size*.13};
         if (walk(dog,spot,speed,dt)>5) {
           arrived = false;
           continue;
@@ -905,7 +912,7 @@
       const first = stations.bowls[0];
       for (let i=0;i<5;i++) {
         const stepSize = first.size*.38;
-        paw(first.x+(i%2?1:-1)*stepSize*.45-i*stepSize*.18,first.y+first.size*.72+i*stepSize,stepSize*.44);
+        paw(first.x+(i%2?1:-1)*stepSize*.45-i*stepSize*.18,first.y-first.size*.62-i*stepSize,stepSize*.44);
       }
       const {bed,pool,home} = stations;
       groundShadow(home.x,home.y,home.size*.53,home.size*.040,.37);
