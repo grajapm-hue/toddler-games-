@@ -1546,13 +1546,21 @@ window.SaNaMonkeyClimb = {
       if(x+wide<camX||x-wide>camX+viewWidth()||y<camY||y-tall>camY+viewHeight())return;
 
       if(!escape){
-        const food=species==='rat'?art.ant:art.carrot;
-        const foodX=x+side*(wide*.38+(species==='rat'?8+Math.max(0,1-nibble/2.8)*20:7));
-        const foodScale=species==='rat'?1:Math.max(.55,1-nibble*.14);
-        if(nibble<(species==='rat'?3.08:3.8)){
-          const foodWidth=(species==='rat'?23:34)*foodScale;
+        const eatingInsects=species==='rat';
+        const food=eatingInsects?art.ant:art.carrot;
+        if(nibble<(eatingInsects?3.08:3.8)){
+          const foodScale=eatingInsects?1:Math.max(.68,1-nibble*.11);
+          const screenWidth=eatingInsects?38:56;
+          const maxWidth=wide*(eatingInsects?.55:.86);
+          const foodWidth=Math.min(screenWidth/cameraScale,maxWidth)*foodScale;
           const foodHeight=spriteHeight(food,foodWidth);
-          ctx.drawImage(food,foodX-foodWidth/2,bankWildlifeGround(foodX)-foodHeight-2,foodWidth,foodHeight);
+          const approach=eatingInsects?Math.max(0,1-nibble/2.8)*22:0;
+          const foodX=x+side*(wide*.38+foodWidth*.44+approach);
+          ctx.save();
+          ctx.translate(foodX,ground-2);
+          ctx.scale(eatingInsects?-side:side,1);
+          ctx.drawImage(food,-foodWidth/2,-foodHeight,foodWidth,foodHeight);
+          ctx.restore();
         }
         visibleBankAnimals.push({index,species,x,y,wide,tall});
       }
