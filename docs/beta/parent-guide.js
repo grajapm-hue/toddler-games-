@@ -120,7 +120,7 @@
       play: [
         ['Gather and lead', '#puppy-parade-field', 'Touch Mama and the puppies line up behind her. Drag Mama or hold an arrow key to lead the litter. Press Space to gather.'],
         ['Follow the food trail', '#puppy-parade-field', 'Tap any food plate. Mama and each puppy have their own plate, and they eat together before visiting the pool. The six plates refill after a meal. Press F to feed.'],
-        ['Play fetch', '#puppy-parade-field', 'Tap any colored ball to roll it and a nearby puppy will chase it. Tap a bone-shaped treat to send a puppy to fetch and eat it. Press B for a ball or E for a treat.'],
+        ['Play fetch', '#puppy-parade-field', 'Drag a colored ball and the five puppies follow it. Let go to leave the ball there and let the dogs roam. Tap a ball to roll it for one puppy. Tap a bone-shaped treat to send a puppy to fetch and eat it. Press B for a ball or E for a treat.'],
         ['Try the tunnel', '#puppy-parade-field', 'Tap either colored opening. Watch the dogs go into that opening, walk through the covered bend, and come out the other side. Press T for a tunnel.'],
         ['Swim or drink together', '#puppy-parade-field', 'Drag Mama through the shallow pool and the puppies follow her into the water. Tap the pool or water bowl to bring everyone to the edge for a drink. Press W for the pool.'],
         ['Sleep together', '#puppy-parade-field', 'Tap the big bed and Mama and all five puppies curl up together. Tap it again to wake them. Press S for the bed.'],

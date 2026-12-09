@@ -81,7 +81,7 @@
 
     async function loadSprite(name) {
       const source = './puppy-parade-art/'+name+'.webp';
-      for (const suffix of ['', '?sana_retry=v430']) {
+      for (const suffix of ['', '?sana_retry=v431']) {
         const img = new Image();
         let timer;
         try {
@@ -206,6 +206,11 @@
       return {x:clamp(p.x,w*.52+4,width-w*.52-4),y:clamp(p.y,w*.86+5,height-6)};
     }
 
+    function insideBall(p,ball) {
+      const radius = ball.size*.54;
+      return {x:clamp(p.x,radius,width-radius),y:clamp(p.y,radius,height-radius)};
+    }
+
     function resize() {
       if (!active) return;
       const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -229,10 +234,14 @@
           if (dog.goal) dog.goal = inside(scale(dog.goal),dog);
         }
         if (destination) destination = scale(destination);
-        if (pointer) Object.assign(pointer,scale(pointer));
+        if (pointer) {
+          Object.assign(pointer,scale(pointer));
+          if (pointer.route) pointer.route = pointer.route.map(scale);
+        }
         if (pack) pack.route = pack.route.map(scale);
         balls.forEach((ball,index)=>{
-          Object.assign(ball,scale(ball),{size:stations.balls[index].size});
+          ball.size = stations.balls[index].size;
+          Object.assign(ball,insideBall(scale(ball),ball));
           if (ball.target) ball.target = scale(ball.target);
         });
       }
@@ -285,7 +294,7 @@
 
     function roam(dog,dt) {
       if (!dog.goal || distance(dog,dog.goal)<3) {
-        dog.goal = inside(at(.10+Math.random()*.80,.43+Math.random()*.50),dog);
+        dog.goal = inside(at(.07+Math.random()*.86,.30+Math.random()*.64),dog);
       }
       walk(dog,dog.goal,clamp(short*.068,15,59),dt);
     }
@@ -300,12 +309,10 @@
       pack = {count:0,joinDelay:0,idle:0,route:[end,{x:mama.x,y:mama.y}]};
     }
 
-    function queueSpots(mama) {
-      const route = pack.route;
-      if (distance(mama,route.at(-1))>3) route.push({x:mama.x,y:mama.y});
-      const spacing = Math.min(mamaWidth*.49,Math.hypot(width,height)*.073);
+    function queueSpots(leader,route,spacing) {
+      if (distance(leader,route.at(-1))>3) route.push({x:leader.x,y:leader.y});
       const targets = [];
-      let from = mama, accumulated = 0, index = route.length-1;
+      let from = leader, accumulated = 0, index = route.length-1;
       while (index>=0 && targets.length<5) {
         const to = route[index--];
         const segment = distance(from,to);
@@ -327,7 +334,8 @@
         for (const dog of pups) if (dog!==skip && dog.treat==null && dog.ball==null) roam(dog,dt);
         return;
       }
-      const spots = queueSpots(mama);
+      const spacing = Math.min(mamaWidth*.49,Math.hypot(width,height)*.073);
+      const spots = queueSpots(mama,pack.route,spacing);
       pack.joinDelay = Math.max(0,pack.joinDelay-dt);
       const activeCount = pack.count+Number(pack.joinDelay===0);
       pups.forEach((dog,index) => {
@@ -655,6 +663,7 @@
     }
 
     function updateBall(ball,dt) {
+      if (pointer?.ball===ball) return;
       if (ball.target) {
         const previous = {x:ball.x,y:ball.y};
         const left = step(ball,ball.target,clamp(short*.535,72.5,225),dt);
@@ -670,6 +679,27 @@
         ball.chaser = null;
         if (!balls.some(item=>item.chaser) && !treats.some(item=>item.chaser)) hint(defaultHint);
       }
+    }
+
+    function dragBall(p) {
+      const {ball,x,y} = pointer;
+      const next = insideBall({x:p.x+x,y:p.y+y},ball);
+      const travelled = distance(next,ball);
+      if (!pointer.moved) {
+        if (travelled<5) return;
+        clearVisit();
+        cancelChases();
+        pack = destination = null;
+        pointer.moved = true;
+        const spacing = Math.min(mamaWidth*.46,Math.hypot(width,height)*.062);
+        const tail = spacing*6.32/travelled;
+        pointer.route = [{x:ball.x-(next.x-ball.x)*tail,y:ball.y-(next.y-ball.y)*tail},{x:ball.x,y:ball.y}];
+        pointer.spacing = spacing;
+        hint('The puppies follow the ball. Let go to let them roam.');
+      }
+      const dx = next.x-ball.x, dy = next.y-ball.y;
+      ball.spin += travelled/(ball.size*.5)*Math.sign(Math.abs(dx)>=Math.abs(dy)?dx:dy);
+      Object.assign(ball,next);
     }
 
     function nearbyStation(position) {
@@ -691,6 +721,14 @@
         if (!refillIn) emptyBowls.clear();
       }
       for (const treat of treats) treat.cooldown = Math.max(0,treat.cooldown-dt);
+      if (pointer?.ball && pointer.moved) {
+        roam(mama,dt);
+        const {ball,route,spacing} = pointer;
+        const spots = queueSpots(ball,route,spacing);
+        const speed = travelSpeed()*1.26;
+        for (let i=1;i<dogs.length;i++) walk(dogs[i],spots[i-1],speed,dt);
+        return;
+      }
       if (visit) {
         if (visit.kind==='food') eat(dt);
         if (visit?.kind==='tunnel') throughTunnel(dt);
@@ -905,6 +943,17 @@
       });
     }
 
+    function drawBall(ball) {
+      ctx.fillStyle = '#27362345';
+      ctx.beginPath();
+      ctx.ellipse(ball.x,ball.y+ball.size*.42,ball.size*.41,ball.size*.11,0,0,Math.PI*2);
+      ctx.fill();
+      ctx.save();
+      if (ball.hue) ctx.filter = 'hue-rotate('+ball.hue+'deg)';
+      drawImage('ball',ball.x,ball.y,ball.size,{base:.54,angle:ball.spin});
+      ctx.restore();
+    }
+
     function draw() {
       const field = art.field, zoom = Math.max(width/field.width,height/field.height);
       const w = field.width*zoom, h = field.height*zoom;
@@ -928,17 +977,10 @@
       treats.forEach((treat,index)=>{
         if (treat.cooldown<=0) drawImage('bone',treat.x,treat.y,treat.size,{base:.54,angle:index%2?.13:-.10});
       });
-      for (const ball of balls) {
-        ctx.fillStyle = '#27362345';
-        ctx.beginPath();
-        ctx.ellipse(ball.x,ball.y+ball.size*.42,ball.size*.41,ball.size*.11,0,0,Math.PI*2);
-        ctx.fill();
-        ctx.save();
-        if (ball.hue) ctx.filter = 'hue-rotate('+ball.hue+'deg)';
-        drawImage('ball',ball.x,ball.y,ball.size,{base:.54,angle:ball.spin});
-        ctx.restore();
-      }
+      const draggedBall = pointer?.moved ? pointer.ball : null;
+      for (const ball of balls) if (ball!==draggedBall) drawBall(ball);
       for (const dog of orderedDogs) if (!obscured.has(dog)) drawDog(dog);
+      if (draggedBall) drawBall(draggedBall);
       stations.kennels.forEach((house,index) => {
         const sleeper = dogs.find(dog=>!dog.adult && dog.kennel===index);
         if (sleeper) drawImage(sleeper.name+'-sleep',house.x,house.y-3,house.size*.57);
@@ -972,7 +1014,7 @@
     }
 
     function hitStation(p) {
-      const ball = balls.findIndex(item=>distance(p,item)<Math.max(24,item.size*.60));
+      const ball = balls.findLastIndex(item=>distance(p,item)<Math.max(24,item.size*.60));
       if (ball>=0) return {kind:'ball',index:ball};
       const drink = stations.bowls.at(-1);
       if (distance(p,drink)<Math.max(22,drink.size*.54)) return {kind:'pool'};
@@ -991,13 +1033,22 @@
       return null;
     }
 
-    function pause() {
-      const id = pointer?.id;
+    function releasePointer() {
+      const held = pointer;
       pointer = null;
+      if (!held) return;
+      if (canvas.hasPointerCapture(held.id)) canvas.releasePointerCapture(held.id);
+      if (held.ball && held.moved) {
+        for (const dog of dogs) dog.goal = null;
+        hint(defaultHint);
+      }
+    }
+
+    function pause() {
+      releasePointer();
       destination = null;
       keys.clear();
       last = 0;
-      if (id!=null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
     }
 
     canvas.addEventListener('pointerdown',event => {
@@ -1007,12 +1058,18 @@
       const top = mama.y-picture.height+(picture.swimming?size(mama)*.19:0);
       const touchesMama = !mama.hidden && Math.abs(mama.x-p.x)<picture.width*.53+9 &&
         p.y>top-9 && p.y<mama.y+11;
-      const station = touchesMama ? null : hitStation(p);
+      const station = hitStation(p);
+      const ball = station?.kind==='ball' ? balls[station.index] : null;
       if (!touchesMama && !station) return;
       event.preventDefault();
       canvas.focus({preventScroll:true});
       keys.clear();
-      if (station) {
+      if (ball) {
+        pointer = {id:event.pointerId,ball,x:ball.x-p.x,y:ball.y-p.y,moved:false};
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
+      if (!touchesMama) {
         startVisit(station);
         return;
       }
@@ -1027,15 +1084,24 @@
     canvas.addEventListener('pointermove',event => {
       if (event.pointerId!==pointer?.id) return;
       const p = point(event);
+      if (pointer.ball) {
+        dragBall(p);
+        return;
+      }
       destination = {x:p.x+pointer.x,y:p.y+pointer.y};
       pointer.moved = true;
     });
     canvas.addEventListener('pointerup',event => {
       if (event.pointerId!==pointer?.id) return;
-      const id = pointer.id;
+      if (pointer.ball) {
+        dragBall(point(event));
+        const {ball,moved} = pointer;
+        releasePointer();
+        if (!moved) fetchBall(balls.indexOf(ball));
+        return;
+      }
       const station = pointer.moved ? nearbyStation(destination) ?? hitStation(point(event)) : null;
-      pointer = null;
-      if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+      releasePointer();
       if (station) startVisit(station);
     });
     for (const eventName of ['pointercancel','lostpointercapture']) {
