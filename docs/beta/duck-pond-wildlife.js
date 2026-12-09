@@ -1,0 +1,272 @@
+(() => {
+  'use strict';
+
+  const artwork = {
+    ...Object.fromEntries(['finch-perch','finch-up','finch-down','finch-front','crane-watch','crane-fish','crane-bend','farm-tree']
+      .map(name => [name, './duck-pond-art/' + name + '.webp'])),
+    fish:'./game-book-art/v380/jump-and-move/stream-fish.webp',
+    bee:'./game-book-art/v376/jump-and-move/honeybee.webp',
+    shrub:'./game-book-art/v376/jump-and-move/flowering-shrub.webp',
+    coral:'./game-book-art/v375/jump-and-move/flowers-coral.webp',
+    gold:'./game-book-art/v375/jump-and-move/flowers-gold.webp',
+    orchid:'./game-book-art/v375/jump-and-move/flowers-orchid.webp',
+    blue:'./game-book-art/v375/jump-and-move/butterfly-blue.webp',
+    amber:'./game-book-art/v375/jump-and-move/butterfly-amber.webp'
+  };
+  const flowersAt = [
+    [.10,.84,'orchid'], [.19,.92,'gold'], [.31,.82,'shrub'], [.37,.94,'coral'],
+    [.50,.75,'gold'], [.57,.67,'orchid'], [.65,.87,'coral'], [.78,.76,'shrub'],
+    [.90,.91,'orchid'], [.96,.70,'gold'], [.49,.52,'coral'], [.73,.57,'gold'],
+    [.84,.46,'coral'], [.25,.55,'gold'], [.98,.48,'orchid']
+  ];
+  const birdHomes = [[.59,.52,false],[.82,.67,true]];
+  const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
+  const mix = (a,b,t) => a + (b-a)*t;
+  const ease = t => t*t*(3-2*t);
+  const period = Math.PI*2;
+
+  function mount({ctx}) {
+    let art, width, height, shortEdge, waterline, inset, field;
+    let flowers = [], trees = [], scenery = [], lanes = [], craneBanks = [];
+    let elapsed = 0, flights = [null,null];
+
+    async function load() {
+      if (art) return;
+      const entries = await Promise.all(Object.entries(artwork).map(async ([name,url]) => {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        return [name,img];
+      }));
+      art = Object.fromEntries(entries);
+    }
+
+    function sprite(name,x,y,w,{flip=false,anchor=.5,base=1,alpha=1,spread=1,angle=0}={}) {
+      const img = art[name];
+      const h = w * img.height / img.width;
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.rotate(angle);
+      ctx.scale(flip ? -spread : spread,1);
+      ctx.globalAlpha *= alpha;
+      ctx.drawImage(img,-w*anchor,-h*base,w,h);
+      ctx.restore();
+    }
+
+    function planting(u,v,margin,inWater) {
+      const y = height*v;
+      const x = clamp(width*u,margin,width-margin);
+      for (const offset of [0,.055,.11,.165,.22,-.065,-.13,-.195]) {
+        const candidate = clamp(x+width*offset,margin,width-margin);
+        if (!inWater(candidate,y) && !inWater(candidate-margin*.25,y)) return {x:candidate,y};
+      }
+      return {x,y:height*.95};
+    }
+
+    function resize({w,h,pond,projection,inWater}) {
+      if (!art) return;
+      width = w;
+      height = h;
+      shortEdge = Math.min(w,h);
+      waterline = pond;
+      field = projection;
+      inset = clamp(shortEdge*.014,5,12);
+      flowers = flowersAt.map(([u,v,name],i) => {
+        const size = clamp(shortEdge * (.066 + (i%4)*.015),24,78) * (v>.78 ? 1.12 : .88);
+        return {...planting(u,v,size*.42,inWater),name,size};
+      });
+      const treeWidth = clamp(shortEdge*.28,86,250);
+      trees = birdHomes.map(([u,v,flip],i) => {
+        const size = treeWidth * (i === 0 ? 1 : .86);
+        const trunk = planting(u,v,size*.13,inWater);
+        const x = clamp(trunk.x,size*.58,width-size*.58);
+        const y = Math.max(size*art['farm-tree'].height/art['farm-tree'].width + 4,trunk.y);
+        const perch = {
+          x:x+(flip ? -1 : 1)*size*.49,
+          y:y-size*art['farm-tree'].height/art['farm-tree'].width*.525,
+          size:clamp(size*.25,28,56)
+        };
+        return {x,y,size,flip,perch};
+      });
+      scenery = [...flowers,...trees].sort((a,b) => a.y-b.y);
+
+      lanes = [];
+      craneBanks = [];
+      for (const sourceY of [.40,.45,.50,.535,.57,.60,.63,.66,.70,.74]) {
+        const y = field.y + field.h*sourceY;
+        if (y < height*.18 || y > height*.90) continue;
+        const samples = [];
+        for (let x = inset; x < width-inset; x += inset*.65) {
+          if (inWater(x,y)) samples.push(x);
+        }
+        const left = samples[0], right = samples.at(-1);
+        if (right - left > inset*4) {
+          lanes.push({left:left+inset,right:right-inset,y});
+          if (right < width-shortEdge*.095) craneBanks.push({x:right,y});
+        }
+      }
+    }
+
+    function drawFish() {
+      if (!lanes.length) return;
+      const size = clamp(shortEdge*.077,24,63);
+      ctx.save();
+      ctx.clip(waterline);
+      for (let i = 0; i < 8; i++) {
+        const lane = lanes[Math.floor(i*lanes.length/8)];
+        const angle = elapsed*(.57+(i%3)*.17)+i*1.77;
+        const x = mix(lane.left,lane.right,.5+Math.sin(angle)*.40);
+        const y = lane.y+Math.sin(angle*1.8)*inset*.42;
+        const goingLeft = Math.cos(angle)<0;
+        ctx.strokeStyle = 'rgba(209,244,252,.29)';
+        ctx.lineWidth = Math.max(1,shortEdge*.002);
+        ctx.beginPath();
+        const tail = goingLeft ? size*.46 : -size*.46;
+        ctx.ellipse(x+tail,y,size*.22,size*.072,0,0,period);
+        ctx.stroke();
+        sprite('fish',x,y,size*(1+(i%3)*.11),{flip:goingLeft,alpha:.69,base:.48,angle:Math.sin(angle*3)*.045});
+      }
+      ctx.restore();
+    }
+
+    function drawCrane() {
+      if (!craneBanks.length) return;
+      const phase = elapsed%6.6;
+      const size = clamp(shortEdge*.20,58,144);
+      const middle = Math.floor(craneBanks.length*.43);
+      const bank = craneBanks[middle];
+      const next = craneBanks[Math.min(middle+1,craneBanks.length-1)];
+      const step = phase < 2.8 ? ease(phase/2.8) : phase < 4.9 ? 1 : 1-ease((phase-4.9)/1.7);
+      const x = mix(bank.x,next.x,step) + size*.25;
+      const y = mix(bank.y,next.y,step);
+      const strike = phase >= 3.45 && phase < 4.19;
+      const watching = phase < 2.8 || phase > 5.18;
+      const name = strike ? 'crane-fish' : watching ? 'crane-watch' : 'crane-bend';
+      const h = size*(strike ? .98 : watching ? 1.45 : 1.19);
+      if (phase >= 2.65 && phase < 4.55) {
+        const approach = ease(clamp((phase-2.65)/.84,0,1));
+        const escape = ease(clamp((phase-3.49)/.55,0,1));
+        const fishX = x-size*.31-size*(.74*(1-approach)+.94*escape);
+        const fishY = y-6+Math.sin(phase*14)*inset*.21+escape*size*.11;
+        ctx.save();
+        ctx.clip(waterline);
+        sprite('fish',fishX,fishY,size*.38,{flip:escape>0,alpha:.70,base:.5});
+        ctx.restore();
+      }
+      if (phase >= 3.5 && phase < 4.5) {
+        const t = phase-3.5;
+        ctx.save();
+        ctx.clip(waterline);
+        ctx.strokeStyle = 'rgba(233,252,255,'+((1-t)*.83)+')';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(x-size*.26,y-1,4+t*size*.23,2+t*size*.075,0,0,period);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const w = h * art[name].width / art[name].height;
+      sprite(name,x,y,w,{anchor:strike ? .48 : .5,angle:watching ? Math.sin(phase*3)*.015 : 0});
+    }
+
+    function drawGround() {
+      if (!field) return;
+      drawFish();
+      for (const item of scenery) {
+        if (item.perch) sprite('farm-tree',item.x,item.y,item.size,{flip:item.flip,anchor:.34});
+        else sprite(item.name,item.x,item.y,item.size);
+      }
+      drawCrane();
+    }
+
+    function drawPollinators() {
+      const beeSize = clamp(shortEdge*.036,15,31);
+      for (let i = 0; i < 4; i++) {
+        const cycle = elapsed/5.6+i*2.4;
+        const stop = Math.floor(cycle);
+        const a = flowers[(stop*3+i)%flowers.length];
+        const b = flowers[((stop+1)*3+i)%flowers.length];
+        const transition = clamp((cycle%1-.55)/.45,0,1);
+        const t = ease(transition);
+        const x = mix(a.x,b.x,t) + Math.sin(elapsed*5.4+i)*a.size*.13;
+        const y = mix(a.y-a.size*.68,b.y-b.size*.68,t) + Math.cos(elapsed*4.8+i)*a.size*.13 - Math.sin(Math.PI*t)*shortEdge*.08;
+        sprite('bee',x,y,beeSize,{flip:b.x<a.x&&transition>0,base:.5,angle:Math.sin(elapsed*31)*.10});
+      }
+      for (let i = 0; i < 5; i++) {
+        const t = elapsed*(.46+i*.039)+i*1.53;
+        const x = width*(.50+Math.sin(t)*.43);
+        const y = height*(.55+(i%3-1)*.13+Math.sin(t*.81+i)*.13);
+        const size = clamp(shortEdge*.062,21,51);
+        const spread = .44+.56*Math.abs(Math.sin(elapsed*21+i));
+        sprite(i%2 ? 'amber' : 'blue',x,y,size,{spread,base:.5,angle:Math.cos(t)*.34});
+      }
+    }
+
+    function flightPosition(tree,i) {
+      const home = tree.perch, started = flights[i];
+      if (started === null) return {...home,name:'finch-perch',base:1,flip:tree.flip};
+      const t = elapsed-started;
+      const side = i===0 ? 1 : -1;
+      const outside = side > 0 ? width+home.size*1.4 : -home.size*1.4;
+      const k = (from,to) => ease(clamp((t-from)/(to-from),0,1));
+      const wing = Math.floor(t*12)%2 ? 'finch-up' : 'finch-down';
+      if (t < .85) {
+        const p = k(0,.85);
+        return {x:mix(home.x,width*(.5+side*.22),p),y:mix(home.y,height*.22,p)-Math.sin(Math.PI*p)*shortEdge*.075,
+          size:home.size*1.23,name:wing,flip:home.x<width*(.5+side*.22),base:.53};
+      }
+      if (t < 3.6) {
+        const p = (t-.85)/2.75*period;
+        return {x:width*(.50+side*.22*Math.cos(p)),y:height*(.34+.12*Math.sin(p-Math.PI/2)),
+          size:home.size*1.23,name:wing,flip:-side*Math.sin(p)>0,base:.53};
+      }
+      const front = clamp(shortEdge*.44,82,282);
+      if (t < 5.1) {
+        const p = k(3.6,5.1);
+        return {x:mix(width*(.5+side*.22),width*.5,p),y:mix(height*.22,height*.47,p),
+          size:mix(home.size*1.23,front,p),name:'finch-front',base:.5,spread:.9+.1*Math.sin(t*21)};
+      }
+      if (t < 6.85) {
+        const p = k(5.1,6.85);
+        return {x:mix(width*.5,outside,p),y:mix(height*.47,height*.19,p),
+          size:mix(front,home.size*.60,p),name:t<5.27?'finch-front':wing,flip:side>0,base:.5,
+          angle:-side*Math.sin(Math.PI*p)*.21};
+      }
+      if (t < 8.05) return null;
+      const p = k(8.05,9.75);
+      return {x:mix(outside,home.x,p),y:mix(height*.19,home.y,p)-Math.sin(Math.PI*p)*shortEdge*.10,
+        size:mix(home.size*.6,home.size,p),name:wing,flip:side<0,base:mix(.5,1,p)};
+    }
+
+    function drawAir() {
+      if (!field) return;
+      drawPollinators();
+      trees.forEach((tree,i) => {
+        const bird = flightPosition(tree,i);
+        if (bird) sprite(bird.name,bird.x,bird.y,bird.size,bird);
+      });
+    }
+
+    function tap(p) {
+      const selected = trees.findIndex(({perch},i) => flights[i] === null &&
+        Math.abs(p.x-perch.x) <= Math.max(20,perch.size*.67) &&
+        p.y >= perch.y-Math.max(30,perch.size*1.06) && p.y <= perch.y+13);
+      if (selected < 0) return false;
+      flights[selected] = elapsed;
+      return true;
+    }
+
+    return {
+      load, resize, drawGround, drawAir, tap,
+      start() {
+        elapsed = 0;
+        flights = [null,null];
+      },
+      tick(dt) {
+        elapsed += dt;
+        flights = flights.map(start => start !== null && elapsed-start >= 9.75 ? null : start);
+      }
+    };
+  }
+
+  window.SaNaDuckPondWildlife = {mount};
+})();

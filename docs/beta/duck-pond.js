@@ -21,6 +21,7 @@
   function mount({room, app, isBlocked}) {
     const canvas = room.querySelector('canvas');
     const ctx = canvas.getContext('2d', {alpha:false});
+    const wildlife = window.SaNaDuckPondWildlife?.mount({ctx});
     const status = room.querySelector('[role="status"]');
     const retry = room.querySelector('button');
     const keys = new Set();
@@ -78,6 +79,7 @@
         waterline[method](x + u*w, y + v*h);
       });
       waterline.closePath();
+      wildlife?.resize({w:width,h:height,pond:waterline,projection:fieldViewport,inWater});
     }
 
     function inWater(x, y) {
@@ -373,6 +375,7 @@
     function draw() {
       const field = fieldViewport;
       ctx.drawImage(art.field,field.x,field.y,field.w,field.h);
+      wildlife?.drawGround();
       drawInsects();
       drawWater();
       for (const bird of [...birds].sort((a,b) => a.y - b.y)) {
@@ -393,6 +396,7 @@
         ctx.drawImage(picture.img, -picture.width/2, picture.top, picture.width, picture.height);
         ctx.restore();
       }
+      wildlife?.drawAir();
     }
 
     function tick(time) {
@@ -405,6 +409,7 @@
       } else {
         play(dt);
         updateWater(dt);
+        wildlife?.tick(dt);
         draw();
       }
       schedule();
@@ -439,6 +444,10 @@
     canvas.addEventListener('pointerdown', event => {
       if (!art || !active || isBlocked() || pointer !== null || event.button !== 0) return;
       const p = point(event);
+      if (wildlife?.tap(p)) {
+        event.preventDefault();
+        return;
+      }
       const bird = [...birds].sort((a,b) => b.y-a.y).find(candidate => {
         const {width,height,top} = birdPicture(candidate);
         const padding = candidate.adult ? 9 : 6;
@@ -505,6 +514,7 @@
         gathering = false;
         trail = [];
         splashes = [];
+        wildlife?.start();
         room.hidden = false;
         resize();
         birds = startingSpots.map(([x,y], index) => {
@@ -512,6 +522,9 @@
           return Object.assign(bird, inside({x:x*width,y:y*height}, bird));
         });
         loadArt();
+        wildlife?.load().then(() => { if (active) fitHabitat(); }).catch(error => {
+          console.warn('The extra farm wildlife could not load.',error);
+        });
         schedule();
       },
       leave() {
