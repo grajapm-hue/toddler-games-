@@ -1362,8 +1362,9 @@ window.SaNaMonkeyClimb = {
       const sprite=art[species];
       const id=species+index;
       if(!sprite||canopyFlights.has(id))return;
-      drawFlyingInsect(sprite,pose);
       const ready=species==='eagle'?art.eagleFlight&&art.eagleFlap&&art.eagleAway:art[species+'Flight'];
+      if(species==='eagle'&&!ready)return;
+      drawFlyingInsect(sprite,pose);
       if(ready)visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
     }
 
