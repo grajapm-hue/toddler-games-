@@ -1,0 +1,835 @@
+(() => {
+  'use strict';
+
+  const names = ['field','adult-0','adult-1','adult-2','calf-0','calf-1','calf-2','falls','mud','pond','log','shade','ball','fruit'];
+  const assetRoot = './elephant-trail-art/';
+  const startSpots = [[.42,.50],[.61,.38],[.40,.62],[.53,.67],[.66,.74]];
+  const keysForSpots = {l:'log',m:'mud',w:'falls',p:'pondLeft',o:'pondRight',r:'shade'};
+  const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  const markerNames = {falls:'Waterfall',mud:'Mud',log:'Log',pondLeft:'Pond',pondRight:'Pond'};
+  const notices = {
+    log:'The log rolls. The calves climb over one by one.',
+    mud:'Here come the calves for a muddy wallow!',
+    falls:'March to the waterfall for a rinse.',
+    pondLeft:'Come to the pond for a drink and a splash.',
+    pondRight:'Come to the pond for a drink and a splash.',
+    shade:'Time for a rest in the shade.'
+  };
+  const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
+  const dist = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  const between = (a,b,t) => a+(b-a)*t;
+  const random = (a,b) => between(a,b,Math.random());
+
+  function mount({room,app,hint,feedback,isBlocked,defaultHint}) {
+    const canvas = room.querySelector('canvas');
+    const ctx = canvas.getContext('2d',{alpha:false});
+    const status = room.querySelector('[role=status]');
+    const retry = room.querySelector('button');
+    const keys = new Set();
+    let art, muddyArt, loading, active = false, frame = 0, last = 0, clock = 0;
+    let width = 0, height = 0, density = 1, baseSize = 0, field;
+    let animals = [], ball, fruit, pointer, herd, activity, selected = 0, logShift = 0, logAngle = 0;
+    let ripples = [], drops = [], prints = [];
+
+    const pointAt = (x,y) => ({x:width*x,y:height*y});
+    const size = a => baseSize*(a.index===1?1.09:a.adult?1:.62+(a.index-2)*.035);
+    const travelSpeed = () => clamp(baseSize*1.55,105,280);
+
+    async function loadArt() {
+      if (art || loading) return;
+      loading = true;
+      status.hidden = false;
+      status.textContent = 'Getting the jungle ready…';
+      retry.hidden = true;
+      try {
+        const pictures = await Promise.all(names.map(async name => {
+          const url = name==='fruit' ? './glossy-art/v169/fruits/apple.webp' : assetRoot+name+'.webp';
+          const image = new Image();
+          image.src = url;
+          await image.decode();
+          return [name,image];
+        }));
+        art = Object.fromEntries(pictures);
+        muddyArt = Object.fromEntries(names.slice(1,7).map(name => [name,paintMud(art[name])]));
+        measure();
+        status.hidden = true;
+        schedule();
+      } catch {
+        status.textContent = 'The jungle could not load.';
+        retry.hidden = false;
+      } finally {
+        loading = false;
+      }
+    }
+
+    function paintMud(image) {
+      const layer = document.createElement('canvas');
+      layer.width = image.width;
+      layer.height = image.height;
+      const ink = layer.getContext('2d');
+      ink.drawImage(image,0,0);
+      ink.globalCompositeOperation = 'source-atop';
+      for (const [x,y,r] of [[.24,.59,.112],[.36,.38,.080],[.47,.68,.10],[.17,.81,.075],[.69,.46,.071],[.53,.87,.09],[.89,.53,.048]]) {
+        const cx = x*layer.width, cy = y*layer.height, radius = r*layer.width;
+        const shade = ink.createRadialGradient(cx,cy,0,cx,cy,radius);
+        shade.addColorStop(0,'#583318e0');
+        shade.addColorStop(.62,'#785126c8');
+        shade.addColorStop(1,'#885b2500');
+        ink.fillStyle = shade;
+        ink.fillRect(cx-radius,cy-radius,radius*2,radius*2);
+      }
+      return layer;
+    }
+
+    function measure() {
+      if (!width || !height) return;
+      const portrait = width<height*.97;
+      const short = Math.min(width,height);
+      baseSize = clamp(short*(portrait?.29:.237),43,178);
+      const prop = (name,x,y,scale,max) => {
+        const w = Math.min(short*scale,width*max);
+        const image = art?.[name];
+        return {...pointAt(x,y),name,w,h:w*(image ? image.height/image.width : .62)};
+      };
+      field = {
+        falls:portrait?prop('falls',.24,.445,.45,.45):prop('falls',.20,.55,.51,.30),
+        mud:portrait?prop('mud',.73,.515,.41,.41):prop('mud',.69,.57,.39,.29),
+        pondLeft:portrait?prop('pond',.22,.717,.37,.37):prop('pond',.16,.81,.32,.22),
+        pondRight:portrait?prop('pond',.77,.884,.36,.36):prop('pond',.86,.85,.34,.22),
+        log:portrait?prop('log',.72,.665,.34,.34):prop('log',.69,.705,.30,.23),
+        shade:portrait?prop('shade',.78,.315,.38,.38):prop('shade',.86,.425,.40,.24),
+        ball:portrait?prop('ball',.43,.815,.116,.16):prop('ball',.48,.84,.106,.14),
+        fruit:portrait?prop('fruit',.47,.545,.080,.12):prop('fruit',.40,.61,.072,.105)
+      };
+      field.ball.radius = field.ball.w*.48;
+      field.fruit.radius = field.fruit.w*.48;
+    }
+
+    function resize() {
+      if (!active) return;
+      const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2,window.devicePixelRatio||1);
+      if (!w || !h || (w===width && h===height && density===dpr)) return;
+      const oldW = width, oldH = height;
+      width = w;
+      height = h;
+      density = dpr;
+      canvas.width = Math.round(w*density);
+      canvas.height = Math.round(h*density);
+      ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+      measure();
+      if (oldW && oldH) {
+        const scale = p => ({x:p.x*w/oldW,y:p.y*h/oldH});
+        for (const a of animals) {
+          Object.assign(a,inside(scale(a),size(a)*.48,size(a)*.82));
+          a.goal = null;
+          a.pond = null;
+        }
+        for (const [item,spot] of [[ball,field.ball],[fruit,field.fruit]]) {
+          if (item) Object.assign(item,inside(scale(item),spot.radius));
+        }
+        if (herd) herd.route = herd.route.map(scale);
+        if (pointer) {
+          pointer.offset = scale(pointer.offset);
+          pointer.anchor = scale(pointer.anchor);
+        }
+        ripples = [];
+        drops = [];
+        prints = [];
+      }
+      schedule();
+    }
+
+    function inside(p,margin,raise=0) {
+      return {
+        x:clamp(p.x,margin,width-margin),
+        y:clamp(p.y,Math.max(margin,height*.20+raise*.43),height-margin*.46)
+      };
+    }
+
+    function basin(key) {
+      const p = field[key];
+      const falls = key==='falls';
+      return {x:p.x,y:p.y-p.h*(falls?.20:.36),rx:p.w*(falls?.41:.36),ry:p.h*(falls?.175:.26)};
+    }
+
+    function onBasin(p,key) {
+      const b = basin(key);
+      return ((p.x-b.x)/b.rx)**2+((p.y-b.y)/b.ry)**2<=1;
+    }
+
+    function waterAt(p) {
+      return ['falls','pondLeft','pondRight'].find(key => onBasin(p,key));
+    }
+
+    function ring(p,mud=false,radius=4) {
+      ripples.push({x:p.x,y:p.y,age:0,life:.75,mud,radius});
+    }
+
+    function burst(p,mud=false,power=1) {
+      ring(p,mud);
+      for (let i=0;i<9;i++) {
+        drops.push({x:p.x,y:p.y,vx:random(-54,54)*power,vy:random(-107,-32)*power,life:random(.32,.66),mud});
+      }
+    }
+
+    function trunk(a) {
+      const w = size(a);
+      return {x:a.x+a.face*w*.46,y:a.y-w*(a.adult?.43:.48)+a.lift};
+    }
+
+    function spray(a,aim=null,count=10) {
+      const p = trunk(a);
+      const dx = aim ? aim.x-p.x : a.face*baseSize*.66;
+      const dy = aim ? aim.y-p.y : -baseSize*.55;
+      for (let i=0;i<count;i++) {
+        drops.push({x:p.x,y:p.y,vx:clamp(dx*1.65,-280,280)+random(-17,17),
+          vy:clamp(dy*1.45,-240,140)+random(-24,8),life:random(.39,.78),mud:false});
+      }
+      a.pose = 'spray';
+      a.poseUntil = clock+.55;
+    }
+
+    function stepEffect(a) {
+      const w = size(a);
+      const foot = {x:a.x+a.face*w*(Math.sin(a.stride*Math.PI)*.13),y:a.y-1};
+      const wet = waterAt(a), mud = onBasin(a,'mud');
+      if (wet) ring(foot,false,w*.065);
+      else if (a.muddy) {
+        prints.push({...foot,rotation:a.face*.20,life:8,w:w*.11});
+        if (prints.length>65) prints.shift();
+      }
+      if (mud) a.muddy = true;
+      if ((pointer?.kind==='adult' && pointer.item===a) || (pointer?.kind==='ball' && a.index===2)) {
+        feedback(wet?'waterStep':mud?'mudStep':'step');
+      }
+    }
+
+    function walk(a,goal,speed,dt) {
+      const safe = inside(goal,size(a)*.48,size(a)*.82);
+      const dx = safe.x-a.x, dy = safe.y-a.y, gap = Math.hypot(dx,dy);
+      const step = Math.min(gap,speed*dt*(waterAt(a)?.72:1));
+      a.walking = step>.15;
+      if (gap>0 && a.walking) {
+        a.x += dx/gap*step;
+        a.y += dy/gap*step;
+        if (Math.abs(dx)>1.5 || Math.abs(dx)>.25*Math.abs(dy)) a.face = Math.sign(dx)||a.face;
+        const foot = Math.floor(a.stride*2);
+        a.stride = (a.stride+step/(size(a)*.73))%1;
+        if (Math.floor(a.stride*2)!==foot) stepEffect(a);
+      }
+      return gap-step<3;
+    }
+
+    function spreadAt(key,index) {
+      const p = field[key];
+      if (key==='shade') return {x:p.x+(index-1.8)*baseSize*.42,y:p.y+(index%2?.11:.20)*baseSize};
+      const b = basin(key);
+      return {x:b.x+(index-1)*b.rx*.59,y:b.y+(index%2?.31:-.11)*b.ry};
+    }
+
+    function roam(a,dt) {
+      if (a.pond) {
+        const {key,arrived} = a.pond;
+        if (!arrived && walk(a,spreadAt(key,a.index-2),travelSpeed()*.48,dt)) {
+          a.pond.arrived = clock || .01;
+          a.pose = 'drink';
+          a.poseUntil = clock+.7;
+          ring(a);
+        }
+        if (arrived && clock-arrived>.94) {
+          spray(a);
+          a.pond = null;
+          a.nextPond = clock+random(11,20);
+          a.goal = null;
+          a.waitUntil = clock+.7;
+        }
+        return;
+      }
+      if (clock<a.waitUntil) {
+        a.walking = false;
+        return;
+      }
+      if (!a.adult && clock>=a.nextPond) {
+        a.pond = {key:Math.random()<.5?'pondLeft':'pondRight',arrived:0};
+        return;
+      }
+      if (!a.goal) a.goal = pointAt(random(.10,.90),random(.38,.91));
+      if (walk(a,a.goal,travelSpeed()*(a.adult?.29:.36),dt)) {
+        a.goal = null;
+        a.waitUntil = clock+random(.22,1.1);
+      }
+    }
+
+    function releaseHerd() {
+      herd = null;
+      for (const a of animals) {
+        a.goal = null;
+        a.pond = null;
+        a.waitUntil = 0;
+        if (!a.adult) a.nextPond = clock+random(5,13);
+      }
+    }
+
+    function startTrail(kind,leader) {
+      stopActivity();
+      releaseHerd();
+      const spacing = size(animals[2])*.86;
+      const direction = leader.face||1;
+      herd = {kind,leader,until:Infinity,route:[{x:leader.x-direction*spacing*4,y:leader.y},{x:leader.x,y:leader.y}]};
+      hint(kind==='ball'?'The calves follow the ball. Let go to let them roam.':'The calves follow '+(leader.index===0?'Mother Elephant.':'Father Elephant.'));
+    }
+
+    function rememberTrail() {
+      const {leader,route} = herd;
+      if (dist(leader,route.at(-1))>3) route.push({x:leader.x,y:leader.y});
+    }
+
+    function followTrail(dt) {
+      rememberTrail();
+      const {leader,route} = herd;
+      const spacing = size(animals[2])*.86;
+      let remaining = spacing*(herd.kind==='ball'?.95:1.24);
+      let from = leader, index = route.length-1;
+      for (const calf of animals.slice(2)) {
+        while (index>=0) {
+          const to = route[index], gap = dist(from,to);
+          if (gap>=remaining) {
+            const fraction = remaining/gap;
+            from = {x:between(from.x,to.x,fraction),y:between(from.y,to.y,fraction)};
+            break;
+          }
+          remaining -= gap;
+          from = to;
+          index--;
+        }
+        walk(calf,from,travelSpeed()*1.14,dt);
+        remaining = spacing;
+      }
+      if (index>0) route.splice(0,index);
+      if (clock>=herd.until) {
+        releaseHerd();
+        hint(defaultHint);
+      }
+    }
+
+    function stopActivity() {
+      activity = null;
+      for (const a of animals) {
+        a.tilt = a.lift = 0;
+        a.pose = '';
+      }
+    }
+
+    function begin(kind) {
+      keys.clear();
+      releaseHerd();
+      stopActivity();
+      activity = {kind,stage:kind==='log'?'roll':'approach',time:0,from:logShift};
+      hint(notices[kind]);
+      feedback(kind);
+    }
+
+    function finish(message) {
+      stopActivity();
+      releaseHerd();
+      hint(message);
+    }
+
+    function logPlace(index) {
+      const p = field.log;
+      return {x:p.x+logShift-p.w*.39+(index-1)*baseSize*.22,y:p.y+baseSize*(index+1)*.14};
+    }
+
+    function updateLog(group,calves,dt) {
+      const p = field.log;
+      if (group.stage==='roll') {
+        const t = Math.min(1,group.time/.7);
+        logShift = between(group.from,group.from>0?-p.w*.095:p.w*.095,Math.sin(t*Math.PI/2));
+        logAngle = Math.sin(t*Math.PI)*.12;
+        for (const calf of calves) roam(calf,dt);
+        if (t===1) Object.assign(group,{stage:'approach',time:0});
+        return;
+      }
+      if (group.stage==='approach') {
+        const ready = calves.map((calf,i)=>walk(calf,logPlace(i),travelSpeed(),dt)).every(Boolean);
+        if (ready) Object.assign(group,{stage:'cross',time:0});
+        return;
+      }
+      calves.forEach((calf,index) => {
+        const t = clamp((group.time-index*.79)/.72,0,1);
+        const start = logPlace(index), crest = Math.sin(Math.PI*t);
+        const target = inside({x:start.x+p.w*.76*t,y:start.y-p.h*.24*crest},size(calf)*.48);
+        Object.assign(calf,target,{face:1,walking:t>0&&t<1,lift:-crest*baseSize*.29,tilt:crest*.39,stride:t});
+      });
+      if (group.time>2.48) finish('All three calves made it over the log!');
+    }
+
+    function updateActivity(dt) {
+      const group = activity;
+      const {kind} = group;
+      group.time += dt;
+      const calves = animals.slice(2);
+      if (kind==='log') {
+        updateLog(group,calves,dt);
+        return;
+      }
+      const actors = kind==='shade' ? animals : calves;
+      if (group.stage==='approach' || group.stage==='return') {
+        const back = group.stage==='return';
+        const arrived = actors.map((a,i) => {
+          if (pointer?.kind==='spray' && pointer.item===a) return false;
+          const target = back ? pointAt(.40+i*.13,.65+(i%2)*.10) : spreadAt(kind,i);
+          return walk(a,target,travelSpeed(),dt);
+        }).every(Boolean);
+        if (arrived && back) finish('Clean calves are back in the clearing.');
+        else if (arrived) {
+          Object.assign(group,{stage:'play',time:0,next:0});
+          for (const a of actors) a.walking = false;
+          if (kind==='falls') {
+            hint('Splash! The waterfall washes the mud away.');
+            feedback('falls');
+          }
+          if (kind==='shade') hint('The herd rests together in the shade.');
+        }
+        return;
+      }
+      if (kind==='mud') {
+        actors.forEach((a,i) => {
+          const t = clamp((group.time-i*.28)/.85,0,1);
+          a.muddy = t>.12 || a.muddy;
+          a.tilt = Math.sin(t*Math.PI)*(i%2?-.95:.95);
+          a.lift = Math.sin(t*Math.PI)*baseSize*.12;
+        });
+        if (group.time>=group.next && group.next<1.2) {
+          burst(actors[Math.min(2,Math.round(group.next/.34))],true);
+          group.next += .34;
+        }
+        if (group.time>1.72) finish('Muddy calves! Tap the waterfall to wash them.');
+      } else if (kind==='falls') {
+        if (group.time>=group.next) {
+          for (const a of actors) burst(a);
+          group.next += .46;
+        }
+        if (group.time>1) for (const a of actors) a.muddy = false;
+        if (group.time>1.7) Object.assign(group,{stage:'return',time:0});
+      } else if (kind==='shade') {
+        for (const a of actors) a.pose = 'rest';
+        if (group.time>3.8) finish(defaultHint);
+      } else {
+        if (group.time<.65) for (const a of actors) a.pose = 'drink';
+        if (group.time>.68 && !group.sprayed) {
+          group.sprayed = true;
+          for (const a of actors) spray(a);
+          feedback('pond');
+        }
+        if (group.time>1.82) finish(defaultHint);
+      }
+    }
+
+    function update(dt) {
+      clock += dt;
+      if (!activity || activity.kind!=='shade') {
+        for (const a of animals.slice(0,2)) {
+          if (herd?.leader!==a && pointer?.item!==a) roam(a,dt);
+        }
+      }
+      if (activity) updateActivity(dt);
+      else if (herd) {
+        const {leader} = herd;
+        if (leader.adult && keys.size) {
+          let x = 0, y = 0;
+          for (const key of keys) { x += arrows[key][0]; y += arrows[key][1]; }
+          walk(leader,{x:leader.x+x*baseSize,y:leader.y+y*baseSize},travelSpeed(),dt);
+        }
+        followTrail(dt);
+      } else {
+        for (const calf of animals.slice(2)) if (pointer?.item!==calf) roam(calf,dt);
+      }
+      for (const a of animals) if (a.pose && a.poseUntil<clock && !activity) a.pose = '';
+      if (fruit.goneUntil && fruit.goneUntil<=clock) Object.assign(fruit,field.fruit,{goneUntil:0});
+      for (const p of drops) {
+        p.life -= dt;
+        p.x += p.vx*dt;
+        p.y += p.vy*dt;
+        p.vy += dt*350;
+      }
+      for (const p of ripples) p.age += dt;
+      for (const p of prints) p.life -= dt;
+      drops = drops.filter(p=>p.life>0);
+      ripples = ripples.filter(p=>p.age<p.life);
+      prints = prints.filter(p=>p.life>0);
+    }
+
+    function shadow(x,y,w,opacity=.28) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.scale(w*.48,w*.13);
+      const shade = ctx.createRadialGradient(0,0,.12,0,0,1);
+      shade.addColorStop(0,'rgba(45,34,14,'+opacity+')');
+      shade.addColorStop(1,'rgba(45,34,14,0)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(-1,-1,2,2);
+      ctx.restore();
+    }
+
+    function prop(p,angle=0) {
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.rotate(angle);
+      ctx.drawImage(art[p.name],-p.w*.5,-p.h,p.w,p.h);
+      ctx.restore();
+    }
+
+    function marker(key) {
+      const p = field[key], shortView = height<290 && (key==='log' || key==='mud');
+      const w = key==='falls'?94:56, h = 27;
+      const x = p.x+(key==='log'?logShift:0)+(shortView?p.w*.5+w*.55:0);
+      const y = key==='pondRight' ? p.y-p.h-9 : p.y+(shortView?-h*.28:12);
+      return {x:clamp(x,w*.5+4,width-w*.5-4),y,w,h};
+    }
+
+    function drawMarkers() {
+      ctx.font = 'bold 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const [key,name] of Object.entries(markerNames)) {
+        const {x,y,w,h} = marker(key);
+        ctx.beginPath();
+        ctx.roundRect(x-w*.5,y-h*.5,w,h,11);
+        ctx.fillStyle = '#fff4d9';
+        ctx.fill();
+        ctx.strokeStyle = '#7e642f';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#214638';
+        ctx.fillText(name,x,y);
+      }
+    }
+
+    function animal(a) {
+      const w = size(a);
+      const steps = ['0','1','0','2'];
+      const pose = a.walking ? steps[Math.floor(a.stride*4)%4] : '0';
+      const name = (a.adult?'adult-':'calf-')+pose;
+      const image = (a.muddy?muddyArt:art)[name];
+      const h = w*image.height/image.width;
+      const wet = waterAt(a);
+      const bob = a.walking ? -Math.abs(Math.sin(a.stride*Math.PI*2))*w*.024 : 0;
+      shadow(a.x,a.y,w,wet?.16:.30);
+      ctx.save();
+      if (wet) {
+        ctx.beginPath();
+        ctx.rect(0,0,width,a.y+w*.025);
+        ctx.clip();
+      }
+      const sway = a.pose==='wave' || a.pose==='spray' ? Math.sin(clock*21)*.058 : a.pose==='drink' ? .11 : 0;
+      ctx.translate(a.x,a.y+bob+a.lift+(wet?w*.074:0));
+      ctx.scale(a.face,1);
+      ctx.rotate(a.tilt+sway);
+      if (a.index===1) ctx.filter = 'brightness(.85) saturate(.84)';
+      if (a.index===3) ctx.filter = 'brightness(1.07)';
+      if (a.index===4) ctx.filter = 'saturate(.66)';
+      const stretch = a.pose==='rest' ? .76 : 1;
+      ctx.drawImage(image,-w*.5,-h*stretch,w,h*stretch);
+      ctx.restore();
+    }
+
+    function draw() {
+      const background = art.field;
+      const zoom = Math.max(width/background.width,height/background.height);
+      const w = background.width*zoom, h = background.height*zoom;
+      ctx.drawImage(background,(width-w)*.50,(height-h)*.29,w,h);
+      for (const key of ['shade','falls','mud','pondLeft','pondRight']) {
+        const p = field[key];
+        shadow(p.x,p.y-p.h*.055,p.w,.18);
+        prop(p);
+      }
+      const f = field.falls;
+      if (Math.floor(clock*14)%4===0 && drops.length<60) {
+        drops.push({x:f.x+random(-.15,.16)*f.w,y:f.y-f.h*.34,vx:random(-17,17),vy:random(-42,-14),life:.27,mud:false});
+      }
+      for (const p of prints) {
+        ctx.save();
+        ctx.translate(p.x,p.y);
+        ctx.rotate(p.rotation);
+        ctx.globalAlpha = p.life/8*.69;
+        ctx.fillStyle = '#614024';
+        ctx.beginPath();
+        ctx.ellipse(0,0,p.w*.73,p.w*.44,0,0,Math.PI*2);
+        ctx.fill();
+        for (let i=-1;i<=1;i++) {
+          ctx.beginPath();
+          ctx.ellipse(i*p.w*.39,-p.w*.34,p.w*.17,p.w*.13,0,0,Math.PI*2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      const log = field.log;
+      shadow(log.x+logShift,log.y-log.h*.06,log.w);
+      prop({...log,x:log.x+logShift},logAngle);
+      const toys = [ball,...(fruit.goneUntil?[]:[fruit])];
+      for (const toy of toys) if (pointer?.item!==toy) drawToy(toy);
+      for (const a of [...animals].sort((a,b)=>a.y-b.y)) animal(a);
+      for (const toy of toys) if (pointer?.item===toy) drawToy(toy);
+      for (const p of ripples) {
+        const t = p.age/p.life, radius = p.radius+32*t;
+        ctx.beginPath();
+        ctx.ellipse(p.x,p.y,radius,radius*.34,0,0,Math.PI*2);
+        ctx.strokeStyle = p.mud?'#d1a273':'#d0f5f1';
+        ctx.lineWidth = 1.7;
+        ctx.globalAlpha = 1-t;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      drawMarkers();
+      for (const p of drops) {
+        ctx.beginPath();
+        ctx.ellipse(p.x,p.y,p.mud?3.0:2,p.mud?2:3.2,-.4,0,Math.PI*2);
+        ctx.fillStyle = p.mud?'#81522b':'#d5fbf8';
+        ctx.globalAlpha = Math.min(1,p.life*3);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawToy(toy) {
+      const p = field[toy.name];
+      shadow(toy.x,toy.y+p.h*.39,p.w,.26);
+      ctx.save();
+      ctx.translate(toy.x,toy.y);
+      ctx.rotate(toy.spin||0);
+      ctx.drawImage(art[toy.name],-p.w*.5,-p.h*.5,p.w,p.h);
+      ctx.restore();
+    }
+
+    function schedule() {
+      if (!frame && active && art && width && height && !document.hidden) frame = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      frame = 0;
+      const dt = last ? clamp((now-last)/1000,0,.047) : 0;
+      last = now;
+      if (!isBlocked()) update(dt);
+      draw();
+      schedule();
+    }
+
+    function point(event) {
+      const box = canvas.getBoundingClientRect();
+      return app.classList.contains('rotated')
+        ? {x:(event.clientY-box.top)*width/box.height,y:(box.right-event.clientX)*height/box.width}
+        : {x:(event.clientX-box.left)*width/box.width,y:(event.clientY-box.top)*height/box.height};
+    }
+
+    function atAnimal(p) {
+      return [...animals].sort((a,b)=>b.y-a.y).find(a => {
+        const w = size(a);
+        return Math.abs(p.x-a.x)<w*.48 && p.y>a.y-w*.81+a.lift && p.y<a.y+w*.08;
+      });
+    }
+
+    function atSpot(p) {
+      return Object.keys(notices).find(key => {
+        if (key==='mud' || key.startsWith('pond')) return onBasin(p,key);
+        const s = field[key];
+        return Math.abs(p.x-s.x-(key==='log'?logShift:0))<s.w*.49 && p.y>s.y-s.h*.90 && p.y<s.y+4;
+      });
+    }
+
+    function offerFruit(a) {
+      fruit.goneUntil = clock+4;
+      a.pose = 'wave';
+      a.poseUntil = clock+.8;
+      feedback('fruit');
+      hint('The calf curls its trunk for a snack.');
+    }
+
+    function beginPointer(event,kind,item,p) {
+      pointer = {id:event.pointerId,kind,item,offset:{x:item.x-p.x,y:item.y-p.y},anchor:p,lastSpray:-Infinity};
+      canvas.setPointerCapture(event.pointerId);
+    }
+
+    canvas.addEventListener('pointerdown',event => {
+      if (!active || !art || isBlocked() || pointer || event.button!==0) return;
+      const p = point(event), a = atAnimal(p);
+      event.preventDefault();
+      canvas.focus({preventScroll:true});
+      keys.clear();
+      const marked = Object.keys(markerNames).find(key => {
+        const box = marker(key);
+        return Math.abs(p.x-box.x)<box.w*.5 && Math.abs(p.y-box.y)<box.h*.5;
+      });
+      if (marked) {
+        begin(marked);
+        return;
+      }
+      if (!fruit.goneUntil && dist(p,fruit)<Math.max(17,field.fruit.radius)) beginPointer(event,'fruit',fruit,p);
+      else if (dist(p,ball)<Math.max(19,field.ball.radius)) {
+        startTrail('ball',ball);
+        beginPointer(event,'ball',ball,p);
+      } else if (a?.adult) {
+        selected = a.index;
+        startTrail('adult',a);
+        beginPointer(event,'adult',a,p);
+      } else if (a) {
+        if (waterAt(a)) {
+          beginPointer(event,'spray',a,p);
+          spray(a);
+          feedback('pond');
+        } else {
+          a.pose = 'wave';
+          a.poseUntil = clock+.65;
+          feedback('wave');
+        }
+      } else {
+        const spot = atSpot(p);
+        if (spot) begin(spot);
+      }
+    });
+
+    function movePointer(p) {
+      const {kind,item,offset} = pointer;
+      if (kind==='spray') {
+        if (clock-pointer.lastSpray>.09) {
+          spray(item,p,5);
+          pointer.lastSpray = clock;
+        }
+        return;
+      }
+      const target = {x:p.x+offset.x,y:p.y+offset.y};
+      if (kind==='adult') {
+        walk(item,target,Infinity,1/60);
+        rememberTrail();
+      } else {
+        const to = inside(target,field[kind].radius);
+        if (kind==='ball') item.spin += dist(to,item)/field.ball.radius*Math.sign(to.x-item.x || to.y-item.y);
+        Object.assign(item,to);
+        if (kind==='ball') rememberTrail();
+      }
+    }
+
+    function release(event=null) {
+      const held = pointer;
+      pointer = null;
+      if (!held) return;
+      if (canvas.hasPointerCapture(held.id)) canvas.releasePointerCapture(held.id);
+      if (held.kind==='adult') {
+        held.item.walking = false;
+        if (herd) herd.until = clock+2.15;
+      }
+      if (held.kind==='ball') {
+        releaseHerd();
+        hint(defaultHint);
+      }
+      if (held.kind==='fruit' && event) {
+        const calf = animals.slice(2).find(a=>dist(trunk(a),fruit)<Math.max(24,size(a)*.39));
+        if (calf) offerFruit(calf);
+      }
+    }
+
+    canvas.addEventListener('pointermove',event => {
+      if (pointer?.id===event.pointerId) movePointer(point(event));
+    });
+    canvas.addEventListener('pointerup',event => {
+      if (pointer?.id!==event.pointerId) return;
+      if (dist(point(event),pointer.anchor)>2 && pointer.kind!=='spray') movePointer(point(event));
+      release(event);
+    });
+    for (const name of ['pointercancel','lostpointercapture']) {
+      canvas.addEventListener(name,event => { if (pointer?.id===event.pointerId) release(); });
+    }
+
+    canvas.addEventListener('keydown',event => {
+      if (!active || !art || pointer || isBlocked()) return;
+      const key = event.key, lower = key.toLowerCase();
+      if (!(key in arrows) && ![' ','1','2','b','f',...Object.keys(keysForSpots)].includes(lower)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (key in arrows) {
+        if (!keys.size || herd?.kind!=='adult') startTrail('adult',animals[selected]);
+        herd.until = Infinity;
+        keys.add(key);
+      } else if (!event.repeat) {
+        if (key==='1' || key==='2') selected = Number(key)-1;
+        if (key==='1' || key==='2' || key===' ') {
+          startTrail('adult',animals[selected]);
+          herd.until = clock+3.5;
+        } else if (lower==='b') {
+          startTrail('ball',ball);
+          const old = {...ball};
+          Object.assign(ball,inside({x:ball.x+(ball.x>width*.5?-1:1)*baseSize*1.9,y:ball.y-height*.11},field.ball.radius));
+          ball.spin += dist(ball,old)/field.ball.radius;
+          herd.until = clock+3.2;
+        } else if (lower==='f') {
+          if (!fruit.goneUntil) {
+            const a = animals.slice(2).sort((a,b)=>dist(a,fruit)-dist(b,fruit))[0];
+            offerFruit(a);
+          }
+        } else begin(keysForSpots[lower]);
+      }
+    });
+
+    function finishKeys() {
+      if (keys.size && herd?.kind==='adult') herd.until = clock+2.15;
+      keys.clear();
+    }
+
+    canvas.addEventListener('keyup',event => {
+      if (keys.has(event.key)) event.preventDefault();
+      if (keys.size===1 && keys.has(event.key)) finishKeys();
+      else keys.delete(event.key);
+    });
+    canvas.addEventListener('blur',finishKeys);
+
+    function pause() {
+      release();
+      finishKeys();
+      last = 0;
+    }
+
+    new ResizeObserver(resize).observe(canvas);
+    retry.addEventListener('click',loadArt);
+    document.addEventListener('visibilitychange',() => {
+      if (document.hidden) pause();
+      else schedule();
+    });
+
+    return {
+      start() {
+        pause();
+        active = true;
+        room.hidden = false;
+        clock = logShift = logAngle = 0;
+        selected = 0;
+        animals = [];
+        herd = activity = null;
+        ball = fruit = null;
+        drops = [];
+        prints = [];
+        ripples = [];
+        resize();
+        animals = startSpots.map(([x,y],index) => ({
+          ...pointAt(x,y),index,adult:index<2,face:index%2?-1:1,muddy:false,lift:0,tilt:0,
+          stride:0,walking:false,pose:'',poseUntil:0,goal:null,pond:null,
+          waitUntil:.3+index*.16,nextPond:4+index*2.4
+        }));
+        ball = {...field.ball,spin:0};
+        fruit = {...field.fruit,goneUntil:0};
+        hint(defaultHint);
+        loadArt();
+        schedule();
+      },
+      leave() {
+        pause();
+        active = false;
+        room.hidden = true;
+        cancelAnimationFrame(frame);
+        frame = 0;
+      },
+      pause
+    };
+  }
+
+  window.SaNaElephantTrail = {mount};
+})();

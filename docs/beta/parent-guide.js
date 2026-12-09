@@ -114,6 +114,17 @@
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
       ]
     },
+    elephants: {
+      title: 'Elephant Splash Trail',
+      intro: 'Lead Mother Elephant, Father Elephant, and three calves through the jungle clearing.',
+      play: [
+        ['Lead the calves', '#elephant-trail-field', 'Drag either parent and the calves follow their path. Press 1 for Mother, 2 for Father, or Space to gather. Use the arrow keys to walk.'],
+        ['Roll the log or ball', '#elephant-trail-field', 'Tap the log to roll it and watch the calves climb over one at a time. Drag the woven ball and the calves follow. Let go and they roam. Press L for the log or B for the ball.'],
+        ['Mud and waterfall', '#elephant-trail-field', 'Tap the mud to watch the calves wallow and leave tracks. Tap the waterfall to rinse them and watch them walk back clean. Press M for mud or W for the waterfall.'],
+        ['Pond, fruit, and shade', '#elephant-trail-field', 'Tap a pond to invite the calves. Touch and slide a calf in water to aim its trunk spray. Drag the apple to a calf’s trunk or tap the tree to rest. Press P or O for a pond, F for a snack, or R for rest.']
+      ],
+      tools: [['Start again', required('#again'), 'New brings the clean herd back to their starting spots.']]
+    },
     puppies: {
       title: 'Puppy Parade',
       intro: 'Explore the farm with Mama and her five Shih Tzu puppies.',

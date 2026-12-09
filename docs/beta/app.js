@@ -183,7 +183,8 @@
     jump:{title:'Jump and Move',label:'Jump and Move',word:'Jump',caption:'climb banana trees with SaNa',note:'',hint:'Tap a tree, or use the arrows. Up jumps.'},
     coming:{title:comingSoon,label:comingSoon,word:comingSoon,caption:comingSoon,note:'',hint:''},
     ducks:{title:'Follow Mother Duck',label:'Follow Mother Duck',word:'Follow',caption:'lead the ducklings around the pond',note:'',hint:'Drag Mother Duck. Tap ducks to hop or birds to fly.'},
-    puppies:{title:'Puppy Parade',label:'Puppy Parade',word:'Puppies',caption:'lead the Shih Tzu puppies around the farm',note:'',hint:'Drag Mama or a ball. Tap a play spot.'}
+    puppies:{title:'Puppy Parade',label:'Puppy Parade',word:'Puppies',caption:'lead the Shih Tzu puppies around the farm',note:'',hint:'Drag Mama or a ball. Tap a play spot.'},
+    elephants:{title:'Elephant Splash Trail',label:'Elephant Splash Trail',word:'Splash',caption:'lead the calves through the jungle',note:'',hint:'Drag a parent or the ball. Tap the mud, log, or waterfall.'}
   };
   const comingPage=document.createElement('section');
   comingPage.id='coming-soon-room';
@@ -193,15 +194,17 @@
   comingPage.append(comingTitle);
   scene.before(comingPage);
 
-  const bookTenRooms=['jump','coming','ducks','puppies'];
+  const bookTenRooms=['jump','coming','ducks','puppies','elephants'];
   const jumpCover='./game-book-art/v375/jump-and-move/cover.webp';
   const duckCover='./duck-pond-art/cover.webp';
   const puppyCover='./puppy-parade-art/cover.webp';
+  const elephantCover='./elephant-trail-art/cover.webp';
   function activityForAge(id){
     if(!bookTenRooms.includes(id))return id;
     if(state.age===5)return 'jump';
     if(state.age===2&&duckPond)return 'ducks';
-    return state.age===3&&puppyParade?'puppies':'coming';
+    if(state.age===3&&puppyParade)return 'puppies';
+    return state.age===4&&elephantTrail?'elephants':'coming';
   }
   function activityAvailable(id){
     return Object.hasOwn(activities,id)&&activityForAge(id)===id;
@@ -274,6 +277,12 @@
   const puppyParade=puppyRoom&&window.SaNaPuppyParade?.mount({
     room:puppyRoom,app,hint:words=>hint(words),speak:sanaSay,defaultHint:activities.puppies.hint,
     isBlocked:()=>playSettings.open||playIsBlocked()
+  });
+  const elephantRoom=$('elephant-trail-room');
+  const elephantTrail=elephantRoom&&window.SaNaElephantTrail?.mount({
+    room:elephantRoom,app,hint:words=>hint(words),defaultHint:activities.elephants.hint,
+    isBlocked:()=>playSettings.open||playIsBlocked(),
+    feedback:kind=>{tone(({mud:158,log:215,falls:390,pond:435,shade:290,wave:475,fruit:530,step:148,mudStep:112,waterStep:318})[kind]||400);haptic(kind==='mud'||kind==='mudStep'?32:21);}
   });
   const monkeyClimb=window.SaNaMonkeyClimb.mount({
     room:$('jump-and-move-room'),demoButton:$('show-me'),hint:words=>hint(words),speak:sanaSay,
@@ -1271,7 +1280,7 @@
     jumpBookCard.setAttribute('aria-label',book.title===book.caption?book.title:book.title+': '+book.caption);
     jumpBookArt.setAttribute('aria-label',book.title);
     jumpBookArt.querySelector('title').textContent=book.title;
-    const cover={ducks:duckCover,puppies:puppyCover};
+    const cover={ducks:duckCover,puppies:puppyCover,elephants:elephantCover};
     jumpBookArt.querySelector('image').setAttribute('href',cover[bookRoom]??jumpCover);
     jumpBookCaption.textContent=book.title;
     let visibleCount=0;
@@ -1341,7 +1350,7 @@
     heading.textContent=title;
     heading.hidden=!title;
   }
-  function home(){comingPage.hidden=true;whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();duckPond?.leave();puppyParade?.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();setChooserPage(chooserPage);$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
+  function home(){comingPage.hidden=true;whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();duckPond?.leave();puppyParade?.leave();elephantTrail?.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();setChooserPage(chooserPage);$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
   function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
   function startActivity(id,paintMode=false,showWhiteBoard=false){
@@ -1363,6 +1372,7 @@
     if(state.activity!=='jump')monkeyClimb.leave();
     if(state.activity!=='ducks')duckPond?.leave();
     if(state.activity!=='puppies')puppyParade?.leave();
+    if(state.activity!=='elephants')elephantTrail?.leave();
     if(state.activity==='puzzle')picturePuzzle.start(state.age);else picturePuzzle.leave();
     state.erase=false;updateArtTools();
     scene.setAttribute('aria-label','Play area');
@@ -1402,7 +1412,7 @@
       updateGameNavigation();
       return;
     }
-    if(state.activity==='ducks'||state.activity==='puppies'){
+    if(['ducks','puppies','elephants'].includes(state.activity)){
       scene.replaceChildren();
       $('item-progress-strip').hidden=true;
       $('show-me').hidden=true;
@@ -1410,7 +1420,7 @@
       hint(activities[state.activity].hint);
       artGeneration++;
       artState('ready');
-      const room=state.activity==='ducks'?duckPond:puppyParade;
+      const room={ducks:duckPond,puppies:puppyParade,elephants:elephantTrail}[state.activity];
       room.start();
       updateGameNavigation();
       return;
@@ -2721,12 +2731,13 @@
   window.addEventListener('resize',scheduleFrameFit);window.visualViewport?.addEventListener('resize',scheduleFrameFit);window.addEventListener('orientationchange',scheduleFrameFit);
   window.addEventListener('pageshow',scheduleFrameFit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFrameFit();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();stopAppSounds();}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
-  window.addEventListener('pagehide',()=>{monkeyClimb.pause();duckPond?.pause();puppyParade?.pause();stopBubbles();cancelGesture();clearEffects();stopAppSounds();});
+  window.addEventListener('pagehide',()=>{monkeyClimb.pause();duckPond?.pause();puppyParade?.pause();elephantTrail?.pause();stopBubbles();cancelGesture();clearEffects();stopAppSounds();});
   app.addEventListener('sana-guide-open',()=>{
     stopDemo();
     monkeyClimb.pause();
     duckPond?.pause();
     puppyParade?.pause();
+    elephantTrail?.pause();
     if(state.activity==='machines')robots.cancel();
     if(state.activity==='glossy')glossy.cancel();
     cancelGesture();
