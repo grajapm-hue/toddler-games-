@@ -1,17 +1,32 @@
 'use strict';
 
 const birdFlightDuration=3600;
-const birdReturnDelay=5500;
+const birdReturnStart=3900;
+const birdFlightEnd=5550;
 
 function birdFlightOrigin(width,height,x,y,wide) {
   return {x:x/width,y:y/height,wide:wide/Math.min(width,height)};
 }
 
-function birdFlightPose(origin,width,height,elapsed) {
+function birdFlightPose(origin,width,height,elapsed,home=origin) {
+  if(elapsed>=birdFlightDuration&&elapsed<birdReturnStart)return null;
   const progress=elapsed/birdFlightDuration;
   const direction=origin.x<.5?1:-1;
   const nearSpan=Math.min(width*.62,height*.97);
   const initialSpan=origin.wide*Math.min(width,height);
+  const downstroke=Math.sin(elapsed/230*Math.PI)<0;
+  const flutter=.56+.44*Math.abs(Math.cos(elapsed/270*Math.PI));
+  if(elapsed>=birdReturnStart){
+    const t=Math.min(1,(elapsed-birdReturnStart)/(birdFlightEnd-birdReturnStart));
+    const glide=t*t*(3-2*t);
+    const skyX=.5+direction*.43;
+    const x=skyX+(home.x-skyX)*glide;
+    const y=-.21+(home.y+.21)*glide-.06*Math.sin(Math.PI*t);
+    const approachSpan=nearSpan*.15+(home.wide*Math.min(width,height)-nearSpan*.15)*glide;
+    const wide=approachSpan+nearSpan*.16*Math.sin(Math.PI*t);
+    return {x:x*width,y:y*height,wide,bank:.28*Math.sin(Math.PI*t),heading:home.x<skyX?-1:1,
+      departing:false,downstroke,flutter};
+  }
   let x,y,wide,bank,profile=1;
   if(progress<.32){
     const t=progress/.32;
@@ -41,12 +56,11 @@ function birdFlightPose(origin,width,height,elapsed) {
     bank=.23+.12*t;
   }
   return {x:x*width,y:y*height,wide,bank,heading:direction*profile,
-    departing:progress>=.71,downstroke:Math.sin(elapsed/230*Math.PI)<0,
-    flutter:.56+.44*Math.abs(Math.cos(elapsed/270*Math.PI))};
+    departing:progress>=.71,downstroke,flutter};
 }
 
 window.SaNaMonkeyForest = {
-  birdFlightDuration,birdReturnDelay,birdFlightOrigin,birdFlightPose,
+  birdFlightEnd,birdReturnStart,birdFlightOrigin,birdFlightPose,
   mount({root,demoButton,hint,speak,stopSpeaking,demoState,feedback,isBlocked,inputLocked,returnToCanopy}) {
     const art='./game-book-art/v379/jump-and-move/';
     const existing='./game-book-art/v375/jump-and-move/';
@@ -563,18 +577,34 @@ window.SaNaMonkeyForest = {
       for(const button of birdFlights.keys())restoreBird(button);
     }
 
+    function birdHome(button,width,height) {
+      let {x,y}=flightPoint(button);
+      if(root.closest('#app.rotated')){
+        const scene=root.getBoundingClientRect(),roost=button.getBoundingClientRect();
+        x=(roost.top+roost.height/2-scene.top)*width/scene.height;
+        y=(scene.right-roost.left-roost.width/2)*height/scene.width;
+      }
+      return birdFlightOrigin(width,height,x,y,button.offsetWidth);
+    }
+
     function animateBirds(now) {
       birdFrame=0;
       const width=root.clientWidth,height=root.clientHeight;
-      for(const flight of birdFlights.values()){
+      let moving=false;
+      for(const [button,flight] of birdFlights){
         if(!flight.element)continue;
-        const elapsed=Math.max(0,now-flight.start);
-        if(elapsed>=birdFlightDuration||reducedMotion.matches){
+        if(reducedMotion.matches){
           flight.element.remove();
           flight.element=null;
           continue;
         }
-        const pose=birdFlightPose(flight.origin,width,height,elapsed);
+        moving=true;
+        const elapsed=Math.max(0,now-flight.start);
+        const home=elapsed>=birdReturnStart?birdHome(button,width,height):flight.origin;
+        const pose=birdFlightPose(flight.origin,width,height,elapsed,home);
+        flight.element.hidden=!pose;
+        if(!pose)continue;
+
         const [wings,flap,away]=flight.images;
         const sprite=pose.departing&&away?away:pose.downstroke&&flap?flap:wings;
         if(sprite!==flight.element.firstChild)flight.element.replaceChildren(sprite);
@@ -582,28 +612,21 @@ window.SaNaMonkeyForest = {
         const flutter=flap?1:pose.flutter;
         flight.element.style.transform='translate('+pose.x+'px,'+pose.y+'px) translate(-50%,-50%) scale('+
           pose.heading*scale+','+flutter*scale+') rotate('+pose.bank+'rad)';
-        flight.element.hidden=false;
       }
-      if([...birdFlights.values()].some(flight=>flight.element))birdFrame=requestAnimationFrame(animateBirds);
+      if(moving)birdFrame=requestAnimationFrame(animateBirds);
     }
 
     function startBirdFlight(button) {
       if(birdFlights.has(button)||!birdArt.has(button))return;
       button.setAttribute('data-airborne','');
       button.setAttribute('aria-disabled','true');
-      const flight={timer:setTimeout(()=>restoreBird(button),birdReturnDelay)};
+      const flight={timer:setTimeout(()=>restoreBird(button),birdFlightEnd)};
       birdFlights.set(button,flight);
       if(reducedMotion.matches)return;
 
-      const width=root.clientWidth,height=root.clientHeight;
-      let {x,y}=flightPoint(button);
-      if(root.closest('#app.rotated')){
-        const scene=root.getBoundingClientRect(),roost=button.getBoundingClientRect();
-        x=(roost.top+roost.height/2-scene.top)*width/scene.height;
-        y=(scene.right-roost.left-roost.width/2)*height/scene.width;
-      }
-      flight.width=button.offsetWidth*1.22;
-      flight.origin=birdFlightOrigin(width,height,x,y,flight.width);
+      flight.width=button.offsetWidth;
+      flight.origin=birdHome(button,root.clientWidth,root.clientHeight);
+      flight.origin.wide*=1.22;
       flight.start=performance.now();
       flight.images=birdArt.get(button);
       flight.element=document.createElement('span');

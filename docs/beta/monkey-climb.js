@@ -328,7 +328,7 @@ window.SaNaMonkeyClimb = {
     let fieldPointer=null,lastTap=null,autoMove=null;
     const visibleRoosts=[];
     const canopyFlights=new Map();
-    const {birdFlightDuration,birdReturnDelay,birdFlightOrigin,birdFlightPose}=window.SaNaMonkeyForest;
+    const {birdFlightEnd,birdReturnStart,birdFlightOrigin,birdFlightPose}=window.SaNaMonkeyForest;
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
     const canStartDemo=()=>active&&room.dataset.monkeyArt==='ready'&&!isBlocked();
     const playerCanMove=()=>phase==='canopy'&&canStartDemo()&&!demoSession&&!demoMenu.open;
@@ -419,7 +419,7 @@ window.SaNaMonkeyClimb = {
       const y=(roost.y-camY)*cameraScale;
       const wide=roost.wide*cameraScale*1.22;
       const origin=birdFlightOrigin(width,height,x,y,wide);
-      canopyFlights.set(roost.id,{species:roost.species,origin,start:performance.now()});
+      canopyFlights.set(roost.id,{roost,origin,start:performance.now()});
     }
 
     function dropMonkey(pointer) {
@@ -1352,28 +1352,34 @@ window.SaNaMonkeyClimb = {
       return wide*(sprite.naturalHeight||sprite.height)/(sprite.naturalWidth||sprite.width);
     }
 
-    function drawRoost(species,index,pose) {
+    function queueRoost(species,id,x,y,wide,tilt) {
       const sprite=art[species];
-      const id=species+index;
-      if(!sprite||canopyFlights.has(id))return;
       const ready=species==='eagle'?art.eagleFlight&&art.eagleFlap&&art.eagleAway:art[species+'Flight'];
-      if(!ready)return;
-      drawFlyingInsect(sprite,pose);
-      visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
+      if(!sprite||!ready)return;
+      const tall=spriteHeight(sprite,wide);
+      const roost={species,id,x,y,wide,tall,heading:1,tilt,flutter:1};
+      const flying=canopyFlights.get(id);
+      if(flying){
+        flying.roost=roost;
+        return;
+      }
+      if(x+wide/2<camX||x-wide/2>camX+viewWidth()||y+tall/2<camY||y-tall/2>camY+viewHeight())return;
+      visibleRoosts.push(roost);
     }
 
-    function drawCanopyFlights() {
-      const now=performance.now();
-      for(const [id,flight] of canopyFlights){
-        const elapsed=now-flight.start;
-        if(elapsed>=birdReturnDelay){
-          canopyFlights.delete(id);
-          continue;
+    function drawCanopyFlights(now) {
+      if(reducedMotion.matches)return;
+      for(const {roost,origin,start} of canopyFlights.values()){
+        const elapsed=now-start;
+        let home=origin;
+        if(elapsed>=birdReturnStart){
+          const x=(roost.x-camX)*cameraScale,y=(roost.y-camY)*cameraScale;
+          home=birdFlightOrigin(width,height,x,y,roost.wide*cameraScale);
         }
-        if(reducedMotion.matches||elapsed>=birdFlightDuration)continue;
-        const pose=birdFlightPose(flight.origin,width,height,elapsed);
-        const eagle=flight.species==='eagle';
-        const sprite=eagle&&pose.departing?art.eagleAway:eagle&&pose.downstroke?art.eagleFlap:art[flight.species+'Flight'];
+        const pose=birdFlightPose(origin,width,height,elapsed,home);
+        if(!pose)continue;
+        const eagle=roost.species==='eagle';
+        const sprite=eagle&&pose.departing?art.eagleAway:eagle&&pose.downstroke?art.eagleFlap:art[roost.species+'Flight'];
         drawFlyingInsect(sprite,{
           x:camX+pose.x/cameraScale,y:camY+pose.y/cameraScale,
           wide:pose.wide/cameraScale,heading:pose.heading,tilt:pose.bank,flutter:eagle?1:pose.flutter
@@ -1381,41 +1387,58 @@ window.SaNaMonkeyClimb = {
       }
     }
 
+    const roostSpecies=['bat','owl','eagle'];
+    const roostWidths={bat:54,owl:62,eagle:58};
+
     function drawCanopyWildlife({treeX,index},time) {
       if(!art.trunk)return;
-      const trunkX=treeX-115+(index%4)*11;
-      const naturalHeight=244+(index%4)*16;
-      const trunkHeight=Math.min(naturalHeight,Math.max(116,viewHeight()*.54));
-      const wildlifeScale=Math.max(.68,trunkHeight/naturalHeight);
-      const trunkGround=groundHeightAt(trunkX);
-      const trunkTop=trunkGround-trunkHeight;
-      const trunkWidth=trunkHeight*art.trunk.naturalWidth/art.trunk.naturalHeight;
-      drawBankPlant(art.trunk,trunkX,trunkGround,trunkHeight,0);
-      if(index%3!==2){
-        drawRoost('bat',index,{
-          x:trunkX-trunkWidth*.32-26*wildlifeScale,y:trunkTop+trunkHeight*.11+24*wildlifeScale,wide:64*wildlifeScale,
-          heading:1,tilt:Math.sin(time*.9+index)*.025,flutter:1
-        });
+      const highTrunkX=treeX-108+(index%4)*9;
+      const highTrunkHeight=280+(index%4)*13;
+      const lowTrunkX=treeX+10+(index%3)*6;
+      const lowSpecies=roostSpecies[index%3];
+      const lowTrunkHeight=lowSpecies==='bat'?53:80+(index%3)*2;
+      const highGround=groundHeightAt(highTrunkX);
+      const lowGround=groundHeightAt(lowTrunkX);
+      const midTrunkX=treeX+67+(index%3)*7;
+      const midTrunkHeight=169+(index%4)*8;
+      const midGround=groundHeightAt(midTrunkX);
+      const trunkAspect=art.trunk.naturalWidth/art.trunk.naturalHeight;
+      drawBankPlant(art.trunk,highTrunkX,highGround,highTrunkHeight,0);
+      drawBankPlant(art.trunk,midTrunkX,midGround,midTrunkHeight,0);
+      drawBankPlant(art.trunk,lowTrunkX,lowGround,lowTrunkHeight,0);
+
+      const midSpecies=roostSpecies[(index+2)%roostSpecies.length];
+      const perches=[
+        [lowSpecies,lowTrunkX,lowTrunkHeight,lowGround,1],
+        [roostSpecies[(index+1)%roostSpecies.length],highTrunkX,highTrunkHeight,highGround,1],
+        [midSpecies,midTrunkX,midTrunkHeight,midGround,1]
+      ];
+      if(lowSpecies!=='bat'){
+        const snagX=treeX-43;
+        const snagHeight=53;
+        const snagGround=groundHeightAt(snagX);
+        drawBankPlant(art.trunk,snagX,snagGround,snagHeight,0);
+        perches.push(['bat',snagX,snagHeight,snagGround,1]);
       }
-      if(index%3!==1){
-        drawRoost('owl',index,{
-          x:trunkX+trunkWidth*.33+34*wildlifeScale,y:trunkTop+trunkHeight*.21-24*wildlifeScale,wide:86*wildlifeScale,
-          heading:1,tilt:0,flutter:1
-        });
+      if(midSpecies!=='bat')perches.push(['bat',midTrunkX,midTrunkHeight,midGround,-1]);
+
+      for(const [slot,[species,trunkX,trunkHeight,ground,side]] of perches.entries()){
+        const sprite=art[species];
+        if(!sprite)continue;
+        const wide=roostWidths[species];
+        const tall=spriteHeight(sprite,wide);
+        const x=trunkX+side*trunkHeight*trunkAspect*(side>0?.27:.29);
+        const branchY=ground-trunkHeight*(side>0?.855:.91);
+        const y=species==='bat'?branchY+tall*.36:branchY-tall*.36;
+        queueRoost(species,index+':'+slot,x,y,wide,species==='bat'?Math.sin(time*.9+index)*.025:0);
       }
-      if(index%4===0&&art.eagle){
-        const wide=70*wildlifeScale;
-        drawRoost('eagle',index,{
-          x:trunkX-trunkWidth*.07,y:trunkTop+trunkHeight*.24-spriteHeight(art.eagle,wide)/2,
-          wide,heading:1,tilt:0,flutter:1
-        });
-      }
+
       if(art.spider){
         const stride=time*.65+index*1.6;
         drawFlyingInsect(art.spider,{
-          x:trunkX+Math.sin(stride*2)*3,
-          y:trunkGround-trunkHeight*(.46+.21*Math.sin(stride)),
-          wide:(63+index%3*5)*wildlifeScale,
+          x:highTrunkX+Math.sin(stride*2)*3,
+          y:highGround-highTrunkHeight*(.46+.21*Math.sin(stride)),
+          wide:63+index%3*5,
           heading:1,
           tilt:(Math.cos(stride)>0?0:Math.PI)+Math.sin(time*12+index)*.07,
           flutter:1
@@ -1739,6 +1762,10 @@ window.SaNaMonkeyClimb = {
       const lastVisible=Math.floor((camX+viewWidth()+140)/TIER_WIDTH);
       ensureTiersAhead(lastVisible);
       const visible=tiers.slice(firstVisible,lastVisible+1);
+      const now=performance.now();
+      for(const [id,{start}] of canopyFlights){
+        if(now-start>=birdFlightEnd)canopyFlights.delete(id);
+      }
       visibleRoosts.length=0;
       for(const tier of visible)drawCanopyWildlife(tier,time);
       drawTerrain();
@@ -1753,7 +1780,8 @@ window.SaNaMonkeyClimb = {
         drawBee(tier,time);
         drawDragonfly(tier,time);
       }
-      drawCanopyFlights();
+      for(const roost of visibleRoosts)drawFlyingInsect(art[roost.species],roost);
+      drawCanopyFlights(now);
       drawMonkey();
 
 
