@@ -116,10 +116,10 @@
     },
     ducks: {
       title: 'Follow Mother Duck',
-      intro: 'Watch Mother Duck and her six ducklings wander around the pond.',
+      intro: 'Watch Mother Duck and her six ducklings walk, peck at insects in the grass, and set off again.',
       play: [
         ['Gather the ducklings', '#duck-pond-field', 'Touch Mother Duck and the ducklings join her one by one. Press Space to gather them with a keyboard.'],
-        ['Lead the ducklings', '#duck-pond-field', 'Drag Mother Duck or hold the arrow keys. The ducklings follow her path. Pause and they wander again.']
+        ['Lead the ducklings', '#duck-pond-field', 'Drag Mother Duck or hold the arrow keys. The ducklings follow her path. Lead them through the pond to see them splash, or pause to let them look for insects.']
       ],
       tools: [
         ['Start again', required('#again'), 'New sends the ducks back out to explore.']

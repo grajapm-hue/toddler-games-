@@ -1,8 +1,18 @@
 (() => {
   'use strict';
 
-  const artFiles = ['field', 'mother', 'mother-step', 'duckling', 'duckling-step'];
+  const artFiles = {
+    ...Object.fromEntries(['field', 'mother', 'mother-step', 'mother-peck', 'duckling', 'duckling-step', 'duckling-peck']
+      .map(name => [name, './duck-pond-art/' + name + '.webp'])),
+    ant:'./monkey-v406-ant.webp'
+  };
   const startingSpots = [[.57,.57], [.23,.48], [.34,.76], [.13,.81], [.69,.83], [.82,.44], [.87,.67]];
+  // Waterline traced on field.webp, in image coordinates from 0 to 1.
+  const shoreline = [[0,.32],[.065,.30],[.087,.25],[.23,.32],[.36,.34],[.419,.39],
+    [.439,.46],[.431,.51],[.394,.60],[.359,.63],[.332,.68],[.258,.72],
+    [.207,.76],[.136,.80],[.062,.81],[0,.81]];
+  const biteTime = .85;
+  const finishTime = 1.32;
   const arrowKeys = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]};
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -17,19 +27,21 @@
     let birds = [], art, loading, frame = 0, previousTime = 0;
     let active = false, gathering = false, joined = 0, joinDelay = 0, restTime = 0;
     let pointer = null, dragTarget = null, grab = null, trail = [];
+    let waterline, fieldViewport, splashes = [];
 
     function loadArt() {
       if (art || loading) return;
       status.hidden = false;
       status.textContent = 'Getting the pond ready…';
       retry.hidden = true;
-      loading = Promise.all(artFiles.map(async name => {
+      loading = Promise.all(Object.entries(artFiles).map(async ([name, source]) => {
         const img = new Image();
-        img.src = './duck-pond-art/' + name + '.webp';
+        img.src = source;
         await img.decode();
         return [name, img];
       })).then(entries => {
         art = Object.fromEntries(entries);
+        fitHabitat();
         status.hidden = true;
         schedule();
       }).catch(() => {
@@ -52,6 +64,25 @@
       };
     }
 
+    function fitHabitat() {
+      if (!art || !width || !height) return;
+      const field = art.field;
+      const zoom = Math.max(width/field.width, height/field.height);
+      const w = field.width * zoom, h = field.height * zoom;
+      const x = (width-w)*.31, y = (height-h)*.29;
+      fieldViewport = {x,y,w,h};
+      waterline = new Path2D();
+      shoreline.forEach(([u,v], index) => {
+        const method = index ? 'lineTo' : 'moveTo';
+        waterline[method](x + u*w, y + v*h);
+      });
+      waterline.closePath();
+    }
+
+    function inWater(x, y) {
+      return ctx.isPointInPath(waterline, x * canvas.width / width, y * canvas.height / height);
+    }
+
     function resize() {
       if (!active) return;
       const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -64,12 +95,14 @@
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
       ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+      fitHabitat();
       if (oldWidth && oldHeight) {
         const scale = point => ({x:point.x * w/oldWidth, y:point.y * h/oldHeight});
         for (const bird of birds) {
           Object.assign(bird, inside(scale(bird), bird));
-          if (bird.goal) bird.goal = inside(scale(bird.goal), bird);
+          if (bird.meal) bird.meal = {...bird.meal,...scale(bird.meal)};
         }
+        splashes = [];
         trail = trail.map(scale);
         if (dragTarget) dragTarget = scale(dragTarget);
         if (grab) grab = scale(grab);
@@ -83,20 +116,68 @@
       const step = Math.min(speed * dt, remaining);
       bird.moving = step > .18;
       if (!step) return;
-      bird.x += dx * step/remaining;
-      bird.y += dy * step/remaining;
+      bird.speed = step / dt;
+      bird.headingX = dx / remaining;
+      bird.headingY = dy / remaining;
+      bird.x += bird.headingX * step;
+      bird.y += bird.headingY * step;
       if (Math.abs(dx) > Math.max(2, remaining * .23)) bird.facing = Math.sign(dx);
       bird.stride += dt * (bird.adult ? 8 : 11);
     }
 
-    function roam(bird, dt) {
-      if (!bird.goal || distance(bird, bird.goal) < 3) {
-        bird.goal = inside({
-          x:width * (.06 + Math.random() * .88),
-          y:height * (.28 + Math.random() * .67)
-        }, bird);
+    function peckSpot(bird, meal) {
+      return inside({x:meal.x - meal.facing * birdSize(bird).w * .52, y:meal.y}, bird);
+    }
+
+    function onGrass(bird, meal) {
+      const spot = peckSpot(bird, meal);
+      const beakX = spot.x + meal.facing * birdSize(bird).w * .52;
+      return Math.abs(beakX - meal.x) < 5 && Math.abs(spot.y - meal.y) < 5 &&
+        (meal.y - fieldViewport.y) / fieldViewport.h > .34 &&
+        !inWater(meal.x, meal.y) && !inWater(spot.x, spot.y);
+    }
+
+    function findInsect(bird) {
+      const shortEdge = Math.min(width,height);
+      const preferredDistance = clamp(shortEdge * .22, 42, 130);
+      let best, bestScore = Infinity;
+      for (let i = 0; i < 38; i++) {
+        const x = width * (.04 + Math.random() * .92);
+        const y = height * (.28 + Math.random() * .66);
+        const facing = x < bird.x ? -1 : 1;
+        const meal = {x,y,facing,elapsed:0};
+        if (!onGrass(bird,meal)) continue;
+        const spot = peckSpot(bird,meal);
+        const separation = birdSize(bird).w * .65;
+        const occupied = birds.some(other => other !== bird && other.meal &&
+          (distance(other.meal,meal) < separation || distance(peckSpot(other,other.meal),spot) < separation));
+        const score = Math.abs(distance(bird,spot) - preferredDistance) + (occupied ? shortEdge : 0);
+        if (score < bestScore) {
+          best = meal;
+          bestScore = score;
+        }
       }
-      walk(bird, bird.goal, clamp(Math.min(width,height) * (bird.adult ? .069 : .098), 17, 58), dt);
+      return best;
+    }
+
+    function forage(bird, dt) {
+      if (!bird.meal || !onGrass(bird,bird.meal)) bird.meal = findInsect(bird);
+      const meal = bird.meal;
+      if (!meal) {
+        bird.moving = false;
+        return;
+      }
+      const spot = peckSpot(bird,meal);
+      const speed = clamp(Math.min(width,height) * (bird.adult ? .12 : .15), 23, 108);
+      walk(bird, spot, speed, dt);
+      if (distance(bird,spot) > .5) {
+        meal.elapsed = 0;
+        return;
+      }
+      bird.moving = false;
+      bird.facing = meal.facing;
+      meal.elapsed += dt;
+      if (meal.elapsed >= finishTime) bird.meal = null;
     }
 
     function gather() {
@@ -106,6 +187,7 @@
       joined = 0;
       joinDelay = 0;
       const [mother, chick] = birds;
+      mother.meal = null;
       const left = inside({x:0,y:0}, chick), right = inside({x:width,y:height}, chick);
       // Seed the line across the field so all six ducklings have space even before the first drag.
       trail = [{
@@ -138,7 +220,7 @@
     function play(dt) {
       const [mother, ...chicks] = birds;
       if (!gathering) {
-        birds.forEach(bird => roam(bird, dt));
+        birds.forEach(bird => forage(bird, dt));
         return;
       }
       const speed = clamp(Math.min(width,height) * 2, 260, 920);
@@ -154,9 +236,10 @@
       for (let i = 0; i < chicks.length; i++) {
         const chick = chicks[i];
         if (i >= activeCount) {
-          roam(chick, dt);
+          forage(chick, dt);
           continue;
         }
+        chick.meal = null;
         const target = inside(spots[i], chick);
         walk(chick, target, gatheringSpeed, dt);
         if (i === joined && distance(chick,target) < 6) {
@@ -170,25 +253,86 @@
       }
       if (pointer === null && !keys.size && !mother.moving && joined === chicks.length) {
         restTime += dt;
-        if (restTime > 5) {
-          gathering = false;
-          for (const bird of birds) bird.goal = null;
-        }
+        if (restTime > 5) gathering = false;
       } else {
         restTime = 0;
       }
     }
 
+    function updateWater(dt) {
+      for (const splash of splashes) splash.age += dt;
+      splashes = splashes.filter(splash => splash.age < .72);
+      for (const bird of birds) {
+        bird.wet = inWater(bird.x,bird.y);
+        bird.splashIn -= dt;
+        if (!bird.wet || !bird.moving || bird.splashIn > 0) continue;
+        const size = birdSize(bird).w;
+        splashes.push({
+          x:bird.x - bird.headingX * size * .17,
+          y:bird.y - bird.headingY * size * .12,
+          size,
+          age:0
+        });
+        bird.splashIn = clamp(size * .34 / bird.speed, .05, .19);
+      }
+    }
+
+    function drawWater() {
+      if (!splashes.length) return;
+      ctx.save();
+      ctx.clip(waterline);
+      for (const {x,y,size,age} of splashes) {
+        const progress = age / .72;
+        const spread = size * (.12 + progress * .31);
+        ctx.globalAlpha = (1 - progress) * .78;
+        ctx.strokeStyle = '#dbf7ff';
+        ctx.lineWidth = Math.max(1.4,size * .017);
+        ctx.beginPath();
+        ctx.ellipse(x,y,spread,spread * .34,0,0,Math.PI*2);
+        ctx.stroke();
+        const jump = size * Math.sin(Math.PI * Math.min(1,progress*1.6));
+        const dropSize = Math.max(1.5,size * .025) * (1 - progress * .55);
+        ctx.fillStyle = '#f4fdff';
+        ctx.beginPath();
+        ctx.moveTo(x-spread*.82+dropSize,y-jump*.19);
+        ctx.ellipse(x-spread*.82,y-jump*.19,dropSize,dropSize*1.38,0,0,Math.PI*2);
+        ctx.moveTo(x+spread*.79+dropSize,y-jump*.15);
+        ctx.ellipse(x+spread*.79,y-jump*.15,dropSize,dropSize*1.2,0,0,Math.PI*2);
+        ctx.moveTo(x+dropSize*.72,y-jump*.27);
+        ctx.ellipse(x,y-jump*.27,dropSize*.72,dropSize,0,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawInsects() {
+      const size = clamp(Math.min(width,height)*.055, 22, 38);
+      const h = size * art.ant.height / art.ant.width;
+      for (const bird of birds) {
+        const meal = bird.meal;
+        if (!meal || meal.elapsed >= biteTime) continue;
+        ctx.save();
+        ctx.translate(meal.x,meal.y);
+        ctx.rotate(meal.facing * .33);
+        ctx.drawImage(art.ant, -size/2, -h/2, size, h);
+        ctx.restore();
+      }
+    }
+
     function draw() {
-      const field = art.field;
-      const zoom = Math.max(width/field.width, height/field.height);
-      const w = field.width * zoom, h = field.height * zoom;
-      ctx.drawImage(field, (width-w)*.31, (height-h)*.29, w, h);
+      const field = fieldViewport;
+      ctx.drawImage(art.field,field.x,field.y,field.w,field.h);
+      drawInsects();
+      drawWater();
       for (const bird of [...birds].sort((a,b) => a.y - b.y)) {
         const {w,h} = birdSize(bird);
         const type = bird.adult ? 'mother' : 'duckling';
-        const img = art[type + (bird.moving && Math.floor(bird.stride)%2 ? '-step' : '')];
-        const imgHeight = w * img.height / img.width;
+        const eating = bird.meal?.elapsed || 0;
+        const pecking = (eating > .1 && eating < .33) || (eating > .56 && eating < .93);
+        const pose = pecking ? '-peck' : bird.moving && !bird.wet && Math.floor(bird.stride)%2 ? '-step' : '';
+        const img = art[type + pose];
+        const imgWidth = pecking ? w * 1.10 : w;
+        const imgHeight = imgWidth * img.height / img.width;
         ctx.fillStyle = 'rgba(20,35,16,.23)';
         ctx.beginPath();
         ctx.ellipse(bird.x, bird.y - 1, w * .37, w * .07, 0, 0, Math.PI*2);
@@ -196,8 +340,14 @@
         ctx.save();
         ctx.translate(bird.x, bird.y);
         ctx.scale(-bird.facing, 1);
+        if (bird.wet) {
+          ctx.beginPath();
+          ctx.rect(-w/2,-h,w,h + 1);
+          ctx.clip();
+        }
         const bob = bird.moving ? Math.sin(bird.stride * Math.PI) * h * .02 : 0;
-        ctx.drawImage(img, -w/2, -imgHeight+bob, w, imgHeight);
+        const submerged = bird.wet ? h * .22 : 0;
+        ctx.drawImage(img, -imgWidth/2, -imgHeight+bob+submerged, imgWidth, imgHeight);
         ctx.restore();
       }
     }
@@ -211,6 +361,7 @@
         pause();
       } else {
         play(dt);
+        updateWater(dt);
         draw();
       }
       schedule();
@@ -294,10 +445,11 @@
         active = true;
         gathering = false;
         trail = [];
+        splashes = [];
         room.hidden = false;
         resize();
         birds = startingSpots.map(([x,y], index) => {
-          const bird = {adult:index === 0, facing:index%2 ? 1 : -1, moving:false, stride:index, goal:null};
+          const bird = {adult:index === 0, facing:index%2 ? 1 : -1, moving:false, stride:index, meal:null, splashIn:0};
           return Object.assign(bird, inside({x:x*width,y:y*height}, bird));
         });
         loadArt();
