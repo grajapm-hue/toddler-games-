@@ -47,7 +47,7 @@
       ],
       tools: [
         ['Page arrows', '#previous-games,#next-games', 'Use the arrows, swipe the game row, or tap More games to browse.'],
-        ['Choose age', '#age-range', 'Choose an age on the game shelf. Jump and Move is under More games at Age 5.']
+        ['Choose age', '#age-range', 'Choose an age on the game shelf. Book 10 shows New game coming soon at Ages 2–4 and Jump and Move at Age 5.']
       ]
     },
     drag: {
