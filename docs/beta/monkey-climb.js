@@ -328,6 +328,7 @@ window.SaNaMonkeyClimb = {
     let fieldPointer=null,lastTap=null,autoMove=null;
     const visibleRoosts=[];
     const canopyFlights=new Map();
+    const eagleFlightDuration=3600;
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
     const canStartDemo=()=>active&&room.dataset.monkeyArt==='ready'&&!isBlocked();
     const playerCanMove=()=>phase==='canopy'&&canStartDemo()&&!demoSession&&!demoMenu.open;
@@ -408,7 +409,7 @@ window.SaNaMonkeyClimb = {
     function hitRoost(point,pointerType) {
       const {x,y}=worldPoint(point);
       const slop=(pointerType==='touch'?10:4)/cameraScale;
-      return visibleRoosts.find(roost=>Math.abs(x-roost.x)<roost.wide*.29+slop
+      return visibleRoosts.find(roost=>Math.abs(x-roost.x)<roost.wide*(roost.species==='eagle'?.48:.29)+slop
         &&Math.abs(y-roost.y)<roost.tall*.43+slop);
     }
 
@@ -417,8 +418,14 @@ window.SaNaMonkeyClimb = {
       const x=(roost.x-camX)*cameraScale;
       const y=(roost.y-camY)*cameraScale;
       const wide=roost.wide*cameraScale*1.22;
+      const {id,species}=roost;
+      const start=performance.now();
+      if(species==='eagle'){
+        canopyFlights.set(id,{species,start,x:x/width,y:y/height,wide:wide/Math.min(width,height)});
+        return;
+      }
       const path=window.SaNaMonkeyForest.makeBirdFlight(width,height,x,y,wide);
-      canopyFlights.set(roost.id,{species:roost.species,x,y,wide,path,start:performance.now()});
+      canopyFlights.set(id,{species,x,y,wide,path,start});
     }
 
     function dropMonkey(pointer) {
@@ -1184,6 +1191,12 @@ window.SaNaMonkeyClimb = {
     const canopyFiles={figForest:'strangler-fig-forest.webp',hilltopForest:'ceiba-hilltop.webp'};
     const forestAnimals=['bat','owl','spider','ant','trunk'].map(name=>[name,'./monkey-v406-'+name+'.webp']);
     const takeoffArt=['bat','owl'].map(name=>[name+'Flight','./monkey-v407-'+name+'-flight.webp']);
+    const eagleArt=[
+      ['eagle','./monkey-v411-eagle-perched.webp'],
+      ['eagleFlight','./monkey-v411-eagle-wings.webp'],
+      ['eagleFlap','./monkey-v411-eagle-flap.webp'],
+      ['eagleAway','./monkey-v411-eagle-away.webp']
+    ];
     const wildlifeContrast={
       bat:'brightness(1.44) saturate(1.36) drop-shadow(0 0 2px #f8d596) drop-shadow(2px 3px 3px #201a10)',
       spider:'brightness(1.52) saturate(1.35) drop-shadow(0 0 2px #ffe5a6) drop-shadow(2px 3px 3px #251b13)'
@@ -1219,7 +1232,7 @@ window.SaNaMonkeyClimb = {
 
     function loadBackdrops() {
       const backdrops=Object.entries(canopyFiles).map(([id,file])=>[id,canopyArtPath+file]);
-      for(const [id,url] of [...backdrops,...forestAnimals,...takeoffArt]){
+      for(const [id,url] of [...backdrops,...forestAnimals,...takeoffArt,...eagleArt]){
         if(art[id]||loadingBackdrops.has(id))continue;
         loadingBackdrops.add(id);
         void loadImage(id,url).then(()=>{
@@ -1350,7 +1363,50 @@ window.SaNaMonkeyClimb = {
       const id=species+index;
       if(!sprite||canopyFlights.has(id))return;
       drawFlyingInsect(sprite,pose);
-      if(art[species+'Flight'])visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
+      const ready=species==='eagle'?art.eagleFlight&&art.eagleFlap&&art.eagleAway:art[species+'Flight'];
+      if(ready)visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
+    }
+
+    function drawEagleFlight(flight,elapsed) {
+      const progress=elapsed/eagleFlightDuration;
+      const direction=flight.x<.5?1:-1;
+      const nearSpan=Math.min(width*.62,height*.97);
+      const initialSpan=flight.wide*Math.min(width,height);
+      let x,y,span,bank=0,profile=1;
+      let sprite=Math.sin(elapsed/230*Math.PI)>=0?art.eagleFlight:art.eagleFlap;
+      if(progress<.32){
+        const t=progress/.32;
+        const approach=t*t*(3-2*t);
+        x=flight.x+(.5-flight.x)*approach;
+        y=flight.y+(.45-flight.y)*approach-.10*Math.sin(Math.PI*t);
+        span=initialSpan+(nearSpan-initialSpan)*approach;
+        bank=direction*.18*Math.sin(Math.PI*t);
+      }else if(progress<.64){
+        const angle=(progress-.32)/.32*Math.PI*2;
+        x=.5+direction*.13*Math.sin(angle);
+        y=.45-.075*(1-Math.cos(angle));
+        span=nearSpan*(1-.065*(1-Math.cos(angle)));
+        bank=direction*.19*Math.sin(angle);
+      }else if(progress<.78){
+        const turn=(progress-.64)/.14;
+        x=.5+direction*.15*turn*turn;
+        y=.45-.07*turn;
+        span=nearSpan*(1-.28*turn);
+        profile=.27+.73*Math.abs(Math.cos(Math.PI*turn));
+        bank=direction*.44*Math.sin(Math.PI*turn)+direction*.23*turn;
+        if(turn>=.5)sprite=art.eagleAway;
+      }else{
+        const t=(progress-.78)/.22;
+        x=.5+direction*(.15+.28*t);
+        y=.38-.59*t;
+        span=nearSpan*(.72-.57*t);
+        bank=direction*(.23+.12*t);
+        sprite=art.eagleAway;
+      }
+      drawFlyingInsect(sprite,{
+        x:camX+x*width/cameraScale,y:camY+y*height/cameraScale,
+        wide:span/cameraScale,heading:direction*profile,tilt:bank*direction,flutter:1
+      });
     }
 
     function drawCanopyFlights() {
@@ -1361,8 +1417,13 @@ window.SaNaMonkeyClimb = {
           canopyFlights.delete(id);
           continue;
         }
+        if(reducedMotion.matches)continue;
+        if(flight.species==='eagle'){
+          if(elapsed<eagleFlightDuration)drawEagleFlight(flight,elapsed);
+          continue;
+        }
         const duration=window.SaNaMonkeyForest.birdFlightDuration;
-        if(reducedMotion.matches||elapsed>=duration)continue;
+        if(elapsed>=duration)continue;
         const {species,x,y,wide,path}=flight;
         const pose=path(elapsed/duration);
         drawFlyingInsect(art[species+'Flight'],{
@@ -1393,6 +1454,13 @@ window.SaNaMonkeyClimb = {
         drawRoost('owl',index,{
           x:trunkX+trunkWidth*.33+34*wildlifeScale,y:trunkTop+trunkHeight*.21-24*wildlifeScale,wide:86*wildlifeScale,
           heading:1,tilt:0,flutter:1
+        });
+      }
+      if(index%4===0&&art.eagle){
+        const wide=70*wildlifeScale;
+        drawRoost('eagle',index,{
+          x:trunkX-trunkWidth*.07,y:trunkTop+trunkHeight*.24-spriteHeight(art.eagle,wide)/2,
+          wide,heading:1,tilt:0,flutter:1
         });
       }
       if(art.spider){
