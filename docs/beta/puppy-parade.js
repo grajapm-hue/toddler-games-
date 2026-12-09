@@ -2,7 +2,21 @@
   'use strict';
 
   const names = ['field','mama','mama-step','mama-eat','mama-sleep','tan','tan-step','tan-eat','tan-sleep',
-    'patch','patch-step','patch-eat','patch-sleep','kennel-red','kennel-yellow','tunnel','ball','bed','pool','bone'];
+    'patch','patch-step','patch-eat','patch-sleep','kennel-red','kennel-yellow','tunnel','ball','bed','pool','bone','march'];
+  const marchFrames = {
+    'mama-front':[46,6,185,270],
+    'mama-front-step':[325,6,184,270],
+    'tan-front':[41,284,195,270],
+    'tan-front-step':[321,284,192,270],
+    'patch-front':[44,562,190,270],
+    'patch-front-step':[320,562,194,270],
+    'mama-back':[621,6,148,270],
+    'mama-back-step':[898,6,150,270],
+    'tan-back':[618,284,154,270],
+    'tan-back-step':[896,284,154,270],
+    'patch-back':[619,562,151,270],
+    'patch-back-step':[898,562,150,270]
+  };
   const dishes = [
     ['#d64738','#8e2322','#ffd6a4'],
     ['#e7a71e','#966513','#fff1ac'],
@@ -32,7 +46,7 @@
 
     async function loadSprite(name) {
       const source = './puppy-parade-art/'+name+'.webp';
-      for (const suffix of ['', '?sana_retry=v425']) {
+      for (const suffix of ['', '?sana_retry=v426']) {
         const img = new Image();
         let timer;
         try {
@@ -108,7 +122,7 @@
     }
 
     const size = dog => dog.adult ? mamaWidth : mamaWidth*.55;
-    const travelSpeed = () => clamp(short*1.07,145,450);
+    const travelSpeed = () => mamaWidth*1.38;
 
     function waterGeometry() {
       const p = stations.pool;
@@ -170,13 +184,31 @@
 
     function walk(dog,goal,speed,dt) {
       const target = inside(goal,dog);
-      const dx = target.x-dog.x;
+      const dx = target.x-dog.x, dy = target.y-dog.y;
       const before = distance(dog,target);
-      const left = step(dog,target,inPool(dog)?speed*.61:speed,dt);
-      dog.moving = before-left > .18;
-      if (dog.moving) {
-        if (Math.abs(dx) > Math.max(1,before*.18)) dog.facing = Math.sign(dx);
-        dog.stride += dt*11;
+      const acceleration = mamaWidth*4.8;
+      const surfaceSpeed = inPool(dog)?speed*.61:speed;
+      const desiredSpeed = Math.min(surfaceSpeed,Math.sqrt(2*acceleration*before));
+      if (before) {
+        const ux = dx/before, uy = dy/before;
+        if (ux*dog.headingX+uy*dog.headingY<.25) dog.pace *= .58;
+        dog.headingX = ux;
+        dog.headingY = uy;
+      }
+      dog.pace = clamp(desiredSpeed,dog.pace-acceleration*dt,dog.pace+acceleration*dt);
+      const left = step(dog,target,dog.pace,dt);
+      if (left<.5) dog.pace = 0;
+      const travelled = before-left;
+      dog.moving = travelled > .18;
+      if (travelled) {
+        const turnThreshold = dog.view==='side' ? .82 : 1.22;
+        if (Math.abs(dx)>Math.abs(dy)*turnThreshold) {
+          dog.view = 'side';
+          dog.facing = Math.sign(dx);
+        } else {
+          dog.view = dy<0 ? 'back' : 'front';
+        }
+        dog.stride += Math.min(travelled/(size(dog)*.27),dt*(dog.adult?3.5:4.5));
       }
       return left;
     }
@@ -185,7 +217,7 @@
       if (!dog.goal || distance(dog,dog.goal)<3) {
         dog.goal = inside(at(.10+Math.random()*.80,.43+Math.random()*.50),dog);
       }
-      walk(dog,dog.goal,clamp(short*.095,22,80),dt);
+      walk(dog,dog.goal,clamp(short*.062,14,54),dt);
     }
 
     function gather() {
@@ -259,6 +291,7 @@
         dog.hidden = false;
         dog.pose = '';
         dog.goal = null;
+        dog.pace = 0;
       }
     }
 
@@ -386,17 +419,28 @@
     function throughTunnel(dt) {
       const dog = dogs[visit.turn];
       const tunnel = stations.tunnels[visit.station];
+      const speed = travelSpeed();
+      for (let index=visit.turn+1;index<dogs.length;index++) {
+        const place = index-visit.turn;
+        walk(dogs[index],{
+          x:tunnel.entry.x-tunnel.direction*mamaWidth*.42*place,
+          y:tunnel.entry.y+mamaWidth*.14*place
+        },speed,dt);
+      }
       if (visit.phase==='inside') {
         visit.elapsed += dt;
         if (visit.elapsed<.43) return;
         Object.assign(dog,inside(tunnel.exit,dog));
         dog.hidden = false;
+        dog.pace = 0;
+        dog.view = 'side';
+        dog.facing = tunnel.direction;
         dog.goal = inside({x:tunnel.exit.x+tunnel.direction*size(dog)*.52,y:tunnel.exit.y+size(dog)*.53},dog);
         visit.phase = 'exit';
       }
-      const speed = travelSpeed();
       if (visit.phase==='exit') {
         if (walk(dog,dog.goal,speed,dt)>5) return;
+        dog.moving = false;
         dog.goal = null;
         if (++visit.turn===dogs.length) {
           finishVisit('Everyone made it through!');
@@ -499,7 +543,7 @@
     function updateBall(ball,dt) {
       if (ball.target) {
         const previous = {x:ball.x,y:ball.y};
-        const left = step(ball,ball.target,travelSpeed()*.50,dt);
+        const left = step(ball,ball.target,clamp(short*.535,72.5,225),dt);
         ball.spin += distance(previous,ball)/(ball.size*.5) * Math.sign(ball.x-previous.x);
         if (left<1) ball.target = null;
       }
@@ -555,12 +599,15 @@
     }
 
     function drawImage(name,x,y,w,{face=-1,anchor=.5,base=1,angle=0}={}) {
-      const img = art[name], h = w*img.height/img.width;
+      const source = marchFrames[name];
+      const img = source ? art.march : art[name];
+      const h = w*(source ? source[3]/source[2] : img.height/img.width);
       ctx.save();
       ctx.translate(x,y);
       ctx.rotate(angle);
       ctx.scale(-face,1);
-      ctx.drawImage(img,-w*anchor,-h*base,w,h);
+      if (source) ctx.drawImage(img,...source,-w*anchor,-h*base,w,h);
+      else ctx.drawImage(img,-w*anchor,-h*base,w,h);
       ctx.restore();
     }
 
@@ -644,6 +691,17 @@
       ctx.restore();
     }
 
+    function dogPicture(dog) {
+      const swimming = inPool(dog) && dog.pose!=='eat';
+      const stepping = dog.moving && !swimming && Math.floor(dog.stride)%2;
+      const view = dog.pose==='eat' || dog.view==='side' ? '' : '-'+dog.view;
+      const image = dog.name+view+(dog.pose==='eat' ? '-eat' : stepping ? '-step' : '');
+      const source = marchFrames[image], reference = art[dog.name];
+      const aspect = source ? source[3]/source[2] : art[image].height/art[image].width;
+      const width = size(dog)*(source ? (reference.height/reference.width)/aspect : 1);
+      return {image,width,height:width*aspect,face:source?-1:dog.facing,swimming};
+    }
+
     function draw() {
       const field = art.field, zoom = Math.max(width/field.width,height/field.height);
       const w = field.width*zoom, h = field.height*zoom;
@@ -687,10 +745,8 @@
           continue;
         }
         if (dog.hidden) continue;
-        const w = size(dog);
-        const swimming = inPool(dog) && dog.pose!=='eat';
-        const suffix = dog.pose==='eat' ? '-eat' : dog.moving && !swimming && Math.floor(dog.stride)%2 ? '-step' : '';
-        const bob = dog.moving ? Math.sin(dog.stride*Math.PI)*w*.025 : 0;
+        const {image,width:w,face,swimming} = dogPicture(dog);
+        const bob = dog.moving ? Math.sin(dog.stride*Math.PI)*w*.012 : 0;
         ctx.save();
         if (swimming) {
           ctx.beginPath();
@@ -701,7 +757,7 @@
         ctx.beginPath();
         ctx.ellipse(dog.x,dog.y,w*.36,w*.066,0,0,Math.PI*2);
         ctx.fill();
-        drawImage(dog.name+suffix,dog.x,dog.y+bob+(swimming?w*.19:0),w,{face:dog.facing});
+        drawImage(image,dog.x,dog.y+bob+(swimming?size(dog)*.19:0),w,{face});
         ctx.restore();
       }
       stations.kennels.forEach((house,index) => {
@@ -768,8 +824,11 @@
 
     canvas.addEventListener('pointerdown',event => {
       if (!active || !art || isBlocked() || pointer || event.button!==0) return;
-      const p = point(event), mama = dogs[0], w = size(mama);
-      const touchesMama = !mama.hidden && Math.abs(mama.x-p.x)<w*.56+9 && p.y>mama.y-w*.87-9 && p.y<mama.y+11;
+      const p = point(event), mama = dogs[0];
+      const picture = dogPicture(mama);
+      const top = mama.y-picture.height+(picture.swimming?size(mama)*.19:0);
+      const touchesMama = !mama.hidden && Math.abs(mama.x-p.x)<picture.width*.53+9 &&
+        p.y>top-9 && p.y<mama.y+11;
       const station = touchesMama ? null : hitStation(p);
       if (!touchesMama && !station) return;
       event.preventDefault();
@@ -852,8 +911,8 @@
         clock = 0;
         resize();
         dogs = startingSpots.map(([u,v],index) => {
-          const dog = {index,adult:index===0,name:index===0?'mama':index%2?'tan':'patch',facing:index%2?1:-1,
-            stride:index,moving:false,pose:'',kennel:null,onBed:false,hidden:false,goal:null,treat:null,ball:null};
+          const dog = {index,adult:index===0,name:index===0?'mama':index%2?'tan':'patch',view:'front',facing:index%2?1:-1,
+            stride:index,moving:false,pace:0,headingX:0,headingY:1,pose:'',kennel:null,onBed:false,hidden:false,goal:null,treat:null,ball:null};
           return Object.assign(dog,inside(at(u,v),dog));
         });
         balls = stations.balls.map(ball=>({...ball,spin:0,target:null,chaser:null}));
