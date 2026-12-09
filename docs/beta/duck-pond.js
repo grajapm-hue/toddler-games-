@@ -18,7 +18,7 @@
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-  function mount({room, app, isBlocked}) {
+  function mount({room,app,isBlocked,speak,demoState}) {
     const canvas = room.querySelector('canvas');
     const ctx = canvas.getContext('2d', {alpha:false});
     const wildlife = window.SaNaDuckPondWildlife?.mount({ctx});
@@ -30,6 +30,15 @@
     let active = false, gathering = false, joined = 0, joinDelay = 0, restTime = 0;
     let pointer = null, dragTarget = null, grab = null, trail = [];
     let waterline, fieldViewport, splashes = [];
+    const demo = window.SaNaHabitatDemo.mount({room,ctx,speak,onState:demoState,
+      ready:()=>active&&Boolean(art)&&!isBlocked(),
+      capture:()=>({birds,gathering,joined,joinDelay,restTime,dragTarget,trail,splashes,wildlifeState:wildlife?.snapshot()}),
+      practice:()=>{releasePointer();keys.clear();resetPond();},
+      restore(saved){
+        ({birds,gathering,joined,joinDelay,restTime,dragTarget,trail,splashes}=saved);
+        if (saved.wildlifeState) wildlife.restore(saved.wildlifeState);
+      }
+    });
 
     function loadArt() {
       if (art || loading) return;
@@ -91,6 +100,7 @@
       const w = canvas.clientWidth, h = canvas.clientHeight;
       const ratio = Math.min(2, window.devicePixelRatio || 1);
       if (!w || !h || (w === width && h === height && ratio === pixelRatio)) return;
+      demo.stop();
       const oldWidth = width, oldHeight = height;
       width = w;
       height = h;
@@ -295,6 +305,57 @@
       }
     }
 
+    function localSample(wet,u,v) {
+      const mother = birds[0], desired = {x:u*width,y:v*height};
+      const samples = [];
+      for (let x=.06;x<1;x+=.083) {
+        for (let y=.30;y<.92;y+=.085) {
+          const point = inside({x:x*width,y:y*height},mother);
+          if (inWater(point.x,point.y)===wet) samples.push(point);
+        }
+      }
+      return samples.sort((a,b)=>distance(a,desired)-distance(b,desired))[0]??mother;
+    }
+
+    function playDemo() {
+      resize();
+      let from,to,chick,perch;
+      const drag = (text,length,wet,u,v) => ({
+        text,length,
+        start(){gather();from={...birds[0]};to=localSample(wet,u,v);},
+        move(t){dragTarget=window.SaNaHabitatDemo.slide(from,to,t);},
+        point:()=>({x:birds[0].x,y:birds[0].y-birdSize(birds[0]).h*.48})
+      });
+      demo.toggle([
+        drag('Drag Mother Duck. Her ducklings line up.',4.1,false,.76,.54),
+        drag('Lead the ducklings into the pond. Watch the splashes!',4.3,true,.19,.61),
+        {text:'Tap a duckling to make it hop.',length:2.2,speed:1,
+          start(){chick=birds.slice(1).find(b=>inWater(b.x,b.y))??birds[1];beginHop(chick);},
+          point:()=>({x:chick.x,y:chick.y-birdSize(chick).h*.40})},
+        drag('Lead the family back to the grass.',3.1,false,.67,.74),
+        {text:'Let go. The ducks look for insects.',length:4.5,
+          start(){gathering=false;dragTarget=null;for(const bird of birds)bird.meal=findInsect(bird);},
+          point:()=>birds.find(b=>b.meal&&b.meal.elapsed>.1)?.meal},
+        {text:'Tap a bird. It flies close, then returns.',length:4.2,
+          start(){perch=wildlife?.perch(0);if(perch)wildlife.tap({x:perch.x,y:perch.y-perch.height*.45});},
+          point:()=>perch&&{x:perch.x,y:perch.y-perch.height*.45}},
+        {text:'Look for fish, butterflies, bees, and the fishing crane.',length:3.8,
+          start(){to=localSample(true,.28,.64);},point:()=>to}
+      ]);
+    }
+
+    function resetPond() {
+      gathering = false;
+      dragTarget = null;
+      trail = [];
+      splashes = [];
+      wildlife?.start();
+      birds = startingSpots.map(([x,y], index) => {
+        const bird = {adult:index===0,facing:index%2?1:-1,moving:false,stride:index,meal:null,splashIn:0};
+        return Object.assign(bird,inside({x:x*width,y:y*height},bird));
+      });
+    }
+
     function updateWater(dt) {
       for (const splash of splashes) splash.age += dt;
       splashes = splashes.filter(splash => splash.age < .72);
@@ -407,10 +468,13 @@
       if (isBlocked()) {
         pause();
       } else {
-        play(dt);
-        updateWater(dt);
-        wildlife?.tick(dt);
+        demo.tick(dt,step=>{
+          play(step);
+          updateWater(step);
+          wildlife?.tick(step);
+        });
         draw();
+        demo.draw();
       }
       schedule();
     }
@@ -435,6 +499,7 @@
     }
 
     function pause() {
+      demo.stop();
       releasePointer();
       keys.clear();
       dragTarget = null;
@@ -511,16 +576,9 @@
       start() {
         pause();
         active = true;
-        gathering = false;
-        trail = [];
-        splashes = [];
-        wildlife?.start();
         room.hidden = false;
         resize();
-        birds = startingSpots.map(([x,y], index) => {
-          const bird = {adult:index === 0, facing:index%2 ? 1 : -1, moving:false, stride:index, meal:null, splashIn:0};
-          return Object.assign(bird, inside({x:x*width,y:y*height}, bird));
-        });
+        resetPond();
         loadArt();
         wildlife?.load().then(() => { if (active) fitHabitat(); }).catch(error => {
           console.warn('The extra farm wildlife could not load.',error);
@@ -534,7 +592,7 @@
         cancelAnimationFrame(frame);
         frame = 0;
       },
-      pause
+      pause,playDemo,stopDemo:demo.stop
     };
   }
 

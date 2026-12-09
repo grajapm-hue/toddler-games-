@@ -289,6 +289,9 @@
     return {
       load, resize, drawGround, drawAir, drawTrees, tap,
       branches:()=>trees.slice(flights.length).map(tree=>({...tree.perch})),
+      perch:index=>trees[index]?.perch,
+      snapshot:()=>({elapsed,flights:[...flights]}),
+      restore(state){({elapsed,flights}=state);},
       start() {
         elapsed = 0;
         flights = [null,null];

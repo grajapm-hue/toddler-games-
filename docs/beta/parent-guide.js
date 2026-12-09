@@ -123,7 +123,7 @@
         ['Mud and waterfall', '#elephant-trail-field', 'Tap the mud to watch the calves wallow and leave tracks. Tap the waterfall to rinse them and watch them walk back clean. Press M for mud or W for the waterfall.'],
         ['Pick fruit from the trees', '#elephant-trail-field', 'Tap a coconut, banana, or apple tree. Each calf reaches up and eats a different fruit. Picked fruit grows back. Press C for coconut, N for banana, or F for apple.'],
         ['Ponds and shade', '#elephant-trail-field', 'Tap a pond to invite the calves. Touch and slide a calf in water to aim its trunk spray. Tap the shade tree to rest. Press P or O for a pond, or R for rest.'],
-        ['Watch the wildlife', '#elephant-trail-field', 'Look for fish, a fishing crane, bees and butterflies. Tap a bird to see it fly and return to its branch. Tap a treetop monkey to send it leaping. At the waterfall, monkeys and a frog hop from rock to rock. The zebra, deer, horse, and bison run away when elephants approach and return to drink when the bank is quiet.']
+        ['Watch the wildlife', '#elephant-trail-field', 'Look for fish, a fishing crane, bees and butterflies. Tap a bird to see it fly and return to its branch. Tap a treetop monkey to send it leaping. At the waterfall, monkeys and a frog hop from rock to rock. The zebra, deer, horse, and bison run away when Mother or Father Elephant approaches. They return to drink while both adults are away from the bank.']
       ],
       tools: [['Start again', required('#again'), 'New brings the clean herd back to their starting spots.']]
     },
@@ -674,6 +674,14 @@
       }
     }
     fill(tabs[0].page,play,source,{intro});
+    if(['ducks','puppies','elephants'].includes(key)){
+      const demo=element('button','soft-button secondary guide-habitat-demo','Watch Demo');
+      demo.type='button';
+      demo.addEventListener('click',()=>{close();const control=app.querySelector('#show-me');control.focus({preventScroll:true});control.click();});
+      const help=element('p','guide-intro','Watch a practice round. Tap the playfield or press Escape to get back to your game.');
+      const list=tabs[0].page.querySelector('.guide-list');
+      list.before(demo,help);
+    }
     fill(tabs[1].page,tools,source,{onlyVisible:key !== 'studio'});
     if (app) {
       let gameButtons = shared;

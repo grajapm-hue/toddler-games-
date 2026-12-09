@@ -22,12 +22,17 @@
     lilac:['#e9e1f2','#a591b5'],peach:['#f3dfd3','#b5927e']
   };
   const colourTints=[['#f6e0dd','#b9877f'],['#f5e5d3','#b99a75'],['#f6f0d5','#baad72'],['#dfebd9','#8aa67a'],['#dcebf5','#7e9fb7'],['#e3e3f3','#9396b9'],['#ebe1f2','#a591b5'],['#f4e1eb','#b78fa3'],['#e9e0d7','#a58e79'],['#f8f5ed','#aaa699']];
+  const habitatViews=['ducks','puppies','elephants'];
   function placeGameTools(){
     const root=app;
     const tools=root.querySelector('#art-tools'),bubbles=root.querySelector('#bubble-settings');
     const mat=root.querySelector('.play-mat'),room=root.querySelector('#activity-view'),companion=root.querySelector('.companion-bar');
     const fit=root.classList.contains('playroom-fit');
     const view=root.dataset.view;
+    const demoButton=$('show-me'),inFit=fit&&habitatViews.includes(view);
+    const host=inFit?$('playroom-fit-actions'):$('game-session-actions');
+    const before=inFit?host.querySelector('#fit-playroom'):$('again');
+    if(demoButton.parentElement!==host)host.insertBefore(demoButton,before);
     const pack=!fit&&!root.classList.contains('short-play')&&['abacus','drag','slide','brush','bubbles','puzzle'].includes(view);
     root.toggleAttribute('data-packed-controls',pack);
     const artHost=pack&&view==='brush'?companion:room;
@@ -182,9 +187,9 @@
     neuro:{title:'Little Hands Neuro Gym',label:'Little Hands Neuro Gym',word:'Trace',caption:'trace glowing paths with both hands',note:'',hint:'Start at each dot. Follow the track to its star.'},
     jump:{title:'Jump and Move',label:'Jump and Move',word:'Jump',caption:'climb banana trees with SaNa',note:'',hint:'Tap a tree, or use the arrows. Up jumps.'},
     coming:{title:comingSoon,label:comingSoon,word:comingSoon,caption:comingSoon,note:'',hint:''},
-    ducks:{title:'Follow Mother Duck',label:'Follow Mother Duck',word:'Follow',caption:'lead the ducklings around the pond',note:'',hint:'Drag Mother Duck. Tap ducks to hop or birds to fly.'},
+    ducks:{title:'Follow Mother Duck',label:'Follow Mother Duck',word:'Follow',caption:'lead the ducklings around the pond',note:'',hint:'Drag Mother Duck. Tap to hop or fly.'},
     puppies:{title:'Puppy Parade',label:'Puppy Parade',word:'Puppies',caption:'lead the Shih Tzu puppies around the farm',note:'',hint:'Drag Mama or a ball. Tap a play spot.'},
-    elephants:{title:'Elephant Splash Trail',label:'Elephant Splash Trail',word:'Splash',caption:'lead the calves through the jungle',note:'',hint:'Drag a parent or the ball. Tap the mud, log, or waterfall.'}
+    elephants:{title:'Elephant Splash Trail',label:'Elephant Splash Trail',word:'Splash',caption:'lead the calves through the jungle',note:'',hint:'Drag a parent or ball. Tap to play.'}
   };
   const comingPage=document.createElement('section');
   comingPage.id='coming-soon-room';
@@ -271,19 +276,26 @@
     }))
   });
   const playIsBlocked=()=>['parent-guide','sana-update-shade'].some(id=>$(id)?.hidden===false)||$('screen-export-dialog')?.open;
+  function habitatDemoState(active){
+    const button=$('show-me');
+    button.setAttribute('aria-pressed',String(active));
+    button.setAttribute('aria-label',active?'Stop Demo':'Demo');
+    button.querySelector('.button-label').textContent=active?'Stop':'Demo';
+  }
   const duckRoom=$('duck-pond-room');
-  const duckPond=duckRoom&&window.SaNaDuckPond?.mount({room:duckRoom,app,isBlocked:()=>playSettings.open||playIsBlocked()});
+  const duckPond=duckRoom&&window.SaNaDuckPond?.mount({room:duckRoom,app,speak:sanaSay,demoState:habitatDemoState,isBlocked:()=>playSettings.open||playIsBlocked()});
   const puppyRoom=$('puppy-parade-room');
   const puppyParade=puppyRoom&&window.SaNaPuppyParade?.mount({
-    room:puppyRoom,app,hint:words=>hint(words),speak:sanaSay,defaultHint:activities.puppies.hint,
+    room:puppyRoom,app,hint:words=>hint(words),speak:sanaSay,demoState:habitatDemoState,defaultHint:activities.puppies.hint,
     isBlocked:()=>playSettings.open||playIsBlocked()
   });
   const elephantRoom=$('elephant-trail-room');
   const elephantTrail=elephantRoom&&window.SaNaElephantTrail?.mount({
-    room:elephantRoom,app,hint:words=>hint(words),defaultHint:activities.elephants.hint,
+    room:elephantRoom,app,hint:words=>hint(words),speak:sanaSay,demoState:habitatDemoState,defaultHint:activities.elephants.hint,
     isBlocked:()=>playSettings.open||playIsBlocked(),
     feedback:kind=>{tone(({mud:158,log:215,falls:390,pond:435,shade:290,wave:475,fruit:530,step:148,mudStep:112,waterStep:318})[kind]||400);haptic(kind==='mud'||kind==='mudStep'?32:21);}
   });
+  const habitatRooms={ducks:duckPond,puppies:puppyParade,elephants:elephantTrail};
   const monkeyClimb=window.SaNaMonkeyClimb.mount({
     room:$('jump-and-move-room'),demoButton:$('show-me'),hint:words=>hint(words),speak:sanaSay,
     stopSpeaking:()=>{try{speechSynthesis.cancel();}catch{}},
@@ -1412,15 +1424,14 @@
       updateGameNavigation();
       return;
     }
-    if(['ducks','puppies','elephants'].includes(state.activity)){
+    if(habitatViews.includes(state.activity)){
       scene.replaceChildren();
       $('item-progress-strip').hidden=true;
-      $('show-me').hidden=true;
       progress(0,0);
       hint(activities[state.activity].hint);
       artGeneration++;
       artState('ready');
-      const room={ducks:duckPond,puppies:puppyParade,elephants:elephantTrail}[state.activity];
+      const room=habitatRooms[state.activity];
       room.start();
       updateGameNavigation();
       return;
@@ -2388,6 +2399,7 @@
     guideTimer=setTimeout(()=>{demoResume=null;resolve(token===demoGeneration);},ms);
   });
   function stopDemo(){
+    for(const room of Object.values(habitatRooms))room?.stopDemo();
     neuroGym.stopDemo();
     monkeyClimb.stopDemo();
     closeStudioTours();
@@ -2630,6 +2642,7 @@
   $('show-me').addEventListener('click',event=>{
     if(state.activity==='neuro')void neuroGym.playDemo();
     else if(state.activity==='jump')void monkeyClimb.playDemo();
+    else if(habitatRooms[state.activity])habitatRooms[state.activity].playDemo();
     else if(app.hasAttribute('data-creative-studio'))toggleStudioTours();
     else if(window.SaNaTour?.isSample)void showMe();
     else window.SaNaTour?.launch(event.currentTarget);
@@ -2725,6 +2738,7 @@
   $('game-back').addEventListener('click',()=>stepGame(-1));$('game-front').addEventListener('click',()=>stepGame(1));$('game-home').addEventListener('click',gameMenu);
   document.addEventListener('keydown',event=>{
     if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]'))return;
+    if(habitatRooms[state.activity]?.stopDemo()){event.preventDefault();return;}
     if(app.classList.contains('playroom-fit'))fitPlayroom(false);
     else if(playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}
   });

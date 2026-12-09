@@ -56,7 +56,7 @@
   const between = (a,b,t) => a+(b-a)*t;
   const random = (a,b) => between(a,b,Math.random());
 
-  function mount({room,app,hint,feedback,isBlocked,defaultHint}) {
+  function mount({room,app,hint:showHint,speak,feedback,isBlocked,defaultHint,demoState}) {
     const canvas = room.querySelector('canvas');
     const ctx = canvas.getContext('2d',{alpha:false});
     const wildlife = window.SaNaDuckPondWildlife?.mount({ctx,habitat:wildlifeHabitat});
@@ -69,6 +69,18 @@
     let ripples = [], drops = [], prints = [];
     let branches = [], fallsRocks = [], frogRocks = [], monkeys = [], frog = null;
     let visitorSpots = [], visitors = [], disturbedAt = -Infinity;
+    const demo = window.SaNaHabitatDemo.mount({room,ctx,speak,onState:demoState,
+      ready:()=>active&&Boolean(art)&&!isBlocked(),
+      capture:()=>({animals,ball,stock,herd,activity,selected,logShift,logAngle,clock,
+        ripples,drops,prints,monkeys,frog,visitors,disturbedAt,wildlifeState:wildlife?.snapshot()}),
+      practice:()=>{release();keys.clear();resetClearing();},
+      restore(saved){
+        ({animals,ball,stock,herd,activity,selected,logShift,logAngle,clock,
+          ripples,drops,prints,monkeys,frog,visitors,disturbedAt}=saved);
+        if (saved.wildlifeState) wildlife.restore(saved.wildlifeState);
+      }
+    });
+    const hint = words => { if (!demo.active) showHint(words); };
 
     const pointAt = (x,y) => ({x:width*x,y:height*y});
     const size = a => baseSize*(a.index===1?1.09:a.adult?1:.62+(a.index-2)*.035);
@@ -165,6 +177,7 @@
       if (!active) return;
       const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(2,window.devicePixelRatio||1);
       if (!w || !h || (w===width && h===height && density===dpr)) return;
+      demo.stop();
       const oldW = width, oldH = height;
       width = w;
       height = h;
@@ -753,8 +766,8 @@
 
     function updateVisitors(dt) {
       const b = basin('falls');
-      const near = clock>.7 && animals.some(a=>onBasin(a,'falls',1.04) || visitorSpots.some(({bank,w})=>
-        Math.hypot(a.x-bank.x,(a.y-bank.y)*1.32)<Math.min(b.rx*.74+17,baseSize*.59+w*.21)));
+      const near = clock>.7 && animals.some(a=>a.adult && (onBasin(a,'falls',1.04) || visitorSpots.some(({bank,w})=>
+        Math.hypot(a.x-bank.x,(a.y-bank.y)*1.32)<Math.min(b.rx*.74+17,baseSize*.59+w*.21))));
       if (near) disturbedAt = clock;
       for (const v of visitors) {
         const {bank,shelter,w} = visitorSpots[v.index];
@@ -806,6 +819,88 @@
       ctx.rotate(drinking?0:stride*.045);
       ctx.drawImage(image,-w*.5,-h,w,h);
       ctx.restore();
+    }
+
+    function playDemo() {
+      resize();
+      let leader,from,to,perch,monkey;
+      const slide = window.SaNaHabitatDemo.slide;
+      const spot = key => () => {
+        const p = field[key];
+        return {x:p.x,y:p.y-p.h*.4};
+      };
+      const lead = (text,index,destination,length,after,clearBank=false) => ({
+        text,length,after,limit:11,
+        start(){leader=animals[index];from={...leader};to=destination();startTrail('adult',leader);},
+        move(t){
+          walk(leader,slide(from,to,t),Infinity,1/60);
+          rememberTrail();
+          if (clearBank) {
+            const father = animals[1];
+            walk(father,pointAt(.82,.49),travelSpeed(),1/55);
+            father.waitUntil = clock+.20;
+          }
+        },
+        point:()=>({x:leader.x,y:leader.y-size(leader)*.47})
+      });
+      const visit = (kind,text,length=4.4) => ({text,length,after:()=>!activity,limit:11,
+        start:()=>begin(kind),point:spot(kind)});
+      demo.toggle([
+        lead('Drag Mother Elephant. The calves march behind her.',0,()=>pointAt(.66,.65),4.2),
+        lead('You can also lead the herd with Father Elephant.',1,()=>pointAt(.52,.56),3.5),
+        {text:'Drag the woven ball. The calves follow it.',length:4.1,
+          start(){startTrail('ball',ball);from={...ball};to=pointAt(.66,.75);},
+          move(t){
+            const p=inside(slide(from,to,t),field.ball.radius);
+            ball.spin+=dist(ball,p)/field.ball.radius*Math.sign(p.x-ball.x);
+            Object.assign(ball,p);rememberTrail();
+          },point:()=>ball},
+        visit('coconut','Tap a coconut tree. Each calf picks its own coconut.'),
+        visit('banana','The calves can pick bananas from the leaves.'),
+        visit('apple','Tap the apple tree to watch three different apples get picked.'),
+        visit('log','Tap the log. The calves tumble over one at a time.'),
+        visit('mud','Tap the mud. Look for muddy footprints.'),
+        visit('falls','Tap the waterfall to rinse the calves clean.'),
+        visit('pondLeft','Tap a pond. The calves drink and spray water from their trunks.'),
+        {text:'Tap a monkey or frog to make it hop around the falls.',length:3.1,
+          start(){monkey=monkeys.find(m=>m.home==='falls'&&m.to===null);if(monkey)jumpMonkey(monkey);hopFrog();},
+          point:()=>monkey?monkeyPosition(monkey):frogPosition()},
+        {text:'Tap a bird. Watch it fly close and return to its tree.',length:4,
+          start(){perch=wildlife?.perch(0);if(perch)wildlife.tap({x:perch.x,y:perch.y-perch.height*.45});},
+          point:()=>perch&&{x:perch.x,y:perch.y-perch.height*.45}},
+        lead('When a big elephant gets close, the drinking animals run off.',0,()=>basin('falls'),4.4,
+          ()=>visitors.every(v=>v.phase==='sheltered'),true),
+        lead('Lead the elephant away. The zebra, deer, horse, and bison return to drink.',0,
+          ()=>pointAt(.73,.68),4.1,()=>visitors.every(v=>v.phase==='drinking'),true),
+        visit('shade','Tap the shade tree to give the herd a rest.',4.4)
+      ]);
+    }
+
+    function resetClearing() {
+      clock = logShift = logAngle = 0;
+      selected = 0;
+      herd = activity = null;
+      stock = Object.fromEntries(treeKeys.map(key=>[key,groves[key].slots.map(()=>0)]));
+      monkeys = [
+        {home:'trees',at:0,to:null,direction:1,ready:1.45,began:0},
+        {home:'trees',at:2,to:null,direction:-1,ready:2.6,began:0},
+        {home:'falls',at:0,to:null,direction:1,ready:1.9,began:0},
+        {home:'falls',at:4,to:null,direction:-1,ready:3.2,began:0}
+      ];
+      frog = {at:0,to:null,direction:1,ready:2.2,began:0};
+      wildlife?.start();
+      drops = [];
+      prints = [];
+      ripples = [];
+      const spots = width<height*.97 ? [[.51,.59],...startSpots.slice(1)] : startSpots;
+      animals = spots.map(([x,y],index) => ({
+        ...pointAt(x,y),index,adult:index<2,face:index%2?-1:1,muddy:false,lift:0,tilt:0,
+        stride:0,walking:false,pose:'',poseUntil:0,goal:null,pond:null,
+        waitUntil:.3+index*.16,nextPond:4+index*2.4
+      }));
+      disturbedAt = -Infinity;
+      visitors = visitorSpots.map(({bank},index)=>({...bank,index,phase:'drinking',since:1.2+index*.5,face:1,stride:0}));
+      ball = {...field.ball,spin:0};
     }
 
     function shadow(x,y,w,opacity=.28) {
@@ -995,8 +1090,10 @@
       frame = 0;
       const dt = last ? clamp((now-last)/1000,0,.047) : 0;
       last = now;
-      if (!isBlocked()) update(dt);
+      if (isBlocked()) demo.stop();
+      else demo.tick(dt,update);
       draw();
+      demo.draw();
       schedule();
     }
 
@@ -1171,6 +1268,7 @@
     canvas.addEventListener('blur',finishKeys);
 
     function pause() {
+      demo.stop();
       release();
       finishKeys();
       last = 0;
@@ -1188,34 +1286,8 @@
         pause();
         active = true;
         room.hidden = false;
-        clock = logShift = logAngle = 0;
-        selected = 0;
-        animals = [];
-        visitors = [];
-        disturbedAt = -Infinity;
-        herd = activity = null;
-        ball = null;
-        stock = Object.fromEntries(treeKeys.map(key=>[key,groves[key].slots.map(()=>0)]));
-        monkeys = [
-          {home:'trees',at:0,to:null,direction:1,ready:1.45,began:0},
-          {home:'trees',at:2,to:null,direction:-1,ready:2.6,began:0},
-          {home:'falls',at:0,to:null,direction:1,ready:1.9,began:0},
-          {home:'falls',at:4,to:null,direction:-1,ready:3.2,began:0}
-        ];
-        frog = {at:0,to:null,direction:1,ready:2.2,began:0};
-        wildlife?.start();
-        drops = [];
-        prints = [];
-        ripples = [];
         resize();
-        const spots = width<height*.97 ? [[.51,.59],...startSpots.slice(1)] : startSpots;
-        animals = spots.map(([x,y],index) => ({
-          ...pointAt(x,y),index,adult:index<2,face:index%2?-1:1,muddy:false,lift:0,tilt:0,
-          stride:0,walking:false,pose:'',poseUntil:0,goal:null,pond:null,
-          waitUntil:.3+index*.16,nextPond:4+index*2.4
-        }));
-        visitors = visitorSpots.map(({bank},index)=>({...bank,index,phase:'drinking',since:1.2+index*.5,face:1,stride:0}));
-        ball = {...field.ball,spin:0};
+        resetClearing();
         hint(defaultHint);
         loadArt();
         schedule();
@@ -1227,7 +1299,7 @@
         cancelAnimationFrame(frame);
         frame = 0;
       },
-      pause
+      pause,playDemo,stopDemo:demo.stop
     };
   }
 
