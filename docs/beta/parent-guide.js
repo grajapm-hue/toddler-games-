@@ -123,7 +123,7 @@
         ['Mud and waterfall', '#elephant-trail-field', 'Tap the mud to watch the calves wallow and leave tracks. Tap the waterfall to rinse them and watch them walk back clean. Press M for mud or W for the waterfall.'],
         ['Pick fruit from the trees', '#elephant-trail-field', 'Tap a coconut, banana, or apple tree. Each calf reaches up and eats a different fruit. Picked fruit grows back. Press C for coconut, N for banana, or F for apple.'],
         ['Ponds and shade', '#elephant-trail-field', 'Tap a pond to invite the calves. Touch and slide a calf in water to aim its trunk spray. Tap the shade tree to rest. Press P or O for a pond, or R for rest.'],
-        ['Watch the wildlife', '#elephant-trail-field', 'Look for fish, a fishing crane, bees and butterflies. Tap a bird to see it fly and return to its branch. Tap a treetop monkey to send it leaping.']
+        ['Watch the wildlife', '#elephant-trail-field', 'Look for fish, a fishing crane, bees and butterflies. Tap a bird to see it fly and return to its branch. Tap a treetop monkey to send it leaping. At the waterfall, monkeys and a frog hop from rock to rock. The zebra, deer, horse, and bison run away when elephants approach and return to drink when the bank is quiet.']
       ],
       tools: [['Start again', required('#again'), 'New brings the clean herd back to their starting spots.']]
     },

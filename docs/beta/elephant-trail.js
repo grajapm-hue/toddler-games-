@@ -2,14 +2,26 @@
   'use strict';
 
   const names = ['field','adult-0','adult-1','adult-2','calf-0','calf-1','calf-2','falls','mud','pond','log',
-    'shade','ball','coconut-tree','banana-tree','apple-tree','coconut','banana','apple','monkey-rest','monkey-jump'];
+    'shade','ball','coconut-tree','banana-tree','apple-tree','coconut','banana','apple','monkey-rest','monkey-jump',
+    'mossy-rock','waterfall-frog','deer-drink','zebra-drink','horse-drink','bison-drink',
+    'deer-run','zebra-run','horse-run','bison-run'];
   const assetRoot = './elephant-trail-art/';
   const sharedArt = {
     banana:'./game-book-art/v375/jump-and-move/banana-bunch.webp',
     apple:'./count-art/apple.webp',
     'monkey-rest':'./game-book-art/v379/jump-and-move/monkey-rest.webp',
-    'monkey-jump':'./game-book-art/v375/jump-and-move/monkey-jump.webp'
+    'monkey-jump':'./game-book-art/v375/jump-and-move/monkey-jump.webp',
+    'mossy-rock':'./game-book-art/v379/jump-and-move/mossy-rock.webp',
+    'deer-drink':'./game-book-art/v380/jump-and-move/deer-drinking.webp',
+    'zebra-drink':'./game-book-art/v380/jump-and-move/zebra-drinking.webp',
+    'horse-drink':'./game-book-art/v380/jump-and-move/horse-drinking.webp'
   };
+  const visitorsAt = [
+    {name:'deer',x:-1.11,y:.36,scale:.70,drinkFace:-1},
+    {name:'zebra',x:-.56,y:.95,scale:.94,drinkFace:-1},
+    {name:'horse',x:.53,y:1.02,scale:1,drinkFace:1},
+    {name:'bison',x:1.15,y:.47,scale:1.08,drinkFace:1}
+  ];
   const wildlifeHabitat = {
     treesBehind:true, treeScale:.239, minTree:47, birdScale:.47, fishScale:.68, craneScale:.68, flowerScale:.69,
     homes:(w,h)=>w<h*.97
@@ -55,7 +67,8 @@
     let width = 0, height = 0, density = 1, baseSize = 0, field;
     let animals = [], ball, stock, pointer, herd, activity, selected = 0, logShift = 0, logAngle = 0;
     let ripples = [], drops = [], prints = [];
-    let branches = [], monkeys = [];
+    let branches = [], fallsRocks = [], frogRocks = [], monkeys = [], frog = null;
+    let visitorSpots = [], visitors = [], disturbedAt = -Infinity;
 
     const pointAt = (x,y) => ({x:width*x,y:height*y});
     const size = a => baseSize*(a.index===1?1.09:a.adult?1:.62+(a.index-2)*.035);
@@ -81,6 +94,7 @@
         art = Object.fromEntries(pictures);
         muddyArt = Object.fromEntries(names.slice(1,7).map(name => [name,paintMud(art[name])]));
         measure();
+        for (const v of visitors) Object.assign(v,visitorSpots[v.index].bank);
         status.hidden = true;
         schedule();
       } catch {
@@ -133,6 +147,7 @@
         apple:portrait?prop('apple-tree',.69,.355,.32,.32):prop('apple-tree',.66,.335,.29,.17)
       };
       field.ball.radius = field.ball.w*.48;
+      measureFallsWildlife();
       if (wildlife) {
         const waterRegions = ['pondLeft','pondRight','falls'].map(basin);
         const waterline = new Path2D();
@@ -165,6 +180,10 @@
           a.goal = null;
           a.pond = null;
         }
+        for (const v of visitors) {
+          const place = visitorSpots[v.index];
+          Object.assign(v,v.phase==='drinking'?place.bank:v.phase==='sheltered'?place.shelter:scale(v));
+        }
         if (ball) Object.assign(ball,inside(scale(ball),field.ball.radius));
         if (herd) herd.route = herd.route.map(scale);
         if (pointer) {
@@ -189,6 +208,28 @@
       const p = field[key];
       const falls = key==='falls';
       return {x:p.x,y:p.y-p.h*(falls?.20:.36),rx:p.w*(falls?.41:.36),ry:p.h*(falls?.175:.26)};
+    }
+
+    function measureFallsWildlife() {
+      const b = basin('falls');
+      const image = art?.['mossy-rock'];
+      const aspect = image ? image.height/image.width : .49;
+      const rockWidth = clamp(field.falls.w*.14,17,54);
+      const rocks = (positions,scale) => positions.map(([x,y,variation]) => {
+        const w = rockWidth*scale*variation, h = w*aspect;
+        return {x:clamp(b.x+x*b.rx,w*.51+3,width-w*.51-3),y:b.y+y*b.ry,w,h};
+      });
+      fallsRocks = rocks([[-1.01,-.17,1.04],[-.52,.52,.88],[0,.72,1.05],[.53,.55,.91],[1.03,-.18,1.10]],1);
+      frogRocks = rocks([[-.34,1.35,1.08],[.02,1.42,.91],[.39,1.43,1]],.58);
+      const size = clamp(Math.min(width,height)*.153,32,117);
+      visitorSpots = visitorsAt.map(({x,y,scale},i) => {
+        const w = Math.min(size*scale,b.rx*1.04);
+        const bank = {x:clamp(b.x+x*b.rx,w*.52+4,width-w*.52-4),y:b.y+b.ry*y};
+        const shelter = x<0 ? {x:-w*.70,y:b.y+b.ry*(.98+i*.57)}
+          : {x:Math.min(width-w*.52,b.x+b.rx*(2.12+(i-2)*.55)),
+            y:Math.max(height*.23,b.y-b.ry*(2.0+(i-2)*.46))};
+        return {w,bank,shelter};
+      });
     }
 
     function onBasin(p,key,scale=1) {
@@ -543,6 +584,7 @@
       clock += dt;
       wildlife?.tick(dt);
       updateMonkeys();
+      updateFrog();
       if (!activity || activity.kind!=='shade') {
         for (const a of animals.slice(0,2)) {
           if (herd?.leader!==a && pointer?.item!==a) roam(a,dt);
@@ -560,6 +602,7 @@
       } else {
         for (const calf of animals.slice(2)) if (pointer?.item!==calf) roam(calf,dt);
       }
+      updateVisitors(dt);
       for (const a of animals) if (a.pose && a.poseUntil<clock && !activity) a.pose = '';
       for (const p of drops) {
         p.life -= dt;
@@ -574,16 +617,27 @@
       prints = prints.filter(p=>p.life>0);
     }
 
+    function monkeyRoute(monkey) {
+      return monkey.home==='falls' ? fallsRocks : branches;
+    }
+
     function jumpMonkey(monkey) {
       if (monkey.to!==null) return false;
-      const origin = branches[monkey.at];
+      const route = monkeyRoute(monkey), origin = route[monkey.at];
       if (!origin) return false;
-      const busy = new Set(monkeys.filter(other=>other!==monkey).flatMap(other=>[other.at,other.to]));
-      const landing = branches.map((b,i)=>({i,gap:dist(b,origin)}))
-        .filter(({i})=>i!==monkey.at&&!busy.has(i))
-        .sort((a,b)=>a.gap-b.gap)[0];
-      if (!landing) return false;
-      monkey.to = landing.i;
+      const busy = new Set(monkeys.filter(other=>other!==monkey&&other.home===monkey.home).flatMap(other=>[other.at,other.to]));
+      const available = i => i>=0&&i<route.length&&!busy.has(i);
+      let landing;
+      if (monkey.home==='falls') {
+        landing = [monkey.at+monkey.direction,monkey.at-monkey.direction].find(available);
+      } else {
+        landing = route.map((b,i)=>({i,gap:dist(b,origin)}))
+          .filter(({i})=>i!==monkey.at&&available(i))
+          .sort((a,b)=>a.gap-b.gap)[0]?.i;
+      }
+      if (landing===undefined) return false;
+      monkey.direction = Math.sign(landing-monkey.at);
+      monkey.to = landing;
       monkey.began = clock;
       return true;
     }
@@ -594,6 +648,7 @@
           monkey.at = monkey.to;
           monkey.to = null;
           monkey.ready = clock+random(1.3,2.7);
+          if (monkey.home==='falls') rippleAtRock(fallsRocks[monkey.at],5);
         } else if (monkey.to===null && clock>=monkey.ready) {
           if (!jumpMonkey(monkey)) monkey.ready = clock+.25;
         }
@@ -601,18 +656,22 @@
     }
 
     function monkeyPosition(monkey) {
-      const from = branches[monkey.at];
+      const route = monkeyRoute(monkey), from = route[monkey.at];
       if (!from) return null;
-      const to = branches[monkey.to];
+      const to = route[monkey.to];
+      const pool = monkey.home==='falls';
+      const fromY = pool ? from.y-from.h*.57 : from.y;
+      const toY = to && (pool ? to.y-to.h*.57 : to.y);
       const t = to ? clamp((clock-monkey.began)/.69,0,1) : 0;
       const arc = Math.sin(Math.PI*t);
-      const w = clamp(Math.min(width,height)*.121,24,92)*(to?1:.84);
+      const w = clamp(Math.min(width,height)*(pool?.138:.121),pool?28:24,pool?103:92)*(to?1:.84);
       const jumpImage = art['monkey-jump'];
       const clearance = w*(jumpImage.height/jumpImage.width*.73+.115)+5;
-      const jumpHeight = to ? Math.max(0,Math.min(height*.073,57,Math.min(from.y,to.y)-clearance)) : 0;
+      const heightLimit = pool ? Math.min(dist(from,to??from)*.51+8,61) : 57;
+      const jumpHeight = to ? Math.max(0,Math.min(height*.073,heightLimit,Math.min(fromY,toY)-clearance)) : 0;
       return {x:to?between(from.x,to.x,t):from.x,
-        y:to?between(from.y,to.y,t)-arc*jumpHeight:from.y,
-        face:to?Math.sign(to.x-from.x):(monkey.at===branches.length-1?-1:1),w,arc,jumping:Boolean(to)};
+        y:to?between(fromY,toY,t)-arc*jumpHeight:fromY,
+        face:monkey.direction,w,arc,jumping:Boolean(to)};
     }
 
     function drawMonkeys() {
@@ -630,11 +689,123 @@
     }
 
     function tapMonkey(p) {
-      return monkeys.some(monkey => {
+      return monkeys.find(monkey => {
         const perch = monkeyPosition(monkey);
         return perch && !perch.jumping && Math.abs(p.x-perch.x)<perch.w*.58 &&
           p.y>=perch.y-perch.w*.92 && p.y<=perch.y+6 && jumpMonkey(monkey);
       });
+    }
+
+    function rippleAtRock(rock,radius) {
+      const b = basin('falls');
+      const edge = Math.hypot((rock.x-b.x)/b.rx,(rock.y-b.y)/b.ry);
+      const fraction = Math.min(.77,.95/edge);
+      ring({x:between(b.x,rock.x,fraction),y:between(b.y,rock.y,fraction)},false,radius);
+    }
+
+    function hopFrog() {
+      if (frog.to!==null) return false;
+      if (frog.at+frog.direction<0 || frog.at+frog.direction>=frogRocks.length) frog.direction *= -1;
+      frog.to = frog.at+frog.direction;
+      frog.began = clock;
+      return true;
+    }
+
+    function updateFrog() {
+      if (frog.to!==null && clock-frog.began>=.49) {
+        frog.at = frog.to;
+        frog.to = null;
+        frog.ready = clock+random(2.7,4.5);
+        rippleAtRock(frogRocks[frog.at],2);
+      } else if (frog.to===null && clock>=frog.ready) hopFrog();
+    }
+
+    function frogPosition() {
+      const from = frogRocks[frog.at], to = frogRocks[frog.to];
+      const t = to ? clamp((clock-frog.began)/.49,0,1) : 0;
+      const arc = Math.sin(t*Math.PI);
+      const w = clamp(Math.min(width,height)*.062,21,48);
+      const sourceY = from.y-from.h*.58;
+      return {x:to?between(from.x,to.x,t):from.x,
+        y:to?between(sourceY,to.y-to.h*.58,t)-arc*w*.62:sourceY,w,arc};
+    }
+
+    function drawPoolWildlife() {
+      for (const rock of [...fallsRocks,...frogRocks]) {
+        shadow(rock.x,rock.y,rock.w,.24);
+        prop({...rock,name:'mossy-rock'});
+      }
+      drawMonkeys();
+      const p = frogPosition();
+      const image = art['waterfall-frog'], h = p.w*image.height/image.width;
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.scale(frog.direction*(1+p.arc*.12),1-p.arc*.15);
+      ctx.rotate(-p.arc*.18);
+      ctx.drawImage(image,-p.w*.50,-h,p.w,h);
+      ctx.restore();
+    }
+
+    function tapFrog(p) {
+      const spot = frogPosition();
+      return Math.abs(p.x-spot.x)<spot.w*.63 && p.y>=spot.y-spot.w*.73 && p.y<=spot.y+5 && hopFrog();
+    }
+
+    function updateVisitors(dt) {
+      const b = basin('falls');
+      const near = clock>.7 && animals.some(a=>onBasin(a,'falls',1.04) || visitorSpots.some(({bank,w})=>
+        Math.hypot(a.x-bank.x,(a.y-bank.y)*1.32)<Math.min(b.rx*.74+17,baseSize*.59+w*.21)));
+      if (near) disturbedAt = clock;
+      for (const v of visitors) {
+        const {bank,shelter,w} = visitorSpots[v.index];
+        if (near && (v.phase==='drinking' || v.phase==='returning')) v.phase = 'fleeing';
+        if (v.phase==='sheltered') {
+          if (clock-disturbedAt>=2.9+v.index*.37 && clock-v.since>=1.1+v.index*.2) v.phase = 'returning';
+          continue;
+        }
+        if (v.phase==='drinking') {
+          if (clock>=v.since) {
+            const snout = {x:v.x+Math.sign(b.x-v.x)*w*.40,y:v.y-w*.055};
+            const ripple = {x:between(snout.x,b.x,.18),y:between(snout.y,b.y,.20)};
+            if (onBasin(ripple,'falls')) ring(ripple,false,2.3);
+            v.since = clock+random(1.9,3.2);
+          }
+          continue;
+        }
+        const leaving = v.phase==='fleeing', goal = leaving?shelter:bank;
+        const gap = dist(v,goal), pace = travelSpeed()*(leaving?1.84:1.06);
+        const step = Math.min(gap,pace*dt);
+        if (gap>0) {
+          const dx = goal.x-v.x;
+          v.x += dx/gap*step;
+          v.y += (goal.y-v.y)/gap*step;
+          if (Math.abs(dx)>1) v.face = Math.sign(dx);
+          v.stride = (v.stride+step/(w*.62))%1;
+        }
+        if (gap-step<1) {
+          Object.assign(v,goal,{phase:leaving?'sheltered':'drinking',since:clock});
+        }
+      }
+    }
+
+    function drawVisitor(v) {
+      if (v.phase==='sheltered') return;
+      const {name,drinkFace} = visitorsAt[v.index];
+      const {w,shelter,bank} = visitorSpots[v.index];
+      const drinking = v.phase==='drinking';
+      const image = art[name+(drinking?'-drink':'-run')];
+      const h = w*image.height/image.width;
+      const face = drinking ? (bank.x<basin('falls').x?1:-1)*drinkFace : v.face;
+      const stride = Math.sin(v.stride*Math.PI*2);
+      const opacity = drinking || shelter.x<0 ? 1 : clamp(dist(v,shelter)/(w*.72),0,1);
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      shadow(v.x,v.y,w,.21);
+      ctx.translate(v.x,v.y-(drinking?Math.sin(clock*2.5+v.index)*w*.006:Math.abs(stride)*w*.076));
+      ctx.scale(face,1);
+      ctx.rotate(drinking?0:stride*.045);
+      ctx.drawImage(image,-w*.5,-h,w,h);
+      ctx.restore();
     }
 
     function shadow(x,y,w,opacity=.28) {
@@ -754,7 +925,7 @@
         if (groves[key]) drawCanopy(key);
       }
       wildlife?.drawGround();
-      drawMonkeys();
+      drawPoolWildlife();
       const f = field.falls;
       if (Math.floor(clock*14)%4===0 && drops.length<60) {
         drops.push({x:f.x+random(-.15,.16)*f.w,y:f.y-f.h*.34,vx:random(-17,17),vy:random(-42,-14),life:.27,mud:false});
@@ -779,7 +950,10 @@
       shadow(log.x+logShift,log.y-log.h*.06,log.w);
       prop({...log,x:log.x+logShift},logAngle);
       if (pointer?.item!==ball) drawToy(ball);
-      for (const a of [...animals].sort((a,b)=>a.y-b.y)) animal(a);
+      for (const a of [...animals,...visitors].sort((a,b)=>a.y-b.y)) {
+        if ('phase' in a) drawVisitor(a);
+        else animal(a);
+      }
       drawHarvest();
       if (pointer?.item===ball) drawToy(ball);
       wildlife?.drawAir();
@@ -874,8 +1048,14 @@
         beginHarvest(canopy);
         return;
       }
-      if (tapMonkey(p)) {
-        hint('Watch the monkey leap to another branch!');
+      const monkey = tapMonkey(p);
+      if (monkey) {
+        hint(monkey.home==='falls'?'Watch the monkey leap across the waterfall pool!':'Watch the monkey leap to another branch!');
+        return;
+      }
+      if (tapFrog(p)) {
+        feedback('waterStep');
+        hint('The little frog hops along the water.');
         return;
       }
       if (wildlife?.tap(p)) {
@@ -1011,20 +1191,30 @@
         clock = logShift = logAngle = 0;
         selected = 0;
         animals = [];
+        visitors = [];
+        disturbedAt = -Infinity;
         herd = activity = null;
         ball = null;
         stock = Object.fromEntries(treeKeys.map(key=>[key,groves[key].slots.map(()=>0)]));
-        monkeys = [{at:0,to:null,ready:1.45,began:0},{at:2,to:null,ready:2.6,began:0}];
+        monkeys = [
+          {home:'trees',at:0,to:null,direction:1,ready:1.45,began:0},
+          {home:'trees',at:2,to:null,direction:-1,ready:2.6,began:0},
+          {home:'falls',at:0,to:null,direction:1,ready:1.9,began:0},
+          {home:'falls',at:4,to:null,direction:-1,ready:3.2,began:0}
+        ];
+        frog = {at:0,to:null,direction:1,ready:2.2,began:0};
         wildlife?.start();
         drops = [];
         prints = [];
         ripples = [];
         resize();
-        animals = startSpots.map(([x,y],index) => ({
+        const spots = width<height*.97 ? [[.51,.59],...startSpots.slice(1)] : startSpots;
+        animals = spots.map(([x,y],index) => ({
           ...pointAt(x,y),index,adult:index<2,face:index%2?-1:1,muddy:false,lift:0,tilt:0,
           stride:0,walking:false,pose:'',poseUntil:0,goal:null,pond:null,
           waitUntil:.3+index*.16,nextPond:4+index*2.4
         }));
+        visitors = visitorSpots.map(({bank},index)=>({...bank,index,phase:'drinking',since:1.2+index*.5,face:1,stride:0}));
         ball = {...field.ball,spin:0};
         hint(defaultHint);
         loadArt();
