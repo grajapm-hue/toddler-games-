@@ -27,7 +27,7 @@
   const ease = t => t*t*(3-2*t);
   const period = Math.PI*2;
 
-  function mount({ctx}) {
+  function mount({ctx,habitat={}}) {
     let art, width, height, shortEdge, waterline, inset, field;
     let flowers = [], trees = [], scenery = [], lanes = [], craneBanks = [];
     let elapsed = 0, flights = [null,null];
@@ -63,7 +63,7 @@
       return {x:clamp(x,minX,maxX),y:Math.max(y,fallbackY)};
     }
 
-    function resize({w,h,pond,projection,inWater,motherWidth}) {
+    function resize({w,h,pond,projection,inWater,motherWidth,waterRegions}) {
       if (!art) return;
       width = w;
       height = h;
@@ -71,17 +71,17 @@
       waterline = pond;
       field = projection;
       inset = clamp(shortEdge*.014,5,12);
-      flowers = flowersAt.map(([u,v,name],i) => {
-        const size = clamp(shortEdge * (.066 + (i%4)*.015),24,78) * (v>.78 ? 1.12 : .88);
+      flowers = (habitat.flowers??flowersAt).map(([u,v,name],i) => {
+        const size = clamp(shortEdge * (.066 + (i%4)*.015),24,78) * (v>.78 ? 1.12 : .88) * (habitat.flowerScale??1);
         const margin = size*.42;
         return {...planting(width*u,height*v,margin,width-margin,inWater,margin*.25,height*.95),name,size};
       });
-      const treeWidth = clamp(shortEdge*.51,96,Math.min(410,width*.69));
-      const homes = width < height*.90 ? portraitHomes : landscapeHomes;
+      const treeWidth = clamp(shortEdge*(habitat.treeScale??.51),habitat.minTree??96,Math.min(410,width*.69));
+      const homes = habitat.homes?.(w,h) ?? (width < height*.90 ? portraitHomes : landscapeHomes);
       trees = homes.map(([u,v,flip],i) => {
         const size = treeWidth * (i === 0 ? 1 : .86);
         const treeHeight = size*art['farm-tree'].height/art['farm-tree'].width;
-        const birdWidth = motherWidth * (i === 0 ? 1.25 : 1.20);
+        const birdWidth = motherWidth * (habitat.birdScale??(i === 0 ? 1.25 : 1.20));
         const birdHeight = birdWidth*art['finch-perch'].height/art['finch-perch'].width;
         const branchOffset = (flip ? -1 : 1)*size*branchX;
         const left = flip ? 1-treeAnchor : treeAnchor;
@@ -102,6 +102,18 @@
 
       lanes = [];
       craneBanks = [];
+      if (waterRegions) {
+        for (const [index,area] of waterRegions.entries()) {
+          for (const offset of [-.45,0,.43]) {
+            const halfWidth = area.rx*Math.sqrt(1-offset*offset);
+            const margin = Math.min(inset,halfWidth*.14);
+            const y = area.y+area.ry*offset;
+            lanes.push({left:area.x-halfWidth+margin,right:area.x+halfWidth-margin,y});
+            if (index===0 && area.x+halfWidth<width-shortEdge*.095) craneBanks.push({x:area.x+halfWidth,y});
+          }
+        }
+        return;
+      }
       for (const sourceY of [.40,.45,.50,.535,.57,.60,.63,.66,.70,.74]) {
         const y = field.y + field.h*sourceY;
         if (y < height*.18 || y > height*.90) continue;
@@ -119,7 +131,7 @@
 
     function drawFish() {
       if (!lanes.length) return;
-      const size = clamp(shortEdge*.077,24,63);
+      const size = clamp(shortEdge*.077,24,63)*(habitat.fishScale??1);
       ctx.save();
       ctx.clip(waterline);
       for (let i = 0; i < 8; i++) {
@@ -142,7 +154,7 @@
     function drawCrane() {
       if (!craneBanks.length) return;
       const phase = elapsed%6.6;
-      const size = clamp(shortEdge*.20,58,144);
+      const size = clamp(shortEdge*.20,58,144)*(habitat.craneScale??1);
       const middle = Math.floor(craneBanks.length*.43);
       const bank = craneBanks[middle];
       const next = craneBanks[Math.min(middle+1,craneBanks.length-1)];
@@ -178,11 +190,17 @@
       sprite(name,x,y,w,{anchor:strike ? .48 : .5,angle:watching ? Math.sin(phase*3)*.015 : 0});
     }
 
+    function drawTrees() {
+      for (const item of trees) sprite('farm-tree',item.x,item.y,item.size,{flip:item.flip,anchor:treeAnchor});
+    }
+
     function drawGround() {
       if (!field) return;
       drawFish();
       for (const item of scenery) {
-        if (item.perch) sprite('farm-tree',item.x,item.y,item.size,{flip:item.flip,anchor:treeAnchor});
+        if (item.perch) {
+          if (!habitat.treesBehind) sprite('farm-tree',item.x,item.y,item.size,{flip:item.flip,anchor:treeAnchor});
+        }
         else sprite(item.name,item.x,item.y,item.size);
       }
       drawCrane();
@@ -250,7 +268,7 @@
     function drawAir() {
       if (!field) return;
       drawPollinators();
-      trees.forEach((tree,i) => {
+      trees.slice(0,flights.length).forEach((tree,i) => {
         const bird = flightPosition(tree,i);
         if (bird) sprite(bird.name,bird.x,bird.y,bird.size,bird);
       });
@@ -258,7 +276,7 @@
 
     function tap(p) {
       const selected = trees.findIndex(({perch,flip},i) => {
-        if (flights[i] !== null) return false;
+        if (i>=flights.length || flights[i] !== null) return false;
         const x = (p.x-perch.x)*(flip ? -1 : 1);
         return x >= -perch.size*birdAnchor-6 && x <= perch.size*(1-birdAnchor)+6 &&
           p.y >= perch.y-perch.height-6 && p.y <= perch.y+7;
@@ -269,7 +287,8 @@
     }
 
     return {
-      load, resize, drawGround, drawAir, tap,
+      load, resize, drawGround, drawAir, drawTrees, tap,
+      branches:()=>trees.slice(flights.length).map(tree=>({...tree.perch})),
       start() {
         elapsed = 0;
         flights = [null,null];

@@ -2,11 +2,21 @@
   'use strict';
 
   const names = ['field','adult-0','adult-1','adult-2','calf-0','calf-1','calf-2','falls','mud','pond','log',
-    'shade','ball','coconut-tree','banana-tree','apple-tree','coconut','banana','apple'];
+    'shade','ball','coconut-tree','banana-tree','apple-tree','coconut','banana','apple','monkey-rest','monkey-jump'];
   const assetRoot = './elephant-trail-art/';
-  const fruitSources = {
+  const sharedArt = {
     banana:'./game-book-art/v375/jump-and-move/banana-bunch.webp',
-    apple:'./count-art/apple.webp'
+    apple:'./count-art/apple.webp',
+    'monkey-rest':'./game-book-art/v379/jump-and-move/monkey-rest.webp',
+    'monkey-jump':'./game-book-art/v375/jump-and-move/monkey-jump.webp'
+  };
+  const wildlifeHabitat = {
+    treesBehind:true, treeScale:.239, minTree:47, birdScale:.47, fishScale:.68, craneScale:.68, flowerScale:.69,
+    homes:(w,h)=>w<h*.97
+      ? [[.11,.245,false],[.90,.237,true],[.29,.206,false],[.50,.205,true],[.73,.218,true]]
+      : [[.10,.273,false],[.92,.264,true],[.30,.227,false],[.49,.232,true],[.69,.248,true]],
+    flowers:[[.076,.65,'orchid'],[.25,.86,'gold'],[.34,.92,'coral'],[.54,.96,'orchid'],[.63,.86,'gold'],
+      [.78,.93,'shrub'],[.95,.92,'orchid'],[.94,.68,'coral'],[.32,.57,'gold'],[.55,.55,'shrub'],[.78,.45,'gold']]
   };
   // Positions in each canopy, measured from the root line.
   const groves = {
@@ -39,6 +49,7 @@
   function mount({room,app,hint,feedback,isBlocked,defaultHint}) {
     const canvas = room.querySelector('canvas');
     const ctx = canvas.getContext('2d',{alpha:false});
+    const wildlife = window.SaNaDuckPondWildlife?.mount({ctx,habitat:wildlifeHabitat});
     const status = room.querySelector('[role=status]');
     const retry = room.querySelector('button');
     const keys = new Set();
@@ -46,6 +57,7 @@
     let width = 0, height = 0, density = 1, baseSize = 0, field;
     let animals = [], ball, stock, pointer, herd, activity, selected = 0, logShift = 0, logAngle = 0;
     let ripples = [], drops = [], prints = [];
+    let branches = [], monkeys = [];
 
     const pointAt = (x,y) => ({x:width*x,y:height*y});
     const size = a => baseSize*(a.index===1?1.09:a.adult?1:.62+(a.index-2)*.035);
@@ -58,13 +70,16 @@
       status.textContent = 'Getting the jungle ready…';
       retry.hidden = true;
       try {
-        const pictures = await Promise.all(names.map(async name => {
-          const url = fruitSources[name] ?? assetRoot+name+'.webp';
-          const image = new Image();
-          image.src = url;
-          await image.decode();
-          return [name,image];
-        }));
+        const [pictures] = await Promise.all([
+          Promise.all(names.map(async name => {
+            const url = sharedArt[name] ?? assetRoot+name+'.webp';
+            const image = new Image();
+            image.src = url;
+            await image.decode();
+            return [name,image];
+          })),
+          wildlife?.load().catch(()=>{})
+        ]);
         art = Object.fromEntries(pictures);
         muddyArt = Object.fromEntries(names.slice(1,7).map(name => [name,paintMud(art[name])]));
         measure();
@@ -120,6 +135,17 @@
         apple:portrait?prop('apple-tree',.69,.355,.32,.32):prop('apple-tree',.66,.335,.29,.17)
       };
       field.ball.radius = field.ball.w*.48;
+      if (wildlife) {
+        const waterRegions = ['pondLeft','pondRight','falls'].map(basin);
+        const waterline = new Path2D();
+        for (const b of waterRegions) {
+          waterline.moveTo(b.x+b.rx,b.y);
+          waterline.ellipse(b.x,b.y,b.rx,b.ry,0,0,Math.PI*2);
+        }
+        wildlife.resize({w:width,h:height,pond:waterline,projection:{y:0,h:height},waterRegions,
+          inWater:(x,y)=>Boolean(waterAt({x,y})),motherWidth:baseSize});
+        branches = wildlife.branches().sort((a,b)=>a.x-b.x);
+      }
     }
 
     function resize() {
@@ -517,6 +543,8 @@
 
     function update(dt) {
       clock += dt;
+      wildlife?.tick(dt);
+      updateMonkeys();
       if (!activity || activity.kind!=='shade') {
         for (const a of animals.slice(0,2)) {
           if (herd?.leader!==a && pointer?.item!==a) roam(a,dt);
@@ -546,6 +574,69 @@
       drops = drops.filter(p=>p.life>0);
       ripples = ripples.filter(p=>p.age<p.life);
       prints = prints.filter(p=>p.life>0);
+    }
+
+    function jumpMonkey(monkey) {
+      if (monkey.to!==null) return false;
+      const origin = branches[monkey.at];
+      if (!origin) return false;
+      const busy = new Set(monkeys.filter(other=>other!==monkey).flatMap(other=>[other.at,other.to]));
+      const landing = branches.map((b,i)=>({i,gap:dist(b,origin)}))
+        .filter(({i})=>i!==monkey.at&&!busy.has(i))
+        .sort((a,b)=>a.gap-b.gap)[0];
+      if (!landing) return false;
+      monkey.to = landing.i;
+      monkey.began = clock;
+      return true;
+    }
+
+    function updateMonkeys() {
+      for (const monkey of monkeys) {
+        if (monkey.to!==null && clock-monkey.began>=.69) {
+          monkey.at = monkey.to;
+          monkey.to = null;
+          monkey.ready = clock+random(1.3,2.7);
+        } else if (monkey.to===null && clock>=monkey.ready) {
+          if (!jumpMonkey(monkey)) monkey.ready = clock+.25;
+        }
+      }
+    }
+
+    function monkeyPosition(monkey) {
+      const from = branches[monkey.at];
+      if (!from) return null;
+      const to = branches[monkey.to];
+      const t = to ? clamp((clock-monkey.began)/.69,0,1) : 0;
+      const arc = Math.sin(Math.PI*t);
+      const w = clamp(Math.min(width,height)*.121,24,92)*(to?1:.84);
+      const jumpImage = art['monkey-jump'];
+      const clearance = w*(jumpImage.height/jumpImage.width*.73+.115)+5;
+      const jumpHeight = to ? Math.max(0,Math.min(height*.073,57,Math.min(from.y,to.y)-clearance)) : 0;
+      return {x:to?between(from.x,to.x,t):from.x,
+        y:to?between(from.y,to.y,t)-arc*jumpHeight:from.y,
+        face:to?Math.sign(to.x-from.x):(monkey.at===branches.length-1?-1:1),w,arc,jumping:Boolean(to)};
+    }
+
+    function drawMonkeys() {
+      for (const monkey of monkeys) {
+        const p = monkeyPosition(monkey);
+        if (!p) continue;
+        const image = art[p.jumping?'monkey-jump':'monkey-rest'], h = p.w*image.height/image.width;
+        ctx.save();
+        ctx.translate(p.x,p.y);
+        ctx.scale(p.face,1);
+        ctx.rotate(-p.arc*.14);
+        ctx.drawImage(image,-p.w*(p.jumping?.51:.70),-h*(p.jumping?.73:.96),p.w,h);
+        ctx.restore();
+      }
+    }
+
+    function tapMonkey(p) {
+      return monkeys.some(monkey => {
+        const perch = monkeyPosition(monkey);
+        return perch && !perch.jumping && Math.abs(p.x-perch.x)<perch.w*.58 &&
+          p.y>=perch.y-perch.w*.92 && p.y<=perch.y+6 && jumpMonkey(monkey);
+      });
     }
 
     function shadow(x,y,w,opacity=.28) {
@@ -682,6 +773,7 @@
       const zoom = Math.max(width/background.width,height/background.height);
       const w = background.width*zoom, h = background.height*zoom;
       ctx.drawImage(background,(width-w)*.50,(height-h)*.29,w,h);
+      wildlife?.drawTrees();
       const scenery = ['shade','falls','mud','pondLeft','pondRight',...treeKeys].sort((a,b)=>field[a].y-field[b].y);
       for (const key of scenery) {
         const p = field[key];
@@ -689,6 +781,8 @@
         prop(p);
         if (groves[key]) drawCanopy(key);
       }
+      wildlife?.drawGround();
+      drawMonkeys();
       const f = field.falls;
       if (Math.floor(clock*14)%4===0 && drops.length<60) {
         drops.push({x:f.x+random(-.15,.16)*f.w,y:f.y-f.h*.34,vx:random(-17,17),vy:random(-42,-14),life:.27,mud:false});
@@ -716,6 +810,7 @@
       for (const a of [...animals].sort((a,b)=>a.y-b.y)) animal(a);
       drawHarvest();
       if (pointer?.item===ball) drawToy(ball);
+      wildlife?.drawAir();
       for (const p of ripples) {
         const t = p.age/p.life, radius = p.radius+32*t;
         ctx.beginPath();
@@ -783,6 +878,15 @@
       });
     }
 
+    function atCanopy(p) {
+      return treeKeys.find(kind => {
+        const tree = field[kind];
+        const center = Math.abs(p.x-tree.x)<tree.w*.29 && p.y>tree.y-tree.h*.96 && p.y<tree.y-tree.h*.36;
+        return center || groves[kind].slots.some((slot,i)=>stock[kind][i]<=clock &&
+          dist(p,fruitPoint(kind,i))<Math.max(8,tree.w*groves[kind].scale*.67));
+      });
+    }
+
     function beginPointer(event,kind,item,p) {
       pointer = {id:event.pointerId,kind,item,offset:{x:item.x-p.x,y:item.y-p.y},anchor:p,lastSpray:-Infinity};
       canvas.setPointerCapture(event.pointerId);
@@ -800,6 +904,19 @@
       });
       if (marked) {
         begin(marked);
+        return;
+      }
+      const canopy = atCanopy(p);
+      if (canopy) {
+        beginHarvest(canopy);
+        return;
+      }
+      if (tapMonkey(p)) {
+        hint('Watch the monkey leap to another branch!');
+        return;
+      }
+      if (wildlife?.tap(p)) {
+        hint('The bird flies around and comes back to its branch.');
         return;
       }
       if (dist(p,ball)<Math.max(19,field.ball.radius)) {
@@ -934,6 +1051,8 @@
         herd = activity = null;
         ball = null;
         stock = Object.fromEntries(treeKeys.map(key=>[key,groves[key].slots.map(()=>0)]));
+        monkeys = [{at:0,to:null,ready:1.45,began:0},{at:2,to:null,ready:2.6,began:0}];
+        wildlife?.start();
         drops = [];
         prints = [];
         ripples = [];
