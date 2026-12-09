@@ -1,12 +1,28 @@
 (() => {
   'use strict';
 
-  const names = ['field','adult-0','adult-1','adult-2','calf-0','calf-1','calf-2','falls','mud','pond','log','shade','ball','fruit'];
+  const names = ['field','adult-0','adult-1','adult-2','calf-0','calf-1','calf-2','falls','mud','pond','log',
+    'shade','ball','coconut-tree','banana-tree','apple-tree','coconut','banana','apple'];
   const assetRoot = './elephant-trail-art/';
+  const fruitSources = {
+    banana:'./game-book-art/v375/jump-and-move/banana-bunch.webp',
+    apple:'./count-art/apple.webp'
+  };
+  // Positions in each canopy, measured from the root line.
+  const groves = {
+    coconut:{label:'Coconut',plural:'coconuts',scale:.112,slots:[[-.08,.52],[.02,.49],[.13,.52],
+      [-.13,.60],[-.03,.60],[.08,.60],[.19,.60],[-.06,.68],[.12,.68]]},
+    banana:{label:'Banana',plural:'bananas',scale:.147,slots:[[-.27,.54],[-.03,.52],[.22,.56],
+      [-.14,.66],[.09,.64],[.29,.70],[-.25,.77],[.08,.79],[.22,.83]]},
+    apple:{label:'Apple',plural:'apples',scale:.117,slots:[[-.28,.55],[.01,.53],[.30,.56],
+      [-.38,.66],[-.15,.68],[.12,.66],[.35,.70],[-.21,.79],[.19,.81]]}
+  };
+  const treeKeys = Object.keys(groves);
   const startSpots = [[.42,.50],[.61,.38],[.40,.62],[.53,.67],[.66,.74]];
-  const keysForSpots = {l:'log',m:'mud',w:'falls',p:'pondLeft',o:'pondRight',r:'shade'};
+  const keysForSpots = {l:'log',m:'mud',w:'falls',p:'pondLeft',o:'pondRight',r:'shade',c:'coconut',n:'banana',f:'apple'};
   const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-  const markerNames = {falls:'Waterfall',mud:'Mud',log:'Log',pondLeft:'Pond',pondRight:'Pond'};
+  const markerNames = {falls:'Waterfall',mud:'Mud',log:'Log',pondLeft:'Pond',pondRight:'Pond',
+    ...Object.fromEntries(treeKeys.map(key=>[key,groves[key].label]))};
   const notices = {
     log:'The log rolls. The calves climb over one by one.',
     mud:'Here come the calves for a muddy wallow!',
@@ -28,7 +44,7 @@
     const keys = new Set();
     let art, muddyArt, loading, active = false, frame = 0, last = 0, clock = 0;
     let width = 0, height = 0, density = 1, baseSize = 0, field;
-    let animals = [], ball, fruit, pointer, herd, activity, selected = 0, logShift = 0, logAngle = 0;
+    let animals = [], ball, stock, pointer, herd, activity, selected = 0, logShift = 0, logAngle = 0;
     let ripples = [], drops = [], prints = [];
 
     const pointAt = (x,y) => ({x:width*x,y:height*y});
@@ -43,7 +59,7 @@
       retry.hidden = true;
       try {
         const pictures = await Promise.all(names.map(async name => {
-          const url = name==='fruit' ? './glossy-art/v169/fruits/apple.webp' : assetRoot+name+'.webp';
+          const url = fruitSources[name] ?? assetRoot+name+'.webp';
           const image = new Image();
           image.src = url;
           await image.decode();
@@ -97,12 +113,13 @@
         pondLeft:portrait?prop('pond',.22,.717,.37,.37):prop('pond',.16,.81,.32,.22),
         pondRight:portrait?prop('pond',.77,.884,.36,.36):prop('pond',.86,.85,.34,.22),
         log:portrait?prop('log',.72,.665,.34,.34):prop('log',.69,.705,.30,.23),
-        shade:portrait?prop('shade',.78,.315,.38,.38):prop('shade',.86,.425,.40,.24),
+        shade:portrait?prop('shade',.83,.31,.31,.31):prop('shade',.86,.425,.40,.24),
         ball:portrait?prop('ball',.43,.815,.116,.16):prop('ball',.48,.84,.106,.14),
-        fruit:portrait?prop('fruit',.47,.545,.080,.12):prop('fruit',.40,.61,.072,.105)
+        coconut:portrait?prop('coconut-tree',.16,.30,.27,.27):prop('coconut-tree',.37,.40,.27,.16),
+        banana:portrait?prop('banana-tree',.434,.32,.28,.28):prop('banana-tree',.51,.42,.25,.15),
+        apple:portrait?prop('apple-tree',.69,.355,.32,.32):prop('apple-tree',.66,.335,.29,.17)
       };
       field.ball.radius = field.ball.w*.48;
-      field.fruit.radius = field.fruit.w*.48;
     }
 
     function resize() {
@@ -124,9 +141,7 @@
           a.goal = null;
           a.pond = null;
         }
-        for (const [item,spot] of [[ball,field.ball],[fruit,field.fruit]]) {
-          if (item) Object.assign(item,inside(scale(item),spot.radius));
-        }
+        if (ball) Object.assign(ball,inside(scale(ball),field.ball.radius));
         if (herd) herd.route = herd.route.map(scale);
         if (pointer) {
           pointer.offset = scale(pointer.offset);
@@ -321,6 +336,10 @@
     }
 
     function begin(kind) {
+      if (groves[kind]) {
+        beginHarvest(kind);
+        return;
+      }
       keys.clear();
       releaseHerd();
       stopActivity();
@@ -333,6 +352,72 @@
       stopActivity();
       releaseHerd();
       hint(message);
+    }
+
+    function beginHarvest(kind) {
+      if (activity?.kind===kind) return;
+      const grove = groves[kind], calves = animals.slice(2);
+      const available = grove.slots.map((slot,index)=>({index,x:slot[0],height:slot[1]}))
+        .filter(slot=>stock[kind][slot.index]<=clock)
+        .sort((a,b)=>a.height-b.height)
+        .slice(0,calves.length)
+        .sort((a,b)=>a.x-b.x);
+      if (available.length<calves.length) {
+        hint('More '+grove.plural+' are growing. Try another tree.');
+        return;
+      }
+      keys.clear();
+      releaseHerd();
+      stopActivity();
+      const picks = calves.map((calf,i)=>({calf,slot:available[i].index,side:i-(calves.length-1)*.5,phase:'approach',time:0}));
+      activity = {kind,picks,time:0};
+      hint('Each calf finds its own '+grove.label.toLowerCase()+' in the tree.');
+    }
+
+    function fruitPoint(kind,slot) {
+      const tree = field[kind], [x,y] = groves[kind].slots[slot];
+      return {x:tree.x+x*tree.w,y:tree.y-y*tree.h};
+    }
+
+    function updateHarvest(group,dt) {
+      const tree = field[group.kind];
+      for (const pick of group.picks) {
+        const {calf,slot,side} = pick;
+        if (pick.phase==='done') {
+          roam(calf,dt);
+          continue;
+        }
+        const branch = fruitPoint(group.kind,slot);
+        const w = size(calf);
+        if (pick.phase==='approach') {
+          const goal = {x:tree.x+side*baseSize*.61,y:tree.y+baseSize*(side===0?.34:.12)};
+          if (walk(calf,goal,travelSpeed(),dt)) {
+            calf.face = branch.x>=calf.x ? 1 : -1;
+            calf.walking = false;
+            calf.pose = 'reach';
+            pick.phase = 'reach';
+          }
+          continue;
+        }
+        pick.time += dt;
+        if (pick.phase==='reach' && pick.time>=.43) {
+          stock[group.kind][slot] = clock+8;
+          pick.phase = 'eat';
+          pick.time = 0;
+          feedback('fruit');
+        } else if (pick.phase==='eat' && pick.time>=1.33) {
+          calf.pose = '';
+          calf.lift = calf.tilt = 0;
+          calf.goal = null;
+          pick.phase = 'done';
+        }
+        if (pick.phase!=='done') {
+          const lift = pick.phase==='reach' ? Math.min(1,pick.time/.43) : Math.max(0,1-pick.time/.54);
+          calf.lift = -w*.052*lift;
+          calf.tilt = -.12*lift;
+        }
+      }
+      if (group.picks.every(pick=>pick.phase==='done')) finish('Each calf had a snack. The fruit grows back for next time.');
     }
 
     function logPlace(index) {
@@ -369,6 +454,10 @@
       const {kind} = group;
       group.time += dt;
       const calves = animals.slice(2);
+      if (group.picks) {
+        updateHarvest(group,dt);
+        return;
+      }
       if (kind==='log') {
         updateLog(group,calves,dt);
         return;
@@ -446,7 +535,6 @@
         for (const calf of animals.slice(2)) if (pointer?.item!==calf) roam(calf,dt);
       }
       for (const a of animals) if (a.pose && a.poseUntil<clock && !activity) a.pose = '';
-      if (fruit.goneUntil && fruit.goneUntil<=clock) Object.assign(fruit,field.fruit,{goneUntil:0});
       for (const p of drops) {
         p.life -= dt;
         p.x += p.vx*dt;
@@ -482,7 +570,7 @@
 
     function marker(key) {
       const p = field[key], shortView = height<290 && (key==='log' || key==='mud');
-      const w = key==='falls'?94:56, h = 27;
+      const w = Math.max(56,markerNames[key].length*8+22), h = 27;
       const x = p.x+(key==='log'?logShift:0)+(shortView?p.w*.5+w*.55:0);
       const y = key==='pondRight' ? p.y-p.h-9 : p.y+(shortView?-h*.28:12);
       return {x:clamp(x,w*.5+4,width-w*.5-4),y,w,h};
@@ -534,15 +622,72 @@
       ctx.restore();
     }
 
+    function drawFruit(kind,p,w,angle=0) {
+      const image = art[kind], h = w*image.height/image.width;
+      ctx.save();
+      ctx.translate(p.x,p.y);
+      ctx.rotate(angle);
+      ctx.drawImage(image,-w*.5,-h*.5,w,h);
+      ctx.restore();
+    }
+
+    function drawCanopy(kind) {
+      const tree = field[kind], {slots,scale} = groves[kind];
+      slots.forEach((slot,i) => {
+        if (stock[kind][i]>clock) return;
+        drawFruit(kind,fruitPoint(kind,i),tree.w*scale,(i%3-1)*.17);
+      });
+    }
+
+    function drawHarvest() {
+      if (!activity?.picks) return;
+      const {kind,picks} = activity;
+      for (const pick of picks) {
+        if (pick.phase!=='reach' && pick.phase!=='eat') continue;
+        const {calf,slot,phase,time} = pick;
+        const w = size(calf), branch = fruitPoint(kind,slot);
+        const sin = Math.sin(calf.tilt), cos = Math.cos(calf.tilt);
+        const trunkTip = {x:calf.x+calf.face*w*(.46*cos+.55*sin),
+          y:calf.y+calf.lift+w*(.46*sin-.55*cos)};
+        const pull = Math.min(1,time/.67);
+        const reach = phase==='reach' ? Math.min(1,time/.43) : 1-pull;
+        const end = {x:between(trunkTip.x,branch.x,reach),y:between(trunkTip.y,branch.y,reach)};
+        if (reach>.015) {
+          const mid = {x:between(trunkTip.x,end.x,.53)+calf.face*w*.10,
+            y:between(trunkTip.y,end.y,.53)+w*.06};
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(trunkTip.x,trunkTip.y);
+          ctx.quadraticCurveTo(mid.x,mid.y,end.x,end.y);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(3,w*.081);
+          ctx.strokeStyle = '#786858';
+          ctx.stroke();
+          ctx.lineWidth *= .53;
+          ctx.strokeStyle = '#ad997e';
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (phase==='eat') {
+          const bite = clamp((time-.69)/.64,0,1);
+          const mouth = {x:calf.x+calf.face*w*.28,y:calf.y-w*.46+calf.lift};
+          const snack = {x:between(end.x,mouth.x,bite),y:between(end.y,mouth.y,bite)};
+          drawFruit(kind,snack,Math.max(2,field[kind].w*groves[kind].scale*(1-bite)),calf.face*bite*.45);
+        }
+      }
+    }
+
     function draw() {
       const background = art.field;
       const zoom = Math.max(width/background.width,height/background.height);
       const w = background.width*zoom, h = background.height*zoom;
       ctx.drawImage(background,(width-w)*.50,(height-h)*.29,w,h);
-      for (const key of ['shade','falls','mud','pondLeft','pondRight']) {
+      const scenery = ['shade','falls','mud','pondLeft','pondRight',...treeKeys].sort((a,b)=>field[a].y-field[b].y);
+      for (const key of scenery) {
         const p = field[key];
         shadow(p.x,p.y-p.h*.055,p.w,.18);
         prop(p);
+        if (groves[key]) drawCanopy(key);
       }
       const f = field.falls;
       if (Math.floor(clock*14)%4===0 && drops.length<60) {
@@ -567,10 +712,10 @@
       const log = field.log;
       shadow(log.x+logShift,log.y-log.h*.06,log.w);
       prop({...log,x:log.x+logShift},logAngle);
-      const toys = [ball,...(fruit.goneUntil?[]:[fruit])];
-      for (const toy of toys) if (pointer?.item!==toy) drawToy(toy);
+      if (pointer?.item!==ball) drawToy(ball);
       for (const a of [...animals].sort((a,b)=>a.y-b.y)) animal(a);
-      for (const toy of toys) if (pointer?.item===toy) drawToy(toy);
+      drawHarvest();
+      if (pointer?.item===ball) drawToy(ball);
       for (const p of ripples) {
         const t = p.age/p.life, radius = p.radius+32*t;
         ctx.beginPath();
@@ -630,19 +775,12 @@
     }
 
     function atSpot(p) {
-      return Object.keys(notices).find(key => {
+      const frontFirst = [...Object.keys(notices),...treeKeys].sort((a,b)=>field[b].y-field[a].y);
+      return frontFirst.find(key => {
         if (key==='mud' || key.startsWith('pond')) return onBasin(p,key);
         const s = field[key];
         return Math.abs(p.x-s.x-(key==='log'?logShift:0))<s.w*.49 && p.y>s.y-s.h*.90 && p.y<s.y+4;
       });
-    }
-
-    function offerFruit(a) {
-      fruit.goneUntil = clock+4;
-      a.pose = 'wave';
-      a.poseUntil = clock+.8;
-      feedback('fruit');
-      hint('The calf curls its trunk for a snack.');
     }
 
     function beginPointer(event,kind,item,p) {
@@ -664,8 +802,7 @@
         begin(marked);
         return;
       }
-      if (!fruit.goneUntil && dist(p,fruit)<Math.max(17,field.fruit.radius)) beginPointer(event,'fruit',fruit,p);
-      else if (dist(p,ball)<Math.max(19,field.ball.radius)) {
+      if (dist(p,ball)<Math.max(19,field.ball.radius)) {
         startTrail('ball',ball);
         beginPointer(event,'ball',ball,p);
       } else if (a?.adult) {
@@ -709,7 +846,7 @@
       }
     }
 
-    function release(event=null) {
+    function release() {
       const held = pointer;
       pointer = null;
       if (!held) return;
@@ -722,10 +859,6 @@
         releaseHerd();
         hint(defaultHint);
       }
-      if (held.kind==='fruit' && event) {
-        const calf = animals.slice(2).find(a=>dist(trunk(a),fruit)<Math.max(24,size(a)*.39));
-        if (calf) offerFruit(calf);
-      }
     }
 
     canvas.addEventListener('pointermove',event => {
@@ -734,7 +867,7 @@
     canvas.addEventListener('pointerup',event => {
       if (pointer?.id!==event.pointerId) return;
       if (dist(point(event),pointer.anchor)>2 && pointer.kind!=='spray') movePointer(point(event));
-      release(event);
+      release();
     });
     for (const name of ['pointercancel','lostpointercapture']) {
       canvas.addEventListener(name,event => { if (pointer?.id===event.pointerId) release(); });
@@ -743,7 +876,7 @@
     canvas.addEventListener('keydown',event => {
       if (!active || !art || pointer || isBlocked()) return;
       const key = event.key, lower = key.toLowerCase();
-      if (!(key in arrows) && ![' ','1','2','b','f',...Object.keys(keysForSpots)].includes(lower)) return;
+      if (!(key in arrows) && ![' ','1','2','b',...Object.keys(keysForSpots)].includes(lower)) return;
       event.preventDefault();
       event.stopPropagation();
       if (key in arrows) {
@@ -761,11 +894,6 @@
           Object.assign(ball,inside({x:ball.x+(ball.x>width*.5?-1:1)*baseSize*1.9,y:ball.y-height*.11},field.ball.radius));
           ball.spin += dist(ball,old)/field.ball.radius;
           herd.until = clock+3.2;
-        } else if (lower==='f') {
-          if (!fruit.goneUntil) {
-            const a = animals.slice(2).sort((a,b)=>dist(a,fruit)-dist(b,fruit))[0];
-            offerFruit(a);
-          }
         } else begin(keysForSpots[lower]);
       }
     });
@@ -804,7 +932,8 @@
         selected = 0;
         animals = [];
         herd = activity = null;
-        ball = fruit = null;
+        ball = null;
+        stock = Object.fromEntries(treeKeys.map(key=>[key,groves[key].slots.map(()=>0)]));
         drops = [];
         prints = [];
         ripples = [];
@@ -815,7 +944,6 @@
           waitUntil:.3+index*.16,nextPond:4+index*2.4
         }));
         ball = {...field.ball,spin:0};
-        fruit = {...field.fruit,goneUntil:0};
         hint(defaultHint);
         loadArt();
         schedule();

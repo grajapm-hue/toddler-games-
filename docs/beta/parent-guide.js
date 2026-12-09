@@ -121,7 +121,8 @@
         ['Lead the calves', '#elephant-trail-field', 'Drag either parent and the calves follow their path. Press 1 for Mother, 2 for Father, or Space to gather. Use the arrow keys to walk.'],
         ['Roll the log or ball', '#elephant-trail-field', 'Tap the log to roll it and watch the calves climb over one at a time. Drag the woven ball and the calves follow. Let go and they roam. Press L for the log or B for the ball.'],
         ['Mud and waterfall', '#elephant-trail-field', 'Tap the mud to watch the calves wallow and leave tracks. Tap the waterfall to rinse them and watch them walk back clean. Press M for mud or W for the waterfall.'],
-        ['Pond, fruit, and shade', '#elephant-trail-field', 'Tap a pond to invite the calves. Touch and slide a calf in water to aim its trunk spray. Drag the apple to a calf’s trunk or tap the tree to rest. Press P or O for a pond, F for a snack, or R for rest.']
+        ['Pick fruit from the trees', '#elephant-trail-field', 'Tap a coconut, banana, or apple tree. Each calf reaches up and eats a different fruit. Picked fruit grows back. Press C for coconut, N for banana, or F for apple.'],
+        ['Ponds and shade', '#elephant-trail-field', 'Tap a pond to invite the calves. Touch and slide a calf in water to aim its trunk spray. Tap the shade tree to rest. Press P or O for a pond, or R for rest.']
       ],
       tools: [['Start again', required('#again'), 'New brings the clean herd back to their starting spots.']]
     },
