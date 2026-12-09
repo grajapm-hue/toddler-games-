@@ -31,8 +31,6 @@
   const startSpots = [[.42,.50],[.61,.38],[.40,.62],[.53,.67],[.66,.74]];
   const keysForSpots = {l:'log',m:'mud',w:'falls',p:'pondLeft',o:'pondRight',r:'shade',c:'coconut',n:'banana',f:'apple'};
   const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-  const markerNames = {falls:'Waterfall',mud:'Mud',log:'Log',pondLeft:'Pond',pondRight:'Pond',
-    ...Object.fromEntries(treeKeys.map(key=>[key,groves[key].label]))};
   const notices = {
     log:'The log rolls. The calves climb over one by one.',
     mud:'Here come the calves for a muddy wallow!',
@@ -193,9 +191,9 @@
       return {x:p.x,y:p.y-p.h*(falls?.20:.36),rx:p.w*(falls?.41:.36),ry:p.h*(falls?.175:.26)};
     }
 
-    function onBasin(p,key) {
+    function onBasin(p,key,scale=1) {
       const b = basin(key);
-      return ((p.x-b.x)/b.rx)**2+((p.y-b.y)/b.ry)**2<=1;
+      return ((p.x-b.x)/b.rx)**2+((p.y-b.y)/b.ry)**2<=scale**2;
     }
 
     function waterAt(p) {
@@ -659,32 +657,6 @@
       ctx.restore();
     }
 
-    function marker(key) {
-      const p = field[key], shortView = height<290 && (key==='log' || key==='mud');
-      const w = Math.max(56,markerNames[key].length*8+22), h = 27;
-      const x = p.x+(key==='log'?logShift:0)+(shortView?p.w*.5+w*.55:0);
-      const y = key==='pondRight' ? p.y-p.h-9 : p.y+(shortView?-h*.28:12);
-      return {x:clamp(x,w*.5+4,width-w*.5-4),y,w,h};
-    }
-
-    function drawMarkers() {
-      ctx.font = 'bold 16px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      for (const [key,name] of Object.entries(markerNames)) {
-        const {x,y,w,h} = marker(key);
-        ctx.beginPath();
-        ctx.roundRect(x-w*.5,y-h*.5,w,h,11);
-        ctx.fillStyle = '#fff4d9';
-        ctx.fill();
-        ctx.strokeStyle = '#7e642f';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.fillStyle = '#214638';
-        ctx.fillText(name,x,y);
-      }
-    }
-
     function animal(a) {
       const w = size(a);
       const steps = ['0','1','0','2'];
@@ -821,7 +793,6 @@
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      drawMarkers();
       for (const p of drops) {
         ctx.beginPath();
         ctx.ellipse(p.x,p.y,p.mud?3.0:2,p.mud?2:3.2,-.4,0,Math.PI*2);
@@ -872,7 +843,7 @@
     function atSpot(p) {
       const frontFirst = [...Object.keys(notices),...treeKeys].sort((a,b)=>field[b].y-field[a].y);
       return frontFirst.find(key => {
-        if (key==='mud' || key.startsWith('pond')) return onBasin(p,key);
+        if (key==='mud' || key.startsWith('pond')) return onBasin(p,key,1.27);
         const s = field[key];
         return Math.abs(p.x-s.x-(key==='log'?logShift:0))<s.w*.49 && p.y>s.y-s.h*.90 && p.y<s.y+4;
       });
@@ -898,14 +869,6 @@
       event.preventDefault();
       canvas.focus({preventScroll:true});
       keys.clear();
-      const marked = Object.keys(markerNames).find(key => {
-        const box = marker(key);
-        return Math.abs(p.x-box.x)<box.w*.5 && Math.abs(p.y-box.y)<box.h*.5;
-      });
-      if (marked) {
-        begin(marked);
-        return;
-      }
       const canopy = atCanopy(p);
       if (canopy) {
         beginHarvest(canopy);
