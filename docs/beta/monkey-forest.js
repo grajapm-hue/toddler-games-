@@ -1,45 +1,52 @@
 'use strict';
 
-const birdFlightDuration=2700;
+const birdFlightDuration=3600;
+const birdReturnDelay=5500;
 
-function makeBirdFlight(width,height,x,y,wingspan) {
-  const direction=x<width/2?1:-1;
-  const clearance=direction===1?width-x:x;
-  const sweep=Math.max(0,Math.min(width*.72,clearance-wingspan*.62));
-  const dip=Math.max(0,Math.min(height*.29,height-y-wingspan*.58));
-  const sky=-y-wingspan;
-  const loopStart=.27;
-  const loopEnd=.75;
+function birdFlightOrigin(width,height,x,y,wide) {
+  return {x:x/width,y:y/height,wide:wide/Math.min(width,height)};
+}
 
-  function position(progress) {
-    if(progress<loopStart){
-      const t=progress/loopStart;
-      // Sink into the bottom of the loop with outward momentum.
-      return {x:sweep*.32*t*t,y:dip*t*t*(3-2*t)};
-    }
-    if(progress<loopEnd){
-      const angle=(progress-loopStart)/(loopEnd-loopStart)*Math.PI*2;
-      return {x:sweep*(.32+.20*Math.sin(angle)),y:dip*(.45+.55*Math.cos(angle))};
-    }
-    const t=(progress-loopEnd)/(1-loopEnd);
-    // Leave the loop upward and travel past the top edge.
-    return {x:sweep*(.32+.43*t*(2-t)),y:dip+(sky-dip)*t*t};
+function birdFlightPose(origin,width,height,elapsed) {
+  const progress=elapsed/birdFlightDuration;
+  const direction=origin.x<.5?1:-1;
+  const nearSpan=Math.min(width*.62,height*.97);
+  const initialSpan=origin.wide*Math.min(width,height);
+  let x,y,wide,bank,profile=1;
+  if(progress<.32){
+    const t=progress/.32;
+    const approach=t*t*(3-2*t);
+    x=origin.x+(.5-origin.x)*approach;
+    y=origin.y+(.45-origin.y)*approach-.10*Math.sin(Math.PI*t);
+    wide=initialSpan+(nearSpan-initialSpan)*approach;
+    bank=.18*Math.sin(Math.PI*t);
+  }else if(progress<.64){
+    const angle=(progress-.32)/.32*Math.PI*2;
+    x=.5+direction*.13*Math.sin(angle);
+    y=.45-.075*(1-Math.cos(angle));
+    wide=nearSpan*(1-.065*(1-Math.cos(angle)));
+    bank=.19*Math.sin(angle);
+  }else if(progress<.78){
+    const turn=(progress-.64)/.14;
+    x=.5+direction*.15*turn*turn;
+    y=.45-.07*turn;
+    wide=nearSpan*(1-.28*turn);
+    profile=.27+.73*Math.abs(Math.cos(Math.PI*turn));
+    bank=.44*Math.sin(Math.PI*turn)+.23*turn;
+  }else{
+    const t=(progress-.78)/.22;
+    x=.5+direction*(.15+.28*t);
+    y=.38-.59*t;
+    wide=nearSpan*(.72-.57*t);
+    bank=.23+.12*t;
   }
-
-  return progress=>{
-    const point=position(progress);
-    const before=position(Math.max(0,progress-.005));
-    const after=position(Math.min(1,progress+.005));
-    const dx=after.x-before.x,dy=after.y-before.y;
-    const bank=Math.max(-.68,Math.min(.68,Math.atan2(dy,Math.abs(dx))));
-    const heading=dx>=0?direction:-direction;
-    return {x:point.x*direction,y:point.y,heading,bank,scale:1-.24*progress};
-  };
+  return {x:x*width,y:y*height,wide,bank,heading:direction*profile,
+    departing:progress>=.71,downstroke:Math.sin(elapsed/230*Math.PI)<0,
+    flutter:.56+.44*Math.abs(Math.cos(elapsed/270*Math.PI))};
 }
 
 window.SaNaMonkeyForest = {
-  birdFlightDuration,
-  makeBirdFlight,
+  birdFlightDuration,birdReturnDelay,birdFlightOrigin,birdFlightPose,
   mount({root,demoButton,hint,speak,stopSpeaking,demoState,feedback,isBlocked,inputLocked,returnToCanopy}) {
     const art='./game-book-art/v379/jump-and-move/';
     const existing='./game-book-art/v375/jump-and-move/';
@@ -54,7 +61,9 @@ window.SaNaMonkeyForest = {
     const animalArt=['monkey-drinking','monkey-sleeping','monkey-reaching','mallard','ducklings','stream-fish',...visitors];
     const landscape=root.querySelector('[data-forest-landscape]');
     const birds=[...root.querySelectorAll('[data-forest-bird]')];
-    const birdTimers=new Map();
+    const birdArt=new Map();
+    const birdFlights=new Map();
+    let birdFrame=0;
     const pool=root.querySelector('[data-forest-pool]');
     const poolVisuals=root.querySelector('[data-forest-pool-visuals]');
     const trail=root.querySelector('[data-forest-trail]');
@@ -477,14 +486,27 @@ window.SaNaMonkeyForest = {
       const urls=[
         ...['forest-pool','food-trail','mossy-rock','monkey-rest',...foods].map(name=>art+name+'.webp'),
         ...animalArt.map(name=>wildlife+name+'.webp'),
-        ...Object.values(shoreAnimals),
-        ...birds.map(button=>button.dataset.flightArt)
+        ...Object.values(shoreAnimals)
       ];
       for(const url of urls){
         const image=new Image();
         image.decoding='async';
         image.src=url;
         prefetched.push(image);
+      }
+      for(const button of birds){
+        const {flightArt,flightFlap,flightAway}=button.dataset;
+        const images=[flightArt,flightFlap,flightAway].map(url=>{
+          if(!url)return null;
+          const image=new Image();
+          image.alt='';
+          image.src=url;
+          return image;
+        });
+        Promise.all(images.map(image=>image?.decode())).then(()=>{
+          birdArt.set(button,images);
+          button.setAttribute('data-bird-ready','');
+        }).catch(()=>{/* Wildlife is optional if an image is unavailable. */});
       }
     }
 
@@ -527,41 +549,70 @@ window.SaNaMonkeyForest = {
     }
 
     function restoreBird(button) {
-      clearTimeout(birdTimers.get(button));
-      birdTimers.delete(button);
-      button.querySelector('.forest-takeoff')?.remove();
+      const flight=birdFlights.get(button);
+      clearTimeout(flight.timer);
+      flight.element?.remove();
+      birdFlights.delete(button);
       button.removeAttribute('data-airborne');
       button.removeAttribute('aria-disabled');
     }
 
     function resetBirds() {
-      for(const button of birdTimers.keys())restoreBird(button);
+      cancelAnimationFrame(birdFrame);
+      birdFrame=0;
+      for(const button of birdFlights.keys())restoreBird(button);
+    }
+
+    function animateBirds(now) {
+      birdFrame=0;
+      const width=root.clientWidth,height=root.clientHeight;
+      for(const flight of birdFlights.values()){
+        if(!flight.element)continue;
+        const elapsed=Math.max(0,now-flight.start);
+        if(elapsed>=birdFlightDuration||reducedMotion.matches){
+          flight.element.remove();
+          flight.element=null;
+          continue;
+        }
+        const pose=birdFlightPose(flight.origin,width,height,elapsed);
+        const [wings,flap,away]=flight.images;
+        const sprite=pose.departing&&away?away:pose.downstroke&&flap?flap:wings;
+        if(sprite!==flight.element.firstChild)flight.element.replaceChildren(sprite);
+        const scale=pose.wide/flight.width;
+        const flutter=flap?1:pose.flutter;
+        flight.element.style.transform='translate('+pose.x+'px,'+pose.y+'px) translate(-50%,-50%) scale('+
+          pose.heading*scale+','+flutter*scale+') rotate('+pose.bank+'rad)';
+        flight.element.hidden=false;
+      }
+      if([...birdFlights.values()].some(flight=>flight.element))birdFrame=requestAnimationFrame(animateBirds);
     }
 
     function startBirdFlight(button) {
-      if(birdTimers.has(button))return;
+      if(birdFlights.has(button)||!birdArt.has(button))return;
       button.setAttribute('data-airborne','');
       button.setAttribute('aria-disabled','true');
-      if(!reducedMotion.matches){
-        const flight=document.createElement('span');
-        flight.className='forest-takeoff';
-        flight.setAttribute('aria-hidden','true');
-        const sprite=new Image();
-        sprite.alt='';
-        sprite.src=button.dataset.flightArt;
-        flight.append(sprite);
-        button.append(flight);
-        const {x,y}=flightPoint(flight);
-        const path=makeBirdFlight(root.clientWidth,root.clientHeight,x,y,flight.offsetWidth);
-        const frames=Array.from({length:65},(_,index)=>{
-          const pose=path(index/64);
-          return {transform:'translate('+pose.x+'px,'+pose.y+'px) rotate('+
-            pose.bank*pose.heading+'rad) scale('+pose.heading*pose.scale+','+pose.scale+')'};
-        });
-        flight.animate(frames,{duration:birdFlightDuration,fill:'forwards'});
-        sprite.animate([{scale:'1 1'},{scale:'1 .56'}],{duration:135,direction:'alternate',iterations:20});
+      const flight={timer:setTimeout(()=>restoreBird(button),birdReturnDelay)};
+      birdFlights.set(button,flight);
+      if(reducedMotion.matches)return;
+
+      const width=root.clientWidth,height=root.clientHeight;
+      let {x,y}=flightPoint(button);
+      if(root.closest('#app.rotated')){
+        const scene=root.getBoundingClientRect(),roost=button.getBoundingClientRect();
+        x=(roost.top+roost.height/2-scene.top)*width/scene.height;
+        y=(scene.right-roost.left-roost.width/2)*height/scene.width;
       }
-      birdTimers.set(button,setTimeout(()=>restoreBird(button),5500));
+      flight.width=button.offsetWidth*1.22;
+      flight.origin=birdFlightOrigin(width,height,x,y,flight.width);
+      flight.start=performance.now();
+      flight.images=birdArt.get(button);
+      flight.element=document.createElement('span');
+      flight.element.className='forest-takeoff';
+      flight.element.setAttribute('aria-hidden','true');
+      flight.element.style.width=flight.width+'px';
+      flight.element.hidden=true;
+      root.append(flight.element);
+      if(!birdFrame)birdFrame=requestAnimationFrame(animateBirds);
     }
 
     function interactive() {

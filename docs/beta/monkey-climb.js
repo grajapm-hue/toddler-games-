@@ -328,7 +328,7 @@ window.SaNaMonkeyClimb = {
     let fieldPointer=null,lastTap=null,autoMove=null;
     const visibleRoosts=[];
     const canopyFlights=new Map();
-    const eagleFlightDuration=3600;
+    const {birdFlightDuration,birdReturnDelay,birdFlightOrigin,birdFlightPose}=window.SaNaMonkeyForest;
     const interactive='button,input,select,textarea,summary,a,[contenteditable="true"]';
     const canStartDemo=()=>active&&room.dataset.monkeyArt==='ready'&&!isBlocked();
     const playerCanMove=()=>phase==='canopy'&&canStartDemo()&&!demoSession&&!demoMenu.open;
@@ -418,14 +418,8 @@ window.SaNaMonkeyClimb = {
       const x=(roost.x-camX)*cameraScale;
       const y=(roost.y-camY)*cameraScale;
       const wide=roost.wide*cameraScale*1.22;
-      const {id,species}=roost;
-      const start=performance.now();
-      if(species==='eagle'){
-        canopyFlights.set(id,{species,start,x:x/width,y:y/height,wide:wide/Math.min(width,height)});
-        return;
-      }
-      const path=window.SaNaMonkeyForest.makeBirdFlight(width,height,x,y,wide);
-      canopyFlights.set(id,{species,x,y,wide,path,start});
+      const origin=birdFlightOrigin(width,height,x,y,wide);
+      canopyFlights.set(roost.id,{species:roost.species,origin,start:performance.now()});
     }
 
     function dropMonkey(pointer) {
@@ -1363,74 +1357,26 @@ window.SaNaMonkeyClimb = {
       const id=species+index;
       if(!sprite||canopyFlights.has(id))return;
       const ready=species==='eagle'?art.eagleFlight&&art.eagleFlap&&art.eagleAway:art[species+'Flight'];
-      if(species==='eagle'&&!ready)return;
+      if(!ready)return;
       drawFlyingInsect(sprite,pose);
-      if(ready)visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
-    }
-
-    function drawEagleFlight(flight,elapsed) {
-      const progress=elapsed/eagleFlightDuration;
-      const direction=flight.x<.5?1:-1;
-      const nearSpan=Math.min(width*.62,height*.97);
-      const initialSpan=flight.wide*Math.min(width,height);
-      let x,y,span,bank=0,profile=1;
-      let sprite=Math.sin(elapsed/230*Math.PI)>=0?art.eagleFlight:art.eagleFlap;
-      if(progress<.32){
-        const t=progress/.32;
-        const approach=t*t*(3-2*t);
-        x=flight.x+(.5-flight.x)*approach;
-        y=flight.y+(.45-flight.y)*approach-.10*Math.sin(Math.PI*t);
-        span=initialSpan+(nearSpan-initialSpan)*approach;
-        bank=direction*.18*Math.sin(Math.PI*t);
-      }else if(progress<.64){
-        const angle=(progress-.32)/.32*Math.PI*2;
-        x=.5+direction*.13*Math.sin(angle);
-        y=.45-.075*(1-Math.cos(angle));
-        span=nearSpan*(1-.065*(1-Math.cos(angle)));
-        bank=direction*.19*Math.sin(angle);
-      }else if(progress<.78){
-        const turn=(progress-.64)/.14;
-        x=.5+direction*.15*turn*turn;
-        y=.45-.07*turn;
-        span=nearSpan*(1-.28*turn);
-        profile=.27+.73*Math.abs(Math.cos(Math.PI*turn));
-        bank=direction*.44*Math.sin(Math.PI*turn)+direction*.23*turn;
-        if(turn>=.5)sprite=art.eagleAway;
-      }else{
-        const t=(progress-.78)/.22;
-        x=.5+direction*(.15+.28*t);
-        y=.38-.59*t;
-        span=nearSpan*(.72-.57*t);
-        bank=direction*(.23+.12*t);
-        sprite=art.eagleAway;
-      }
-      drawFlyingInsect(sprite,{
-        x:camX+x*width/cameraScale,y:camY+y*height/cameraScale,
-        wide:span/cameraScale,heading:direction*profile,tilt:bank*direction,flutter:1
-      });
+      visibleRoosts.push({species,id,...pose,tall:spriteHeight(sprite,pose.wide)});
     }
 
     function drawCanopyFlights() {
       const now=performance.now();
       for(const [id,flight] of canopyFlights){
         const elapsed=now-flight.start;
-        if(elapsed>=5500){
+        if(elapsed>=birdReturnDelay){
           canopyFlights.delete(id);
           continue;
         }
-        if(reducedMotion.matches)continue;
-        if(flight.species==='eagle'){
-          if(elapsed<eagleFlightDuration)drawEagleFlight(flight,elapsed);
-          continue;
-        }
-        const duration=window.SaNaMonkeyForest.birdFlightDuration;
-        if(elapsed>=duration)continue;
-        const {species,x,y,wide,path}=flight;
-        const pose=path(elapsed/duration);
-        drawFlyingInsect(art[species+'Flight'],{
-          x:camX+(x+pose.x)/cameraScale,y:camY+(y+pose.y)/cameraScale,
-          wide:wide*pose.scale/cameraScale,heading:pose.heading,tilt:pose.bank,
-          flutter:.56+.44*Math.abs(Math.cos(elapsed/270*Math.PI))
+        if(reducedMotion.matches||elapsed>=birdFlightDuration)continue;
+        const pose=birdFlightPose(flight.origin,width,height,elapsed);
+        const eagle=flight.species==='eagle';
+        const sprite=eagle&&pose.departing?art.eagleAway:eagle&&pose.downstroke?art.eagleFlap:art[flight.species+'Flight'];
+        drawFlyingInsect(sprite,{
+          x:camX+pose.x/cameraScale,y:camY+pose.y/cameraScale,
+          wide:pose.wide/cameraScale,heading:pose.heading,tilt:pose.bank,flutter:eagle?1:pose.flutter
         });
       }
     }

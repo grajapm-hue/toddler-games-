@@ -539,6 +539,7 @@
 
 .forest-roosting-bat,
 .forest-perched-owl,
+.forest-perched-eagle,
 .forest-spider-tree,
 .forest-ant-path {
   position: absolute;
@@ -566,15 +567,15 @@
 
 [data-forest-bird]:focus-visible { outline: 3px solid #ffdc81; outline-offset: 3px; }
 .forest-resting-bird { display: block; width: 100%; pointer-events: none; }
+[data-forest-bird]:not([data-bird-ready]) { visibility: hidden; }
 [data-forest-bird][data-airborne] { pointer-events: none; }
 [data-airborne] .forest-resting-bird { visibility: hidden; }
 
 .forest-takeoff {
   position: absolute;
-  left: 50%;
-  top: 46%;
-  width: 155%;
-  translate: -50% -50%;
+  left: 0;
+  top: 0;
+  z-index: 4;
   pointer-events: none;
 }
 
@@ -601,6 +602,13 @@
   top: 18%;
   width: clamp(41px, 6vw, 93px);
   translate: 0 -72%;
+}
+
+.forest-perched-eagle {
+  left: 39%;
+  top: 38%;
+  width: clamp(44px, 5.5vw, 76px);
+  translate: -50% -100%;
 }
 
 .forest-spider-trunk { display: block; width: 100%; height: 100%; object-fit: contain; }
