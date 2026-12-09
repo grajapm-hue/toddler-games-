@@ -19,7 +19,9 @@
     [.90,.91,'orchid'], [.96,.70,'gold'], [.49,.52,'coral'], [.73,.57,'gold'],
     [.84,.46,'coral'], [.25,.55,'gold'], [.98,.48,'orchid']
   ];
-  const birdHomes = [[.59,.52,false],[.82,.67,true]];
+  const landscapeHomes = [[.55,.46,false],[.86,.59,true]];
+  const portraitHomes = [[.70,.40,true],[.88,.55,true]];
+  const treeAnchor = .34, branchX = .49, branchHeight = .525, birdAnchor = .43;
   const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
   const mix = (a,b,t) => a + (b-a)*t;
   const ease = t => t*t*(3-2*t);
@@ -53,17 +55,15 @@
       ctx.restore();
     }
 
-    function planting(u,v,margin,inWater) {
-      const y = height*v;
-      const x = clamp(width*u,margin,width-margin);
+    function planting(x,y,minX,maxX,inWater,clearance,fallbackY) {
       for (const offset of [0,.055,.11,.165,.22,-.065,-.13,-.195]) {
-        const candidate = clamp(x+width*offset,margin,width-margin);
-        if (!inWater(candidate,y) && !inWater(candidate-margin*.25,y)) return {x:candidate,y};
+        const candidate = clamp(x+width*offset,minX,maxX);
+        if (!inWater(candidate,y) && !inWater(candidate-clearance,y)) return {x:candidate,y};
       }
-      return {x,y:height*.95};
+      return {x:clamp(x,minX,maxX),y:Math.max(y,fallbackY)};
     }
 
-    function resize({w,h,pond,projection,inWater}) {
+    function resize({w,h,pond,projection,inWater,motherWidth}) {
       if (!art) return;
       width = w;
       height = h;
@@ -73,18 +73,28 @@
       inset = clamp(shortEdge*.014,5,12);
       flowers = flowersAt.map(([u,v,name],i) => {
         const size = clamp(shortEdge * (.066 + (i%4)*.015),24,78) * (v>.78 ? 1.12 : .88);
-        return {...planting(u,v,size*.42,inWater),name,size};
+        const margin = size*.42;
+        return {...planting(width*u,height*v,margin,width-margin,inWater,margin*.25,height*.95),name,size};
       });
-      const treeWidth = clamp(shortEdge*.28,86,250);
-      trees = birdHomes.map(([u,v,flip],i) => {
+      const treeWidth = clamp(shortEdge*.51,96,Math.min(410,width*.69));
+      const homes = width < height*.90 ? portraitHomes : landscapeHomes;
+      trees = homes.map(([u,v,flip],i) => {
         const size = treeWidth * (i === 0 ? 1 : .86);
-        const trunk = planting(u,v,size*.13,inWater);
-        const x = clamp(trunk.x,size*.58,width-size*.58);
-        const y = Math.max(size*art['farm-tree'].height/art['farm-tree'].width + 4,trunk.y);
+        const treeHeight = size*art['farm-tree'].height/art['farm-tree'].width;
+        const birdWidth = motherWidth * (i === 0 ? 1.25 : 1.20);
+        const birdHeight = birdWidth*art['finch-perch'].height/art['finch-perch'].width;
+        const branchOffset = (flip ? -1 : 1)*size*branchX;
+        const left = flip ? 1-treeAnchor : treeAnchor;
+        const birdLeft = flip ? 1-birdAnchor : birdAnchor;
+        const minX = inset+Math.max(size*left,birdWidth*birdLeft-branchOffset);
+        const maxX = width-inset-Math.max(size*(1-left),birdWidth*(1-birdLeft)+branchOffset);
+        const trunkY = Math.max(height*v,treeHeight+inset,treeHeight*branchHeight+birdHeight+inset);
+        const {x,y} = planting(width*u,trunkY,minX,maxX,inWater,inset,height*.82);
         const perch = {
-          x:x+(flip ? -1 : 1)*size*.49,
-          y:y-size*art['farm-tree'].height/art['farm-tree'].width*.525,
-          size:clamp(size*.25,28,56)
+          x:x+branchOffset,
+          y:y-treeHeight*branchHeight,
+          size:birdWidth,
+          height:birdHeight
         };
         return {x,y,size,flip,perch};
       });
@@ -172,7 +182,7 @@
       if (!field) return;
       drawFish();
       for (const item of scenery) {
-        if (item.perch) sprite('farm-tree',item.x,item.y,item.size,{flip:item.flip,anchor:.34});
+        if (item.perch) sprite('farm-tree',item.x,item.y,item.size,{flip:item.flip,anchor:treeAnchor});
         else sprite(item.name,item.x,item.y,item.size);
       }
       drawCrane();
@@ -203,7 +213,7 @@
 
     function flightPosition(tree,i) {
       const home = tree.perch, started = flights[i];
-      if (started === null) return {...home,name:'finch-perch',base:1,flip:tree.flip};
+      if (started === null) return {...home,name:'finch-perch',base:1,flip:tree.flip,anchor:birdAnchor};
       const t = elapsed-started;
       const side = i===0 ? 1 : -1;
       const outside = side > 0 ? width+home.size*1.4 : -home.size*1.4;
@@ -219,7 +229,7 @@
         return {x:width*(.50+side*.22*Math.cos(p)),y:height*(.34+.12*Math.sin(p-Math.PI/2)),
           size:home.size*1.23,name:wing,flip:-side*Math.sin(p)>0,base:.53};
       }
-      const front = clamp(shortEdge*.44,82,282);
+      const front = clamp(Math.max(home.size*1.64,shortEdge*.52),82,Math.min(408,width*.77));
       if (t < 5.1) {
         const p = k(3.6,5.1);
         return {x:mix(width*(.5+side*.22),width*.5,p),y:mix(height*.22,height*.47,p),
@@ -234,7 +244,7 @@
       if (t < 8.05) return null;
       const p = k(8.05,9.75);
       return {x:mix(outside,home.x,p),y:mix(height*.19,home.y,p)-Math.sin(Math.PI*p)*shortEdge*.10,
-        size:mix(home.size*.6,home.size,p),name:wing,flip:side<0,base:mix(.5,1,p)};
+        size:mix(home.size*.6,home.size,p),name:wing,flip:side<0,base:mix(.5,1,p),anchor:mix(.5,birdAnchor,p)};
     }
 
     function drawAir() {
@@ -247,9 +257,12 @@
     }
 
     function tap(p) {
-      const selected = trees.findIndex(({perch},i) => flights[i] === null &&
-        Math.abs(p.x-perch.x) <= Math.max(20,perch.size*.67) &&
-        p.y >= perch.y-Math.max(30,perch.size*1.06) && p.y <= perch.y+13);
+      const selected = trees.findIndex(({perch,flip},i) => {
+        if (flights[i] !== null) return false;
+        const x = (p.x-perch.x)*(flip ? -1 : 1);
+        return x >= -perch.size*birdAnchor-6 && x <= perch.size*(1-birdAnchor)+6 &&
+          p.y >= perch.y-perch.height-6 && p.y <= perch.y+7;
+      });
       if (selected < 0) return false;
       flights[selected] = elapsed;
       return true;

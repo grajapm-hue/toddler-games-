@@ -79,7 +79,7 @@
         waterline[method](x + u*w, y + v*h);
       });
       waterline.closePath();
-      wildlife?.resize({w:width,h:height,pond:waterline,projection:fieldViewport,inWater});
+      wildlife?.resize({w:width,h:height,pond:waterline,projection:fieldViewport,inWater,motherWidth:birdSize({adult:true}).w});
     }
 
     function inWater(x, y) {
