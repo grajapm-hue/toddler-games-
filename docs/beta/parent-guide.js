@@ -47,7 +47,7 @@
       ],
       tools: [
         ['Page arrows', '#previous-games,#next-games', 'Use the arrows, swipe the game row, or tap More games to browse.'],
-        ['Choose age', '#age-range', 'Choose an age on the game shelf. Book 10 shows New game coming soon at Ages 2–4 and Jump and Move at Age 5.']
+        ['Choose age', '#age-range', 'Choose an age on the game shelf. Book 10 shows Follow Mother Duck at Age 2, New game coming soon at Ages 3–4, and Jump and Move at Age 5.']
       ]
     },
     drag: {
@@ -112,6 +112,17 @@
         ['New on White Board', '#again', 'New clears the ink from the active page. The selected guide stays, and Undo can restore the ink.'],
         ['White Board Demo', '#show-me', 'The tour shows free drawing, erasing, board controls and the letter, number and sign practice pages. Your marks and history stay ready to continue.'],
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
+      ]
+    },
+    ducks: {
+      title: 'Follow Mother Duck',
+      intro: 'Watch Mother Duck and her six ducklings wander around the pond.',
+      play: [
+        ['Gather the ducklings', '#duck-pond-field', 'Touch Mother Duck and the ducklings join her one by one. Press Space to gather them with a keyboard.'],
+        ['Lead the ducklings', '#duck-pond-field', 'Drag Mother Duck or hold the arrow keys. The ducklings follow her path. Pause and they wander again.']
+      ],
+      tools: [
+        ['Start again', required('#again'), 'New sends the ducks back out to explore.']
       ]
     },
     jump: {
