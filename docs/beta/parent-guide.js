@@ -47,7 +47,7 @@
       ],
       tools: [
         ['Page arrows', '#previous-games,#next-games', 'Use the arrows, swipe the game row, or tap More games to browse.'],
-        ['Age 2 to 5', '#age-range', 'Open a game, then choose an age in its header.']
+        ['Choose age', '#age-range', 'Choose an age on the game shelf. Jump and Move is under More games at Age 5.']
       ]
     },
     drag: {
@@ -358,10 +358,12 @@
   const trigger = makeTrigger('how-to-play');
   if (app) {
     document.getElementById('update-app').after(trigger);
-    const ageRange = element('span','','Age 2 to 5');
-    ageRange.id = 'age-range';
-    ageRange.setAttribute('aria-label','Games for ages 2 to 5');
-    trigger.after(ageRange);
+    if (!document.getElementById('age-range')) {
+      // An older cached Play page may still expect the informational badge.
+      const ageRange = element('span','','Age 2 to 5');
+      ageRange.id = 'age-range';
+      trigger.after(ageRange);
+    }
   } else {
     studioToolbar.append(trigger);
   }

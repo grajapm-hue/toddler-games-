@@ -6,14 +6,14 @@
 #app[data-view="home"] .welcome p{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .guide-trigger{display:flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:36px;padding:5px 8px;border:2px solid #7e9fb7;border-radius:11px;background:#dfedf6;color:#173e35;font-size:13px;font-weight:900;line-height:1.1}
 .guide-trigger[aria-expanded="true"]{background:#dcebdd;border-color:#287c60}
-#age-range{display:none;flex:none;margin-right:auto;padding:6px 8px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;font-size:13px;font-weight:900;white-space:nowrap}
-#app[data-view="home"] #age-range{display:block}
+#age-range{display:none;flex:none;margin-right:auto;min-height:36px;padding:4px 6px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;color:#173e35;font:inherit;font-size:16px;font-weight:900;white-space:nowrap}
+#app[data-view="home"] .topbar #age-range{display:block}
 #app[data-view="home"] .parent-age{display:none!important}
 #app:not([data-view="home"]) .parent-age{margin-left:auto}
 #how-to-play-full{display:none}
 #app.immersive #how-to-play-full{display:flex;position:absolute;left:82px;bottom:12px;z-index:35;min-height:34px;max-height:38px;font-size:12px}
 #app.narrow .guide-trigger{min-height:28px;font-size:11px;padding:3px 4px;gap:2px}
-#app.narrow #age-range{font-size:11px;padding:4px}
+#app.narrow #age-range{padding-inline:3px}
 #app.narrow[data-view="home"] .topbar{gap:2px;padding-inline:4px}
 #app.narrow[data-view="home"] #home{display:none}
 #app.narrow[data-view="home"] .topbar .icon-button{width:28px;min-width:28px;height:30px;padding:4px}
