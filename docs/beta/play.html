@@ -368,7 +368,7 @@ html,body{touch-action:pan-x pan-y;overscroll-behavior:none}
 </style>
 <script src="game-input-guard.js?v335"></script>
 <script>for(const type of ['touchstart','touchmove'])document.addEventListener(type,event=>{if(event.touches.length>1)event.preventDefault();},{passive:false,capture:true});for(const type of ['gesturestart','gesturechange'])document.addEventListener(type,event=>event.preventDefault(),{passive:false});</script>
-<meta name="sana-release" content="sana-little-hands-beta-v423-taller-farm-trees">
+<meta name="sana-release" content="sana-little-hands-beta-v424-puppy-parade">
 <link rel="stylesheet" href="demo-tour.css?v323">
 <style>
 /* Keep balloon choices together and give the travelling rows the released height. */
@@ -1055,19 +1055,19 @@ body .sana-touch-wave {
   text-align:center;
 }
 #coming-soon-room h2 { margin:0; font-size:clamp(24px,4vw,40px); line-height:1.2 }
-#app[data-view="ducks"] #activity-view { grid-template-rows:minmax(0,1fr); grid-template-areas:"board"; gap:0 }
-#app[data-view="ducks"] :is(#scene,.game-status-top) { display:none!important }
-#app.short-play[data-view="ducks"]:not(.immersive) { grid-template-rows:auto auto minmax(0,1fr) }
-#app.short-play[data-view="ducks"]>.companion-bar { position:relative; inset:auto; height:auto }
-#app[data-view="ducks"] .companion-bar #hint { display:block; min-width:0; white-space:normal; font-size:clamp(16px,2vw,22px); line-height:1.2 }
-#app[data-view="ducks"] #again { font-size:16px }
-#duck-pond-room { flex:1 1 0; min-height:0; position:relative; background:#729045 }
-#duck-pond-field { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab }
-#duck-pond-field:active { cursor:grabbing }
-#duck-pond-field:focus-visible { outline:3px solid #ffe78a; outline-offset:-4px }
-.duck-pond-load { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:10px; padding:12px; pointer-events:none }
-.duck-pond-load span:not([hidden]) { background:#fff7e9; color:#153b48; padding:8px 12px; border-radius:9px; font-weight:800 }
-.duck-pond-load button { pointer-events:auto }
+#app:is([data-view="ducks"],[data-view="puppies"]) #activity-view { grid-template-rows:minmax(0,1fr); grid-template-areas:"board"; gap:0 }
+#app:is([data-view="ducks"],[data-view="puppies"]) :is(#scene,.game-status-top) { display:none!important }
+#app.short-play:is([data-view="ducks"],[data-view="puppies"]):not(.immersive) { grid-template-rows:auto auto minmax(0,1fr) }
+#app.short-play:is([data-view="ducks"],[data-view="puppies"])>.companion-bar { position:relative; inset:auto; height:auto }
+#app:is([data-view="ducks"],[data-view="puppies"]) .companion-bar #hint { display:block; min-width:0; white-space:normal; font-size:clamp(16px,2vw,22px); line-height:1.2 }
+#app:is([data-view="ducks"],[data-view="puppies"]) #again { font-size:16px }
+:is(#duck-pond-room,#puppy-parade-room) { flex:1 1 0; min-height:0; position:relative; background:#729045 }
+:is(#duck-pond-field,#puppy-parade-field) { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab }
+:is(#duck-pond-field,#puppy-parade-field):active { cursor:grabbing }
+:is(#duck-pond-field,#puppy-parade-field):focus-visible { outline:3px solid #ffe78a; outline-offset:-4px }
+:is(.duck-pond-load,.puppy-parade-load) { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:10px; padding:12px; pointer-events:none }
+:is(.duck-pond-load,.puppy-parade-load) span:not([hidden]) { background:#fff7e9; color:#153b48; padding:8px 12px; border-radius:9px; font-weight:800 }
+:is(.duck-pond-load,.puppy-parade-load) button { pointer-events:auto }
 #book-title {
   position:absolute;
   inset-inline:8px;
@@ -1199,7 +1199,7 @@ body .sana-touch-wave {
 <div id="viewport"><div id="app" data-view="home">
 <header class="topbar has-app-update">
   <button class="icon-button" id="home" type="button" aria-label="Home"><svg aria-hidden="true"><use href="#home-icon"/></svg></button>
-  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v4.23</span></span></button>
+  <a class="brand" href="index.html" aria-label="SaNa Beta welcome" style="color:inherit;text-decoration:none"><svg class="brand-mark" aria-hidden="true"><use href="#monkey"/></svg><div class="brand-copy"><div class="wordmark">SaNa</div><small>little hands · beta</small></div></a><button class="app-update-button" id="update-app" type="button" aria-label="Update app" aria-busy="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><span class="update-copy"><span data-update-label>Update</span><span class="update-version" data-release-version>v4.24</span></span></button>
   <div class="parent-age" role="radiogroup" aria-label="Choose age"><span>Age:</span><button type="button" class="age-radio" data-age-option="2" role="radio" aria-checked="false">2</button><button type="button" class="age-radio" data-age-option="3" role="radio" aria-checked="false">3</button><button type="button" class="age-radio" data-age-option="4" role="radio" aria-checked="false">4</button><button type="button" class="age-radio" data-age-option="5" role="radio" aria-checked="false">5</button></div>
 
   <select id="age-range" aria-label="Choose age">
@@ -1240,7 +1240,7 @@ body .sana-touch-wave {
   <span id="step-note" hidden></span>
   <div class="bubble-settings" id="bubble-settings" hidden><div class="bubble-setting-group" role="group" aria-label="Bubble speed"><span>Speed</span><button type="button" data-bubble-speed="slow" aria-label="Slow bubble speed" aria-pressed="false">Slow</button><button type="button" data-bubble-speed="medium" aria-label="Medium bubble speed" aria-pressed="true">Medium</button><button type="button" data-bubble-speed="fast" aria-label="High bubble speed" aria-pressed="false">High</button></div><div class="bubble-setting-group" role="group" aria-label="Bubble size"><span>Size</span><button type="button" data-bubble-size="small" aria-label="Small bubbles" aria-pressed="false">Small</button><button type="button" data-bubble-size="medium" aria-label="Medium bubbles" aria-pressed="true">Medium</button><button type="button" data-bubble-size="large" aria-label="Large bubbles" aria-pressed="false">Large</button></div><button type="button" class="mode-button" id="bubble-full-set" aria-label="Full bubble collection" aria-pressed="false" hidden>Full set</button></div>
   <div class="art-tools" id="art-tools" hidden><select id="white-board-guide" aria-label="White Board category" hidden disabled><option value="">Blank Board</option><option value="upper">Uppercase</option><option value="lower">Lowercase</option><option value="numbers">Numbers</option><option value="signs">Signs</option></select><button id="white-board-studio-toggle" class="art-tool" type="button" aria-pressed="false" hidden>Creative Studio</button><div id="white-board-background" class="writing-background" role="group" aria-label="Board background" hidden><button class="art-tool" type="button" data-writing-paper="white" aria-pressed="true">White</button><button class="art-tool" type="button" data-writing-paper="black" aria-pressed="false">Black</button><button class="art-tool" type="button" data-writing-grid aria-pressed="false">Grid</button></div><label id="white-board-studio-tools-wrap" hidden><span>Tools</span><select id="white-board-studio-tools" aria-label="Creative Studio tools" disabled><option value="beam">Light Beams</option><option value="turn">Move &amp; Turn</option></select></label><button id="white-board-directions" class="art-tool" type="button" aria-pressed="true" hidden>Directions</button><div class="brush-sizes" role="group" aria-label="Brush size"><span class="paint-label">Brush</span><button class="art-tool" type="button" data-brush-size="small" aria-label="Small brush" aria-pressed="false">Small</button><button class="art-tool" type="button" data-brush-size="medium" aria-label="Medium brush" aria-pressed="true">Medium</button><button class="art-tool" type="button" data-brush-size="large" aria-label="Large brush" aria-pressed="false">Large</button></div><div class="paint-tools" id="paint-tools" role="group" hidden><span class="paint-label">Color</span><button id="white-board-rainbow" class="art-tool" type="button" aria-pressed="false" hidden>Rainbow</button><button class="art-tool" type="button" id="erase-paint" aria-label="Erase paint" title="Eraser" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14 13 4a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-8 9H9Z" fill="#efa497" stroke="#385b4d" stroke-width="1.8"/><path d="m7 11 8 8-2 2H9l-5-7Z" fill="#fff9e9" stroke="#385b4d" stroke-width="1.5"/></svg><span>Eraser</span></button></div></div>
-  <div class="play-mat"><span id="play-version" data-release-version>v4.23</span><div id="game-status-top" class="game-status-top" aria-label="Current game status"></div><div class="play-toolbar"><div id="game-results" aria-label="Game results" aria-live="polite"><h1 id="activity-name">Shape picnic</h1><span id="result-score"></span><span class="bubble-score" id="bubble-score" hidden></span></div><div id="play-options" aria-label="Sub-levels"><div class="levels" id="play-levels" role="group" aria-label="Difficulty level">
+  <div class="play-mat"><span id="play-version" data-release-version>v4.24</span><div id="game-status-top" class="game-status-top" aria-label="Current game status"></div><div class="play-toolbar"><div id="game-results" aria-label="Game results" aria-live="polite"><h1 id="activity-name">Shape picnic</h1><span id="result-score"></span><span class="bubble-score" id="bubble-score" hidden></span></div><div id="play-options" aria-label="Sub-levels"><div class="levels" id="play-levels" role="group" aria-label="Difficulty level">
     <button class="level" type="button" data-level="1" aria-label="Easy level" aria-pressed="false">Easy<small>little steps</small></button>
     <button class="level" type="button" data-level="2" aria-label="Medium level" aria-pressed="true">Medium<small>guided play</small></button>
     <button class="level" type="button" data-level="3" aria-label="Challenge level" aria-pressed="false">Challenge<small>extra fun</small></button>
@@ -1436,6 +1436,10 @@ body .sana-touch-wave {
   <canvas id="duck-pond-field" tabindex="0" aria-label="Duck pond. Tap ducks to hop or birds to fly. Drag Mother Duck to lead, or press Space to gather the ducklings and use the arrow keys to lead.">Drag Mother Duck. Tap ducks to hop or birds to fly.</canvas>
   <div class="duck-pond-load"><span role="status" hidden></span><button type="button" class="soft-button" hidden>Try again</button></div>
 </section>
+<section id="puppy-parade-room" aria-label="Puppy Parade" hidden>
+  <canvas id="puppy-parade-field" tabindex="0" aria-label="Puppy Parade. Drag Mama or use the arrow keys. Press Space to gather. Use F to feed, B for the ball, T for the tunnel, or K for kennels.">Drag Mama. Tap a bowl, the ball, the tunnel, or a kennel.</canvas>
+  <div class="puppy-parade-load"><span role="status" hidden></span><button type="button" class="soft-button" hidden>Try again</button></div>
+</section>
 <svg id="scene" viewBox="0 0 1000 440" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Play area"></svg><div id="game-art-status" role="status" aria-live="polite" hidden><span>Getting your game ready…</span><button type="button" id="game-art-retry" hidden>Try again</button></div><nav class="play-navigation" aria-label="Game and sub-level navigation"><button class="soft-button" id="game-back" type="button" aria-label="Back"><svg aria-hidden="true"><use href="#back-icon"/></svg><span>Back</span></button><div id="game-mid-controls"><button class="soft-button" id="game-home" type="button" aria-label="Games"><svg aria-hidden="true"><use href="#home-icon"/></svg><span>Games</span></button><button class="soft-button" id="fit-playroom" type="button" aria-label="Fit playroom" title="Fit playroom"><svg aria-hidden="true"><use href="#playroom-fit-icon"/></svg><span>Fit playroom</span></button></div><button class="soft-button" id="game-front" type="button" aria-label="Front"><span>Front</span><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#back-icon" transform="translate(32 0) scale(-1 1)"/></svg></button></nav><div id="celebrate" hidden aria-hidden="true"><span>✦</span><span>✦</span><span>✦</span></div><div id="art-reward" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#monkey"/></svg> 👏<b>Congratulations!</b>Love from SaNa</div></div>
 </main>
 <div id="playroom-fit-actions" role="group" aria-label="Fit playroom controls">
@@ -1486,8 +1490,9 @@ body .sana-touch-wave {
 <script src="monkey-climb.js?v416"></script>
 <script src="duck-pond-wildlife.js?v423"></script>
 <script src="duck-pond.js?v423"></script>
-<script src="app.js?v422"></script>
-<script src="parent-guide.js?v422"></script>
+<script src="puppy-parade.js?v424"></script>
+<script src="app.js?v424"></script>
+<script src="parent-guide.js?v424"></script>
 <script src="pwa.js?v231"></script>
 <script>
 /* Use Web Audio for the independently controlled background track. */

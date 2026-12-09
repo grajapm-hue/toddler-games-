@@ -47,7 +47,7 @@
       ],
       tools: [
         ['Page arrows', '#previous-games,#next-games', 'Use the arrows, swipe the game row, or tap More games to browse.'],
-        ['Choose age', '#age-range', 'Choose an age on the game shelf. Book 10 shows Follow Mother Duck at Age 2, New game coming soon at Ages 3–4, and Jump and Move at Age 5.']
+        ['Choose age', '#age-range', 'Choose an age on the game shelf. Book 10 shows Follow Mother Duck at Age 2, Puppy Parade at Age 3, New game coming soon at Age 4, and Jump and Move at Age 5.']
       ]
     },
     drag: {
@@ -113,6 +113,18 @@
         ['White Board Demo', '#show-me', 'The tour shows free drawing, erasing, board controls and the letter, number and sign practice pages. Your marks and history stay ready to continue.'],
         ['Creative Studio', required('#white-board-studio-toggle'), 'Open Creative Studio to draw, add a photo, make a cutout or inspect it in 2.5D. Tap Creative Studio again to return to White Board.']
       ]
+    },
+    puppies: {
+      title: 'Puppy Parade',
+      intro: 'Explore the farm with Mama and her five Shih Tzu puppies.',
+      play: [
+        ['Gather and lead', '#puppy-parade-field', 'Touch Mama and the puppies line up behind her. Drag Mama or hold an arrow key to lead the litter. Press Space to gather.'],
+        ['Follow the food trail', '#puppy-parade-field', 'Lead Mama to the paw prints or tap a bowl. The puppies take turns at three food bowls, then share the water bowl. Press F to feed.'],
+        ['Play fetch', '#puppy-parade-field', 'Tap the blue ball to roll it and a puppy will chase it. Press B for the ball.'],
+        ['Try the tunnel', '#puppy-parade-field', 'Lead Mama to the tunnel entrance or tap the tunnel. The puppies follow her through one by one. Press T for the tunnel.'],
+        ['Rest or come out', '#puppy-parade-field', 'Lead Mama to the kennels or tap one of them to put the puppies down for a rest. Tap a kennel again to call them out. Press K for the kennels.']
+      ],
+      tools: [['Start again', required('#again'), 'New lets the puppies start their farm visit again.']]
     },
     ducks: {
       title: 'Follow Mother Duck',
