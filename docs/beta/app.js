@@ -199,6 +199,7 @@
   comingPage.append(comingTitle);
   scene.before(comingPage);
 
+  const bookTenTitle='Jump and Go';
   const bookTenRooms=['jump','coming','ducks','puppies','elephants'];
   const jumpCover='./game-book-art/v375/jump-and-move/cover.webp';
   const duckCover='./duck-pond-art/cover.webp';
@@ -1273,8 +1274,6 @@
     return `<g stroke="#5c6555" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g fill="${outline?'none':picture.color}">${picture.region}</g><g fill="${outline?'none':'#f6d789'}">${picture.details}</g></g>`;
   }
   function preview(id){
-    if(id==='jump')return '<image href="'+jumpCover+'" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>';
-    if(id==='neuro')return '<image href="./game-book-art/v346/neuro-gym/cover.webp" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>';
     const covers={
       bubbles:'bubble-garden.jpg',slide:'peek-a-boo-friends.jpg',brush:'little-art-studio.jpg',
       abacus:'counting-adventures.jpg',drag:'shape-picnic.jpg',puzzle:'picture-puzzle.jpg',
@@ -1283,11 +1282,22 @@
     const file=covers[id];
     return file?'<image href="./game-book-art/'+(id==='machines'?'v217/':'v210/')+file+'" x="0" y="0" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>':'';
   }
-  $('activity-grid').innerHTML=Object.entries(activities).filter(([id])=>id==='jump'||!bookTenRooms.includes(id)).map(([id,a])=>`<button class="activity-card" type="button" data-activity="${id}" aria-label="${a.title}: ${a.caption}"><span class="card-arrow" aria-hidden="true">↗</span><svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${a.title}"><title>${a.title}</title>${preview(id)}</svg><small>${['neuro','jump'].includes(id)?a.title:a.caption}</small></button>`).join('');
+  function bookCard(id,activity){
+    const featured=id==='jump'||id==='neuro';
+    const title=id==='jump'?bookTenTitle:id==='neuro'?'Neuro Gym':activity.title;
+    const description=id==='neuro'?'Left and right brain work':activity.caption;
+    const covers=id==='jump'?[duckCover,puppyCover,elephantCover,jumpCover]:['./game-book-art/v346/neuro-gym/cover.webp'];
+    const art=featured
+      ? `<strong class="book-cover-title">${title}</strong><span class="book-cover-art" aria-hidden="true">${covers.map(src=>`<img src="${src}" alt="">`).join('')}</span>`
+      : `<svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${title}"><title>${title}</title>${preview(id)}</svg>`;
+    const caption=id==='jump'?'<span class="book-cover-game"></span><span class="book-cover-description"></span>':description;
+    return `<button class="activity-card${featured?' featured-book':''}" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span>${art}<small>${caption}</small></button>`;
+  }
+  $('activity-grid').innerHTML=Object.entries(activities).filter(([id])=>id==='jump'||!bookTenRooms.includes(id)).map(([id,activity])=>bookCard(id,activity)).join('');
   const cardGrid=$('activity-grid');
   const jumpBookCard=cardGrid.querySelector('[data-activity="jump"]');
-  const jumpBookArt=jumpBookCard.querySelector('.card-art');
-  const jumpBookCaption=jumpBookCard.querySelector('small');
+  const jumpBookGame=jumpBookCard.querySelector('.book-cover-game');
+  const jumpBookDescription=jumpBookCard.querySelector('.book-cover-description');
   let chooserPage=0;
   const extraBooks=['glossy','machines','neuro',...bookTenRooms];
   const welcomeRow=app.querySelector('#home-view .welcome');
@@ -1296,12 +1306,9 @@
     chooserPage=page===1?1:0;
     const bookRoom=activityForAge('jump');
     const book=activities[bookRoom];
-    jumpBookCard.setAttribute('aria-label',book.title===book.caption?book.title:book.title+': '+book.caption);
-    jumpBookArt.setAttribute('aria-label',book.title);
-    jumpBookArt.querySelector('title').textContent=book.title;
-    const cover={ducks:duckCover,puppies:puppyCover,elephants:elephantCover};
-    jumpBookArt.querySelector('image').setAttribute('href',cover[bookRoom]??jumpCover);
-    jumpBookCaption.textContent=book.title;
+    jumpBookGame.textContent=book.title;
+    jumpBookDescription.textContent=book.title===book.caption?'':book.caption;
+    jumpBookCard.setAttribute('aria-label',[bookTenTitle,book.title,jumpBookDescription.textContent].filter(Boolean).join('. '));
     let visibleCount=0;
     for(const card of cardGrid.querySelectorAll('[data-activity]')){
       const id=card.dataset.activity;

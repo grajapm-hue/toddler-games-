@@ -100,3 +100,19 @@
 #app .activity-card small{width:auto;max-width:100%;font-size:clamp(11px,1.4vw,16px);line-height:1.15;margin:2px 0 0;flex:0 0 auto}
 #app .activity-grid.extra-games{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 
+#app .activity-card.featured-book{gap:6px}
+#app .featured-book .book-cover-title{
+ max-width:100%;padding:3px 9px;border:2px solid #205ac6;border-radius:14px;background:linear-gradient(#268df0,#123a91);
+ color:#ffdd65;text-shadow:0 2px 1px #0d2869;font-size:clamp(17px,2.2vw,31px);font-weight:900;line-height:1.12;text-align:center
+}
+#app .featured-book .book-cover-art{
+ display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr));gap:2px;
+ width:min(100%,445px);aspect-ratio:11/9;flex:0 1 auto;min-height:0;overflow:hidden
+}
+#app .featured-book[data-activity="neuro"] .book-cover-art{grid-template:minmax(0,1fr)/minmax(0,1fr)}
+#app .featured-book .book-cover-art img{display:block;width:100%;height:100%;min-height:0;object-fit:cover}
+#app .featured-book[data-activity="neuro"] .book-cover-art img{object-fit:contain}
+#app .activity-card.featured-book small{display:block;margin:0;font-size:16px;text-align:center}
+#app .featured-book .book-cover-game{display:block;font-weight:900}
+#app .featured-book .book-cover-description{display:block;font-weight:700}
+#app .featured-book .book-cover-description:empty{display:none}
