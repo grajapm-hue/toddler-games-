@@ -40,7 +40,7 @@
   });
   renderInstall();
   function setOfflineStatus(text){if(status)status.textContent=text;}
-  const UPDATE_CHECK_TIMEOUT_MS=15000,INSTALL_TIMEOUT_MS=120000;
+  const UPDATE_CHECK_TIMEOUT_MS=15000,INSTALL_TIMEOUT_MS=300000;
   function withTimeout(promise,ms=UPDATE_CHECK_TIMEOUT_MS,message='The connection took too long. Please try Update again.'){
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>reject(new Error(message)),ms);
