@@ -352,7 +352,15 @@
   function bubbleItems(kind=state.bubbleMode){const items=bubbleModes[kind].items;if(state.bubbleSet==='full')return items;return items.slice(0,({numbers:profile().numberCount,letters:profile().letterCount,shapes:profile().shapeTokens})[kind]??0);}
   // Plain bubbles have a finite, age-appropriate collection, just like the other modes.
   const plainGoal=()=>Math.max(1,Number(profile().bubbleCount)||4);
+  const penWidth=1.25;
   const brushWidths={small:18,medium:38,large:72};
+  const boardBrushWidths={small:6,medium:14,large:44};
+  const tracingBrushWidths={small:2,medium:5,large:10};
+  function svgBrushWidth(widths,surface){
+    if(state.brushSize!=='pen')return widths[state.brushSize];
+    const matrix=surface.getScreenCTM();
+    return penWidth/(matrix?Math.hypot(matrix.a,matrix.b)||1:1);
+  }
   const activeSounds=new Set();
   let audio=null,lastTone=0,rewardTimer=null,guideTimer=null,bubbleFrame=null,lastBubbleTime=0,roundSerial=0,nextRoundTimer=null;
   // One cancellable transition for every completed round or picture batch.
@@ -660,7 +668,12 @@
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
   const studioToolsWrap=$('white-board-studio-tools-wrap'),studioTools=$('white-board-studio-tools');
-  const studioBrush=$('studio-header-brush'),studioBrushSize=$('studio-header-brush-size'),studioBrushValue=$('studio-header-brush-value');
+  const studioBrush=$('studio-header-brush'),studioBrushSize=$('studio-header-brush-size'),studioBrushValue=$('studio-header-brush-value'),studioPen=$('studio-header-pen');
+  function showStudioBrushSize(size){
+    studioBrushSize.value=size;
+    studioBrushValue.value=size;
+    studioPen.setAttribute('aria-pressed',String(Number(size)===1));
+  }
   function syncStudioBrush(){
     const studioOpen=app.hasAttribute('data-creative-studio');
     const tools=studioOpen?studioFrame.contentWindow?.SaNaStudioTools:null;
@@ -668,14 +681,17 @@
     studioBrush.hidden=!inHeader;
     tools?.setBrushInHeader?.(inHeader);
     if(inHeader){
-      studioBrushSize.value=tools.getBrushSize();
-      studioBrushValue.value=studioBrushSize.value;
+      showStudioBrushSize(tools.getBrushSize());
     }
   }
   studioBrushSize.addEventListener('input',()=>{
     const tools=studioFrame.contentWindow?.SaNaStudioTools;
     if(!tools?.setBrushSize)return;
-    studioBrushValue.value=tools.setBrushSize(studioBrushSize.value);
+    showStudioBrushSize(tools.setBrushSize(studioBrushSize.value));
+  });
+  studioPen.addEventListener('click',()=>{
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    if(tools?.setPen)showStudioBrushSize(tools.setPen());
   });
   function syncStudioTools(){
     const tools=studioFrame.contentWindow?.SaNaStudioTools;
@@ -712,7 +728,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v404';
+        frame.src='whiteboard-creative-studio.html?v437';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -737,7 +753,7 @@
       chooseBoardGuide('');
     }
     toggleCreativeStudio(open);
-    hint(open?'Create and explore in the Creative Studio.':'Write or draw anywhere on the White Board.');
+    hint(open?'Draw or add a picture.':'Write or draw anywhere on the White Board.');
   });
   const boardControls=$('white-board-controls'),boardHistory=$('white-board-history'),boardActions=$('white-board-actions');
   rainbowButton.addEventListener('click',()=>{
@@ -945,6 +961,7 @@
       layer.setAttribute('mask','url(#white-board-boundary)');
     }
     boardSurface.append(layer);
+    const widthOfInk=svgBrushWidth(selectedGuide?tracingBrushWidths:boardBrushWidths,layer);
     motion.signal.addEventListener('abort',()=>{
       boardDemo=null;
       layer.remove();
@@ -952,7 +969,6 @@
       if(onWhiteBoard())hint(boardGuideHint(selectedGuide));
     },{once:true});
     const color=rainbowBrush?'url(#white-board-rainbow-ink)':state.paintColor;
-    const widths=selectedGuide?{small:2,medium:5,large:10}:{small:6,medium:14,large:44};
     const {width,height}=boardSurface.viewBox.baseVal;
     const point=(x,y)=>new DOMPoint(x,y).matrixTransform(layer.getScreenCTM());
     const steps=selectedGuide?[...guideArt.querySelectorAll('.guide-interior,circle')]:[];
@@ -976,7 +992,7 @@
     }
     for(const step of steps){
       if(motion.signal.aborted)return;
-      const ink=strokePath(erasing?'black':color,widths[state.brushSize]+(erasing?2:0));
+      const ink=strokePath(erasing?'black':color,widthOfInk+(erasing?2:0));
       const strokeTarget=erasing?eraseMask:layer;
       if(step.tagName.toLowerCase()==='circle'){
         const {cx,cy}=step;
@@ -984,7 +1000,7 @@
         const dot='M'+x+' '+y+'l.1 .1';
         ink.setAttribute('d',dot);
         if(erasing){
-          const visibleDot=strokePath('#287e78',widths[state.brushSize]);
+          const visibleDot=strokePath('#287e78',widthOfInk);
           visibleDot.setAttribute('d',dot);
           previewInk.append(visibleDot);
         }
@@ -1004,7 +1020,7 @@
         if(erasing){
           const visibleStroke=ink.cloneNode();
           visibleStroke.setAttribute('stroke','#287e78');
-          visibleStroke.setAttribute('stroke-width',widths[state.brushSize]);
+          visibleStroke.setAttribute('stroke-width',widthOfInk);
           previewInk.append(visibleStroke);
         }
         motion.point(point(startPoint.x,startPoint.y));
@@ -1195,8 +1211,7 @@
     const {x,y}=boardPoint(event);
     const tracing=Boolean(activeBoard.guide);
     if(tracing&&!insideTracingBoundary(x,y))return;
-    const widths=tracing?{small:2,medium:5,large:10}:{small:6,medium:14,large:44};
-    const width=widths[state.brushSize];
+    const width=svgBrushWidth(tracing?tracingBrushWidths:boardBrushWidths,activeBoard.layer);
     const color=rainbowBrush?'url(#white-board-rainbow-ink)':state.paintColor;
     const path=strokePath(state.erase?'black':color,width);
     const d=`M${x.toFixed(1)} ${y.toFixed(1)}l.1 .1`;
@@ -2136,7 +2151,7 @@
   }
   function beginPaint(point,id){
     if(!insidePicture(point))return null;
-    const width=brushWidths[state.brushSize],paths=[];
+    const width=svgBrushWidth(brushWidths,scene),paths=[];
     if(state.erase){
       for(const stroke of state.strokes){const path=strokePath('black',width);$(stroke.dataset.mask).appendChild(path);paths.push(path);}
     }else{
@@ -2164,7 +2179,7 @@
   }
   function brushAt(point,distance){
     if(state.done)return;
-    const radius={small:20,medium:43,large:64}[state.brushSize];
+    const radius={pen:6,small:20,medium:43,large:64}[state.brushSize];
     for(const dirt of state.dirt){
       if(dirt.health<=0||Math.hypot(point.x-dirt.x,point.y-dirt.y)>dirt.r+radius)continue;
       dirt.health=Math.max(0,dirt.health-(distance===0?.2:.3+Math.min(distance,20)/28));
@@ -2178,7 +2193,7 @@
   function brushCursor(point){
     let cursor=scene.querySelector('#brush-cursor');
     if(!cursor){cursor=document.createElementNS('http://www.w3.org/2000/svg','g');cursor.id='brush-cursor';cursor.style.pointerEvents='none';cursor.innerHTML=`<circle r="39" fill="${state.brushColor}" opacity=".22"/><g transform="translate(28 10) rotate(25)"><rect data-brush-handle="" x="-8" y="-50" width="16" height="58" rx="8" fill="${state.brushColor}"/><rect x="-23" y="0" width="46" height="34" rx="7" fill="${shadeColor(state.brushColor,.55)}" stroke="${shadeColor(state.brushColor,-.2)}" stroke-width="3"/><path d="M-12 23V34M0 23V34M12 23V34" stroke="${shadeColor(state.brushColor,-.3)}" stroke-width="3"/></g>`;scene.appendChild(cursor);}
-    cursor.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${{small:.6,medium:1,large:1.4}[state.brushSize]})`);
+    cursor.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${{pen:.24,small:.6,medium:1,large:1.4}[state.brushSize]})`);
   }
   function localPoint(event){const matrix=scene.getScreenCTM();if(!matrix)return null;return new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());}
   function hitBubble(point,id){const candidates=state.bubbles.filter(b=>b.element&&!b.popping&&Math.hypot(point.x-b.x,point.y-b.y)<b.r+8);const bubble=candidates.find(b=>String(b.id)===id)||candidates.toSorted((a,b)=>Math.hypot(point.x-a.x,point.y-a.y)-Math.hypot(point.x-b.x,point.y-b.y))[0];if(bubble)popBubble(bubble);}
@@ -2220,8 +2235,20 @@
     }
     event.preventDefault();try{scene.setPointerCapture(event.pointerId);}catch{/* Pointer capture is optional on older browsers. */}
   }
+  function extendPaint(pointer,event){
+    const samples=event.getCoalescedEvents?.();
+    for(const sample of samples?.length?samples:[event]){
+      const point=localPoint(sample);
+      if(!point)continue;
+      pointer.d+=` L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
+      paintCoverage(pointer,point);
+      pointer.last=point;
+    }
+    pointer.paths.forEach(path=>path.setAttribute('d',pointer.d));
+  }
   function pointerMove(event){
     const pointer=state.pointer;if(!pointer||event.pointerId!==pointer.id)return;
+    if(pointer.kind==='paint'){event.preventDefault();extendPaint(pointer,event);return;}
     const point=pointer.kind==='abacus'?new DOMPoint(event.clientX,event.clientY).matrixTransform(pointer.matrix):localPoint(event);if(!point)return;event.preventDefault();
     if(pointer.kind==='count-fruit'){
       pointer.node.setAttribute('transform',`${pointer.origin} translate(${point.x-pointer.start.x} ${point.y-pointer.start.y})`);
@@ -2231,15 +2258,14 @@
       scene.querySelector(`[data-piece="${pointer.shape.id}"]`)?.setAttribute('transform',`translate(${pointer.x} ${pointer.y})`);
     }else if(pointer.kind==='bubble')hitBubble(point);
     else if(pointer.kind==='slide'){pointer.lastX=point.x;}
-    else if(pointer.kind==='paint'){
-      pointer.d+=` L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;pointer.paths.forEach(path=>path.setAttribute('d',pointer.d));paintCoverage(pointer,point);pointer.last=point;
-    }else{
+    else{
       const distance=Math.hypot(point.x-pointer.last.x,point.y-pointer.last.y);if(distance>.5){brushAt(point,distance);pointer.last=point;}brushCursor(point);
     }
   }
   function pointerUp(event){
     const pointer=state.pointer;if(!pointer||pointer.id!==event.pointerId)return;
     if(pointer.kind==='abacus')cancelAnimationFrame(pointer.feedbackFrame);
+    if(pointer.kind==='paint')extendPaint(pointer,event);
     releaseHeldObject();
     state.pointer=null;
     try{if(scene.hasPointerCapture(event.pointerId))scene.releasePointerCapture(event.pointerId);}catch{/* Already released. */}

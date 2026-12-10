@@ -96,7 +96,7 @@
       intro: 'Use Blank Board to draw or open a practice page for a letter, number or sign.',
       play: [
         ['Choose a board', boardMenu, 'Blank Board lets you write anywhere. Uppercase, Lowercase, Numbers and Signs open guided practice. Each age has its own set.'],
-        ['Draw or trace', [sample('[data-board-guide][aria-pressed="true"]',1),art('#white-board-template')], 'Pick a character to see its gray outline. Follow the numbered strokes and arrows. The guide keeps ink within the character. On Blank Board, drag anywhere to draw.'],
+        ['Draw or trace', [sample('[data-board-guide][aria-pressed="true"]',1),art('#white-board-template')], 'Pick a character to see its gray outline. Follow the numbered strokes and arrows. The guide keeps ink within the character. On Blank Board, choose Pen and drag anywhere to practise handwriting.'],
         ['Watch the current board', '#show-me', 'Tap Demo to watch drawing, erasing and tracing on a practice board. Tap anywhere to stop.']
       ],
       tools: [
@@ -190,11 +190,11 @@
           'Choose an age-matched character. Both hands can follow its numbered strokes at once. Blank Board lets you write and draw anywhere.'],
         ['Writing background', '#neuro-writing-options .writing-background button', 'Choose White or Black. Turn Grid on or off with either board color.'],
         ['Writing brush, Eraser and Directions', ['[data-writing-width]','#neuro-writing-eraser','#neuro-writing-directions'],
-          'Pick a brush size, erase marks, or toggle the start numbers and arrows. Directions appears when a tracing guide is selected.'],
+          'Use Pen for fine handwriting and signature practice. Eraser removes marks. Directions toggles the numbers and arrows on a tracing guide.'],
         ['Choose colors on either board', sample('.neuro-color-row button',5), 'Tap a color on either board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-beams'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Brush, Paint and Erase', sample('[data-free-tool]',3), 'Brush makes a glowing line. Paint lays down color without the glow. Erase removes marks, and Undo brings them back. Choose a tool separately on each board.'],
-        ['Free Drawing tool size', sample('[data-free-size]',3), 'Thin, Medium and Normal change the width of Brush, Paint, Erase and the beam tools. Each board has its own size.'],
+        ['Free Drawing tool size', sample('[data-free-size]',4), 'Pen selects a fine paint stroke. Thin, Medium and Normal change the width of your tool. Each board has its own size.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
         ['Undo, Redo and Clear', ['#neuro-undo','#neuro-redo','.neuro-lane-clear',required('#again')], 'In Free Create, each board has its own Undo, Redo and Clear. New beside Demo clears both boards. Use the Undo at the top to restore the two drawings together. In tracing activities, Undo removes the last stroke and New restarts the exercise.']
       ]
@@ -216,9 +216,9 @@
       ],
       tools: [
         ['Solid colors and Rainbow', '.color-btn,#rainbowBtn', 'Choose one of the color dots for a solid stroke. Rainbow changes the color along the stroke. Choose a color again to return to solid ink.'],
-        ['Brush width', [preview('#studio-header-brush-size,#studio-header-brush-value',{parent:true}),'#brushSize,#sizeVal'], app
-          ? 'Use Brush beside SaNa’s message. In Fit playroom, Brush is in the drawing toolbar. The number shows the current width.'
-          : 'Move the Brush slider for a thinner or wider stroke. The number shows the current width.'],
+        ['Brush width', [preview('#studio-header-pen,#studio-header-brush-size,#studio-header-brush-value',{parent:true}),'#studio-pen,#brushSize,#sizeVal'], app
+          ? 'Tap Pen for a fine writing stroke. Use the Brush slider for other sizes. In Fit playroom, these controls are in the drawing toolbar.'
+          : 'Tap Pen for a fine writing stroke, or move the Brush slider to change the width.'],
         ['Eraser', '#eraserBtn', 'Tap Eraser, then rub the area to remove. Choose a color or Rainbow to draw again.'],
         ['Drawing history', '#undoBtn,#redoBtn', 'Undo and Redo step through drawing, photo, background and angle changes. In Dot Cut mode, these buttons become Undo dot and Redo dot.'],
         ['Background', '#bgWhiteBtn,#bgBlackBtn,#bgGridBtn', 'Choose White, Black or Grid. Black makes the beam easier to see, and Grid gives you lines to draw against.'],
@@ -350,7 +350,7 @@
   };
 
   const brushTools = [
-    ['Brush sizes', '[data-brush-size]', 'Choose the Small, Medium or Large stroke.'],
+    ['Brush sizes', '[data-brush-size]', 'Choose Pen for the narrowest brush, or choose Small, Medium or Large.'],
     ['Colors and Rainbow', '[data-paint],#white-board-rainbow', 'Choose a color for your brush. Rainbow changes the colors along a White Board stroke.'],
     ['Eraser', '#erase-paint', 'Erase ink or paint by rubbing over it. Select a color to start painting again.']
   ];

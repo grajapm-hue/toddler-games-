@@ -422,6 +422,7 @@
             '<button type="button" data-writing-grid aria-pressed="false">Grid</button></div>' +
           '<button id="neuro-writing-directions" type="button" aria-pressed="true" hidden>Directions</button>' +
           '<div class="neuro-writing-brushes" role="group" aria-label="Writing brush">' +
+            '<button type="button" data-writing-width="pen" aria-label="Pen (ultra-thin)" title="Ultra-thin pen" aria-pressed="false">Pen</button>' +
             '<button type="button" data-writing-width="small" aria-pressed="false">Small</button>' +
             '<button type="button" data-writing-width="medium" aria-pressed="true">Medium</button>' +
             '<button type="button" data-writing-width="large" aria-pressed="false">Large</button>' +
@@ -482,6 +483,7 @@
             '<select class="neuro-beams" aria-label="' + side + ' beam tool"></select>' +
             '<div class="neuro-free-sizes" role="group" aria-label="' + side + ' brush size">' +
               '<span class="neuro-size-label" aria-hidden="true">Size</span>' +
+              '<button type="button" data-free-size="pen" aria-label="Pen (ultra-thin)" title="Ultra-thin pen" aria-pressed="false">Pen</button>' +
               '<button type="button" data-free-size="thin" aria-pressed="false">Thin</button>' +
               '<button type="button" data-free-size="medium" aria-pressed="false">Medium</button>' +
               '<button type="button" data-free-size="normal" aria-pressed="true">Normal</button>' +
@@ -615,7 +617,8 @@
 
     const writingSampleStep = .75;
     const writingWidths = {small:6.5,medium:9.5,large:12};
-    const freeSizeScales = {thin:.42,medium:.7,normal:1};
+    const penWidth = 1.25;
+    const freeSizeScales = {pen:.2,thin:.42,medium:.7,normal:1};
 
     function sampleWritingStrokes(strokes,step) {
       return strokes.map(({stroke,x}) => {
@@ -861,16 +864,16 @@
     function makeBrush(lane) {
       const hue = lane.index ? 320 : 165;
       return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor,
-        sizeScale:freeSizeScales[lane.freeSize]};
+        sizeScale:freeSizeScales[lane.freeSize],fine:lane.freeSize==='pen'};
     }
 
     function freeBrushWidth(canvas,brush) {
-      return clamp(canvas.clientWidth*.034,5,13)*brush.sizeScale;
+      return brush.fine ? penWidth : clamp(canvas.clientWidth*.034,5,13)*brush.sizeScale;
     }
 
     function drawSegment(canvas, from, to, brush, guideScale = 0) {
       const ctx = canvas.getContext('2d');
-      const width = guideScale ? guideScale * brush.width : freeBrushWidth(canvas,brush);
+      const width = brush.writingSize==='pen' ? penWidth : guideScale ? guideScale * brush.width : freeBrushWidth(canvas,brush);
       if (!width) return;
       if (!guideScale) {
         if (brush.rainbow) brush.hue = renderer.rainbowStroke(ctx,from.x,from.y,to.x,to.y,width,brush.hue,true);
@@ -922,8 +925,10 @@
       const ctx = canvas.getContext('2d');
       const writing=operation.tool==='writing';
       if(writing||operation.tool==='paint'||operation.erasing){
-        const width=writing?clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9)*
-          ({small:.55,medium:1,large:1.7}[operation.writingSize] ?? 1):freeBrushWidth(canvas,operation);
+        const width=writing
+          ? operation.writingSize==='pen' ? penWidth : clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9)*
+            ({small:.55,medium:1,large:1.7}[operation.writingSize] ?? 1)
+          : freeBrushWidth(canvas,operation);
         if(operation.erasing){
           ctx.save();
           ctx.globalCompositeOperation='destination-out';
@@ -1543,6 +1548,7 @@
       for(const button of lane.freeToolButtons)button.addEventListener('click',()=>chooseTool(button.dataset.freeTool));
       for(const button of lane.freeSizeButtons)button.addEventListener('click',()=>{
         lane.freeSize=button.dataset.freeSize;
+        if(lane.freeSize==='pen')chooseTool('paint');
         for(const choice of lane.freeSizeButtons)choice.setAttribute('aria-pressed',String(choice===button));
       });
       lane.board.addEventListener('pointerdown',event => {
