@@ -1,0 +1,40 @@
+.brush-size-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.brush-size-control > label {
+  font: 800 16px/1.15 system-ui, sans-serif;
+}
+.brush-size-control > input[type="range"] {
+  inline-size: clamp(56px, 7vw, 104px);
+  min-block-size: 30px;
+  margin: 0;
+  accent-color: #286755;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.brush-size-control > output {
+  position: relative;
+  inline-size: 2.2ch;
+  min-inline-size: 2.2ch;
+  padding-block-end: 7px;
+  font: 800 16px/1.1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.brush-size-control > output::after {
+  position: absolute;
+  inset: auto 0 1px;
+  height: var(--brush-sample, 1px);
+  border-radius: 9px;
+  background: currentColor;
+  content: "";
+}
+.brush-size-control > [data-pen] {
+  min-block-size: 32px;
+  padding-inline: 6px;
+  font: 800 16px/1.15 system-ui, sans-serif;
+}

@@ -422,10 +422,12 @@
             '<button type="button" data-writing-grid aria-pressed="false">Grid</button></div>' +
           '<button id="neuro-writing-directions" type="button" aria-pressed="true" hidden>Directions</button>' +
           '<div class="neuro-writing-brushes" role="group" aria-label="Writing brush">' +
-            '<button type="button" data-writing-width="pen" aria-label="Pen (ultra-thin)" title="Ultra-thin pen" aria-pressed="false">Pen</button>' +
-            '<button type="button" data-writing-width="small" aria-pressed="false">Small</button>' +
-            '<button type="button" data-writing-width="medium" aria-pressed="true">Medium</button>' +
-            '<button type="button" data-writing-width="large" aria-pressed="false">Large</button>' +
+            '<div class="brush-size-control">' +
+              '<label for="neuro-writing-size">Brush</label>' +
+              '<input id="neuro-writing-size" type="range" min="1" max="40" value="19" aria-label="Writing brush size">' +
+              '<output for="neuro-writing-size" aria-hidden="true">19</output>' +
+              '<button type="button" data-writing-width="pen" data-pen aria-label="Pen (ultra-thin)" title="Ultra-thin pen" aria-pressed="false">Pen</button>' +
+            '</div>' +
             '<button id="neuro-writing-eraser" type="button" aria-pressed="false">Eraser</button></div>' +
         '</div>' +
         '<div class="neuro-edit-group"><button id="neuro-undo" class="soft-button" type="button" aria-label="Undo last drawing" disabled>Undo</button>' +
@@ -449,16 +451,18 @@
     const picker = $('exercise'), category=$('writing-category'), writingOptions=$('writing-options');
     const thumbnails=$('writing-thumbnails'), directions=$('writing-directions'), eraser=$('writing-eraser');
     const writing=window.SaNaWriting, categoryPicker=writing.categoryPicker(category,'Letter Practice');
+    const brushSize=window.SaNaBrushSize;
+    const {interpolate,presets,penWidth}=brushSize;
     const practiceSurface=$('boards');
     writing.surfaceControls(writingOptions,practiceSurface,'black');
     category.hidden=Boolean(categoryPicker.trigger);
     if(categoryPicker.trigger)categoryPicker.trigger.hidden=false;
-    let selectedGuide='', practiceAge, guideChoices=[], showDirections=true, writingSize='medium', erasing=false;
-    const sizeButtons=[...writingOptions.querySelectorAll('[data-writing-width]')];
-    sizeButtons.forEach(button=>button.addEventListener('click',()=>{
-      writingSize=button.dataset.writingWidth;
-      for(const item of sizeButtons)item.setAttribute('aria-pressed',String(item===button));
-    }));
+    let selectedGuide='', practiceAge, guideChoices=[], showDirections=true, writingSize=presets.medium, erasing=false;
+    const writingBrush=brushSize.mount(writingOptions.querySelector('.brush-size-control'),(size,pen)=>{
+      stopDemo();
+      if(pen&&erasing)eraser.click();
+      writingSize=writingBrush.set(size);
+    });
     const pageButtons = picker.parentElement;
     const companion = document.getElementById('hint').parentElement;
     const steps = room.querySelector('.neuro-steps');
@@ -481,12 +485,11 @@
               freeBrushTools.map(([value,label])=>'<button type="button" data-free-tool="'+value+'" aria-pressed="false">'+label+'</button>').join('') +
             '</div>' +
             '<select class="neuro-beams" aria-label="' + side + ' beam tool"></select>' +
-            '<div class="neuro-free-sizes" role="group" aria-label="' + side + ' brush size">' +
-              '<span class="neuro-size-label" aria-hidden="true">Size</span>' +
-              '<button type="button" data-free-size="pen" aria-label="Pen (ultra-thin)" title="Ultra-thin pen" aria-pressed="false">Pen</button>' +
-              '<button type="button" data-free-size="thin" aria-pressed="false">Thin</button>' +
-              '<button type="button" data-free-size="medium" aria-pressed="false">Medium</button>' +
-              '<button type="button" data-free-size="normal" aria-pressed="true">Normal</button>' +
+            '<div class="neuro-free-sizes brush-size-control" role="group" aria-label="' + side + ' brush size">' +
+              '<label class="neuro-size-label" for="neuro-free-size-' + index + '">Brush</label>' +
+              '<input id="neuro-free-size-' + index + '" type="range" min="1" max="40" value="40" aria-label="' + side + ' brush size">' +
+              '<output aria-hidden="true" for="neuro-free-size-' + index + '">40</output>' +
+              '<button type="button" data-free-size="pen" data-pen aria-label="Pen (ultra-thin)" title="Ultra-thin pen" aria-pressed="false">Pen</button>' +
             '</div></div>' +
           '<button class="neuro-set" type="button" aria-pressed="false"></button>' +
           '<div class="neuro-turn" role="group" aria-label="' + side + ' spin and tilt controls">' +
@@ -534,9 +537,8 @@
       beams.value='biometric';
       const lane = {
         index, side, element, board, ink, sample, guide, markers, colorChoices, paintColor:'rainbow', badge:find('hand'),
-        beams, freeTool:'biometric', freeSize:'normal',
+        beams, freeTool:'biometric', freeSize:presets.large,
         freeToolButtons:[...find('free-tools').querySelectorAll('button')],
-        freeSizeButtons:[...find('free-sizes').querySelectorAll('button')],
         drawingTools:find('drawing-tools'),
         set:find('set'), spinButton:find('spin'), tiltButton:find('tilt'), flat:find('flat'),
         motif:find('motif'), field:find('field'), key:find('key'), callouts:find('callouts'),
@@ -616,9 +618,6 @@
     }
 
     const writingSampleStep = .75;
-    const writingWidths = {small:6.5,medium:9.5,large:12};
-    const penWidth = 1.25;
-    const freeSizeScales = {pen:.2,thin:.42,medium:.7,normal:1};
 
     function sampleWritingStrokes(strokes,step) {
       return strokes.map(({stroke,x}) => {
@@ -864,16 +863,19 @@
     function makeBrush(lane) {
       const hue = lane.index ? 320 : 165;
       return {startHue:hue,hue,distance:0,rainbow:lane.paintColor === 'rainbow',color:lane.paintColor,
-        sizeScale:freeSizeScales[lane.freeSize],fine:lane.freeSize==='pen'};
+        sizeScale:interpolate(lane.freeSize,[.2,.42,.7,1]),freeSize:lane.freeSize};
     }
 
     function freeBrushWidth(canvas,brush) {
-      return brush.fine ? penWidth : clamp(canvas.clientWidth*.034,5,13)*brush.sizeScale;
+      const base=clamp(canvas.clientWidth*.034,5,13);
+      return interpolate(brush.freeSize,[penWidth,base*.42,base*.7,base]);
     }
 
     function drawSegment(canvas, from, to, brush, guideScale = 0) {
       const ctx = canvas.getContext('2d');
-      const width = brush.writingSize==='pen' ? penWidth : guideScale ? guideScale * brush.width : freeBrushWidth(canvas,brush);
+      const width = !guideScale ? freeBrushWidth(canvas,brush) : brush.tool==='writing'
+        ? interpolate(brush.writingSize,[penWidth,6.5*guideScale,9.5*guideScale,12*guideScale])
+        : guideScale * brush.width;
       if (!width) return;
       if (!guideScale) {
         if (brush.rainbow) brush.hue = renderer.rainbowStroke(ctx,from.x,from.y,to.x,to.y,width,brush.hue,true);
@@ -925,10 +927,8 @@
       const ctx = canvas.getContext('2d');
       const writing=operation.tool==='writing';
       if(writing||operation.tool==='paint'||operation.erasing){
-        const width=writing
-          ? operation.writingSize==='pen' ? penWidth : clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9)*
-            ({small:.55,medium:1,large:1.7}[operation.writingSize] ?? 1)
-          : freeBrushWidth(canvas,operation);
+        const base=clamp(Math.min(canvas.clientWidth,canvas.clientHeight)*.028,3,9);
+        const width=writing ? interpolate(operation.writingSize,[penWidth,base*.55,base,base*1.7]) : freeBrushWidth(canvas,operation);
         if(operation.erasing){
           ctx.save();
           ctx.globalCompositeOperation='destination-out';
@@ -1232,7 +1232,8 @@
       lane.set.setAttribute('aria-pressed',String(lane.frozen));
       lane.set.textContent = (lane.frozen ? 'Edit ' : 'Set ') + lane.side;
       lane.beams.disabled=lane.frozen;
-      for(const button of [...lane.freeToolButtons,...lane.freeSizeButtons])button.disabled=lane.frozen;
+      for(const button of lane.freeToolButtons)button.disabled=lane.frozen;
+      lane.sizeControl.disable(lane.frozen);
       for (const color of lane.colorChoices) color.disabled = frozen;
       lane.spinButton.disabled = lane.tiltButton.disabled = !lane.frozen;
       lane.flat.disabled = !lane.frozen || (!lane.spin && !lane.tilt);
@@ -1546,10 +1547,10 @@
       };
       lane.beams.addEventListener('change',()=>chooseTool(lane.beams.value));
       for(const button of lane.freeToolButtons)button.addEventListener('click',()=>chooseTool(button.dataset.freeTool));
-      for(const button of lane.freeSizeButtons)button.addEventListener('click',()=>{
-        lane.freeSize=button.dataset.freeSize;
-        if(lane.freeSize==='pen')chooseTool('paint');
-        for(const choice of lane.freeSizeButtons)choice.setAttribute('aria-pressed',String(choice===button));
+      lane.sizeControl=brushSize.mount(lane.drawingTools.querySelector('.neuro-free-sizes'),(size,pen)=>{
+        stopDemo();
+        if(pen)chooseTool('paint');
+        lane.freeSize=lane.sizeControl.set(size);
       });
       lane.board.addEventListener('pointerdown',event => {
         if (demo || tapping() || event.button !== 0 || [...contacts.values()].some(contact => contact.lane === lane)) return;
@@ -1566,7 +1567,7 @@
           const reference = tool === 'line' ? lane.activeBeam : tool === 'dot' ? [anchor] : null;
           lane.freeStrokes.push(contact.stroke = {...makeBrush(lane),tool,reference,points:[],
             writingSize,erasing:tool==='erase'||(tool==='writing'&&erasing),
-            fitted:tool==='writing'&&Boolean(selectedGuide)&&!erasing,width:writingWidths[writingSize]});
+            fitted:tool==='writing'&&Boolean(selectedGuide)&&!erasing});
         }
         contacts.set(event.pointerId,contact);
         try { lane.board.setPointerCapture(event.pointerId); } catch { /* Synthetic pointers may lack active capture. */ }
@@ -1777,7 +1778,7 @@
         const {x,y} = position(lane,point);
         return {x:box.left+x,y:box.top+y};
       };
-      const brushes = lanes.map(lane => ({...makeBrush(lane),tool:'writing',width:writingWidths[writingSize],writingSize}));
+      const brushes = lanes.map(lane => ({...makeBrush(lane),tool:'writing',writingSize}));
       const hands = [motion.point,motion.addPointer(screen(lanes[1],strokes[0][0]))];
       hint(selectedGuide ? 'Demo: follow the numbered strokes on both boards. Lift between strokes.' :
         'Demo: write on both blank boards. Choose a category and thumbnail to see a tracing guide.');
@@ -1830,7 +1831,7 @@
         }
       };
       highlightTools(false);
-      hint('Demo: tap Brush for a glow or Paint for a solid stroke. Tap Thin, Medium or Normal on either board.');
+      hint('Demo: tap Brush for a glow or Paint for a solid stroke. Slide Brush for size or tap Pen for a fine line.');
       if(!await motion.pause(950)||!await draw(false))return false;
       highlightTools(true);
       hint('Demo: tap Erase and rub over a mark. Undo can bring it back.');

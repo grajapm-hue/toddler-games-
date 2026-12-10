@@ -223,7 +223,9 @@
   const preferences=()=>ageSettings[ageProfiles.getAge()??'common']??{};
   const initial=preferences();
   const state={age:ageProfiles.getAge(),level:1,activity:null,done:false,pointer:null,selected:null,paintMode:false,paintColor:window.SaNaPaint.colors.Coral,brushColor:window.SaNaPaint.colors.Green,strokes:[],shapes:[],bubbles:[],sliders:[],slideIndex:0,slideRevealed:false,dirt:[],sound:saved.sound===true,haptics:saved.haptics!==false};
-  Object.assign(state,{brushSize:profile().brushSize,erase:false,coverage:[],bubbleMode:profile().bubbleMode,bubbleSet:initial.bubbleSet==='full'||state.age===null?'full':'starter',bubbleHits:new Map(),bubblePops:0,bubbleRecent:[],bubbleEffects:[],bubbleSerial:0,bubbleWidth:1000});
+  const brushSize = window.SaNaBrushSize;
+  const {interpolate, presets, penWidth} = brushSize;
+  Object.assign(state,{brushSize:presets[profile().brushSize],erase:false,coverage:[],bubbleMode:profile().bubbleMode,bubbleSet:initial.bubbleSet==='full'||state.age===null?'full':'starter',bubbleHits:new Map(),bubblePops:0,bubbleRecent:[],bubbleEffects:[],bubbleSerial:0,bubbleWidth:1000});
   const picturePuzzle=window.SaNaPicturePuzzle.mount({app,scene,strip:$('item-progress-strip'),hint:words=>hint(words),complete:words=>{celebrate(words);applause();clearTimeout(rewardTimer);rewardTimer=setTimeout(()=>{$('celebrate').hidden=true;$('art-reward').hidden=true;},1500);},onReset:()=>{clearEffects();state.done=false;},status:words=>{$('game-results').hidden=false;$('result-score').hidden=false;$('result-score').textContent=words;$('progress').hidden=true;},readyChanged:()=>{if(state.activity==='puzzle')$('show-me').disabled=!gameReady();}});
   const countRoomPicker=$('count-room-picker'),cookieRoom=$('cookie-room');
   countRoomPicker.value='abacus';
@@ -352,14 +354,13 @@
   function bubbleItems(kind=state.bubbleMode){const items=bubbleModes[kind].items;if(state.bubbleSet==='full')return items;return items.slice(0,({numbers:profile().numberCount,letters:profile().letterCount,shapes:profile().shapeTokens})[kind]??0);}
   // Plain bubbles have a finite, age-appropriate collection, just like the other modes.
   const plainGoal=()=>Math.max(1,Number(profile().bubbleCount)||4);
-  const penWidth=1.25;
-  const brushWidths={small:18,medium:38,large:72};
-  const boardBrushWidths={small:6,medium:14,large:44};
-  const tracingBrushWidths={small:2,medium:5,large:10};
+  const brushWidths=[18,38,72];
+  const boardBrushWidths=[6,14,44];
+  const tracingBrushWidths=[2,5,10];
   function svgBrushWidth(widths,surface){
-    if(state.brushSize!=='pen')return widths[state.brushSize];
     const matrix=surface.getScreenCTM();
-    return penWidth/(matrix?Math.hypot(matrix.a,matrix.b)||1:1);
+    const scale=matrix?Math.hypot(matrix.a,matrix.b):1;
+    return interpolate(state.brushSize,[penWidth/(scale||1),...widths]);
   }
   const activeSounds=new Set();
   let audio=null,lastTone=0,rewardTimer=null,guideTimer=null,bubbleFrame=null,lastBubbleTime=0,roundSerial=0,nextRoundTimer=null;
@@ -668,12 +669,11 @@
   const studiosByAge=new Map();
   let studioFrame=$('white-board-studio');
   const studioToolsWrap=$('white-board-studio-tools-wrap'),studioTools=$('white-board-studio-tools');
-  const studioBrush=$('studio-header-brush'),studioBrushSize=$('studio-header-brush-size'),studioBrushValue=$('studio-header-brush-value'),studioPen=$('studio-header-pen');
-  function showStudioBrushSize(size){
-    studioBrushSize.value=size;
-    studioBrushValue.value=size;
-    studioPen.setAttribute('aria-pressed',String(Number(size)===1));
-  }
+  const studioBrush=$('studio-header-brush');
+  const studioSize=brushSize.mount(studioBrush,(size,pen)=>{
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    if(tools)studioSize.set(pen?tools.setPen():tools.setBrushSize(size));
+  });
   function syncStudioBrush(){
     const studioOpen=app.hasAttribute('data-creative-studio');
     const tools=studioOpen?studioFrame.contentWindow?.SaNaStudioTools:null;
@@ -681,18 +681,9 @@
     studioBrush.hidden=!inHeader;
     tools?.setBrushInHeader?.(inHeader);
     if(inHeader){
-      showStudioBrushSize(tools.getBrushSize());
+      studioSize.set(tools.getBrushSize());
     }
   }
-  studioBrushSize.addEventListener('input',()=>{
-    const tools=studioFrame.contentWindow?.SaNaStudioTools;
-    if(!tools?.setBrushSize)return;
-    showStudioBrushSize(tools.setBrushSize(studioBrushSize.value));
-  });
-  studioPen.addEventListener('click',()=>{
-    const tools=studioFrame.contentWindow?.SaNaStudioTools;
-    if(tools?.setPen)showStudioBrushSize(tools.setPen());
-  });
   function syncStudioTools(){
     const tools=studioFrame.contentWindow?.SaNaStudioTools;
     studioTools.disabled=!tools;
@@ -728,7 +719,7 @@
           connectStudioFeedback(frame);
           if(frame===studioFrame)syncStudioTools();
         });
-        frame.src='whiteboard-creative-studio.html?v437';
+        frame.src='whiteboard-creative-studio.html?v438';
         studiosByAge.set(state.age,frame);
       }
       if(frame!==studioFrame){
@@ -1276,6 +1267,7 @@
   $('brush-thumbnails').addEventListener('click',event=>{const button=event.target.closest('[data-brush-index]');if(!button||state.activity!=='brush')return;const index=Number(button.dataset.brushIndex);if(!Number.isInteger(index)||index<0||index>=brushCount())return;brushIndex=index;resetRound();});
   function brushComplete(message){if(state.done)return;popObject(scene.querySelector('[data-art-picture]'),'art');brushFinished.add(brushIndex);updateBrushThumbnails();celebrate(message);applause();scheduleNextRound(()=>{brushIndex=(brushIndex+1)%brushCount();if(brushIndex===0)brushFinished.clear();});}
   const artPicture=()=>state.activity==='brush'?brushPicture():({...artPictures[profile().picture],target:profile().paintTarget});
+  const paintHint=()=>`Paint inside the ${artPicture().name}.`;
   function pictureArt(outline=false){
     const picture=artPicture();if(state.activity==='brush')return `<g data-art-picture="" stroke="#536b5b" stroke-width="5" stroke-linejoin="round" fill="${outline?'none':brushThumbColor(picture.name)}">${picture.region}</g>`;if(picture.name==='puppy')return puppy(outline);
     return `<g stroke="#5c6555" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g fill="${outline?'none':picture.color}">${picture.region}</g><g fill="${outline?'none':'#f6d789'}">${picture.details}</g></g>`;
@@ -1354,7 +1346,7 @@
     save();ageProfiles.select(value);state.age=ageProfiles.getAge();const selected=preferences();
     state.level=1;
     state.bubbleSpeed=Object.hasOwn(bubbleSpeeds,selected.bubbleSpeed)?selected.bubbleSpeed:null;state.bubbleSize=Object.hasOwn(bubbleDiameters,selected.bubbleSize)?selected.bubbleSize:null;
-    state.bubbleSet=selected.bubbleSet==='full'||state.age===null?'full':'starter';state.bubbleMode=profile().bubbleMode;state.brushSize=profile().brushSize;
+    state.bubbleSet=selected.bubbleSet==='full'||state.age===null?'full':'starter';state.bubbleMode=profile().bubbleMode;state.brushSize=presets[profile().brushSize];
     try{history.replaceState(null,'',ageProfiles.navigation(location.pathname+location.search));}catch{/* The current page choice still works without history access. */}
     save();levelControls();parentAgeControls();
     document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');
@@ -1379,7 +1371,7 @@
   }
   function home(){comingPage.hidden=true;whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();duckPond?.leave();puppyParade?.leave();elephantTrail?.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();setChooserPage(chooserPage);$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
-  function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
+  function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=presets[profile().brushSize];levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
   function startActivity(id,paintMode=false,showWhiteBoard=false){
     id=activityForAge(id);
     if(!activityAvailable(id))return;
@@ -1494,7 +1486,7 @@
       const points=artPicture().dirt;
       state.dirt=points.map(([x,y],i)=>({id:i,x,y,r:state.level===3?22:29,health:profile().dirtHealth,max:profile().dirtHealth}));renderClean();
     }
-    if(state.activity!=='abacus')hint(state.activity==='brush'?(state.paintMode?`Pick a color and paint inside the ${artPicture().name}. SaNa will cheer you on!`:`Brush the muddy ${artPicture().name}. Give it a gentle wash.`):activities[state.activity].hint);
+    if(state.activity!=='abacus')hint(state.activity==='brush'?(state.paintMode?paintHint():`Brush the muddy ${artPicture().name}. Give it a gentle wash.`):activities[state.activity].hint);
     updateGameNavigation();
     if(state.activity==='abacus'&&state.age===5)abacusHint();
     if(state.activity==='bubbles')hint(state.bubbleMode==='plain'?'Tap the rising bubbles. Splash, pop! They keep coming.':'Pop a bubble to color its matching item above. Find them all!');
@@ -2139,7 +2131,7 @@
     const rainbowActive=canPaint&&rainbowBrush&&!state.erase;
     rainbowButton.hidden=!canPaint;
     rainbowButton.setAttribute('aria-pressed',String(rainbowActive));
-    document.querySelectorAll('[data-brush-size]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.brushSize===state.brushSize)));
+    artBrushSize.set(state.brushSize);
     $('erase-paint').hidden=!state.paintMode;$('erase-paint').disabled=!state.paintMode;$('erase-paint').setAttribute('aria-pressed',String(state.paintMode&&state.erase));
     $('paint-tools').setAttribute('aria-label',state.paintMode?'Paint colour':'Brush colour');$('paint-tools').querySelector('.paint-label').textContent=state.paintMode?'Paint colour':'Brush colour';
     document.querySelectorAll('[data-paint]').forEach(button=>{button.setAttribute('aria-label',`${button.dataset.paintName} ${state.paintMode?'paint':'brush'}`);button.setAttribute('aria-pressed',String(!rainbowActive&&(!state.paintMode||!state.erase)&&button.dataset.paint===(state.paintMode?state.paintColor:state.brushColor)));});
@@ -2179,7 +2171,7 @@
   }
   function brushAt(point,distance){
     if(state.done)return;
-    const radius={pen:6,small:20,medium:43,large:64}[state.brushSize];
+    const radius=interpolate(state.brushSize,[6,20,43,64]);
     for(const dirt of state.dirt){
       if(dirt.health<=0||Math.hypot(point.x-dirt.x,point.y-dirt.y)>dirt.r+radius)continue;
       dirt.health=Math.max(0,dirt.health-(distance===0?.2:.3+Math.min(distance,20)/28));
@@ -2193,7 +2185,7 @@
   function brushCursor(point){
     let cursor=scene.querySelector('#brush-cursor');
     if(!cursor){cursor=document.createElementNS('http://www.w3.org/2000/svg','g');cursor.id='brush-cursor';cursor.style.pointerEvents='none';cursor.innerHTML=`<circle r="39" fill="${state.brushColor}" opacity=".22"/><g transform="translate(28 10) rotate(25)"><rect data-brush-handle="" x="-8" y="-50" width="16" height="58" rx="8" fill="${state.brushColor}"/><rect x="-23" y="0" width="46" height="34" rx="7" fill="${shadeColor(state.brushColor,.55)}" stroke="${shadeColor(state.brushColor,-.2)}" stroke-width="3"/><path d="M-12 23V34M0 23V34M12 23V34" stroke="${shadeColor(state.brushColor,-.3)}" stroke-width="3"/></g>`;scene.appendChild(cursor);}
-    cursor.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${{pen:.24,small:.6,medium:1,large:1.4}[state.brushSize]})`);
+    cursor.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${interpolate(state.brushSize,[.24,.6,1,1.4])})`);
   }
   function localPoint(event){const matrix=scene.getScreenCTM();if(!matrix)return null;return new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());}
   function hitBubble(point,id){const candidates=state.bubbles.filter(b=>b.element&&!b.popping&&Math.hypot(point.x-b.x,point.y-b.y)<b.r+8);const bubble=candidates.find(b=>String(b.id)===id)||candidates.toSorted((a,b)=>Math.hypot(point.x-a.x,point.y-a.y)-Math.hypot(point.x-b.x,point.y-b.y))[0];if(bubble)popBubble(bubble);}
@@ -2281,7 +2273,7 @@
       const distance=Math.hypot(pointer.x-pointer.shape.tx,pointer.y-pointer.shape.ty);
       if(distance<profile().snapDistance)matchShape(pointer.shape.id);
       else{renderDrag();hint('This shape has a little home. Try its matching shadow.');}
-    }else if(pointer.kind==='paint'&&!state.done)hint(pointer.erase?'All tidy! Choose a color to paint again.':`Lovely colors! Keep coloring the ${artPicture().name}. SaNa is watching!`);
+    }else if(pointer.kind==='paint'&&!state.done)hint(pointer.erase?'Choose a color to paint again.':paintHint());
     scene.querySelector('#brush-cursor')?.remove();
   }
   const feedbackKey='sanaTouchFeedbackV2';
@@ -2683,8 +2675,15 @@
   document.querySelectorAll('[data-bubble-size]').forEach(button=>button.addEventListener('click',()=>{state.bubbleSize=button.dataset.bubbleSize;updateBubbleSettings();fitBubbleField();save();}));
   $('paint-mode').addEventListener('click',()=>{state.paintMode=true;resetRound();});$('clean-mode').addEventListener('click',()=>{state.paintMode=false;resetRound();});
   document.querySelectorAll('[data-paint]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();if(state.paintMode){state.erase=false;state.paintColor=button.dataset.paint;rainbowBrush=false;}else state.brushColor=button.dataset.paint;updateArtTools();tone(620);popObject(button,'paint-color');}));
-  document.querySelectorAll('[data-brush-size]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();state.brushSize=button.dataset.brushSize;updateArtTools();}));
-  $('erase-paint').addEventListener('click',()=>{cancelGesture();state.erase=!state.erase;updateArtTools();hint(onWhiteBoard()?(state.erase?'Rub over your marks to erase.':'Write or draw anywhere on the White Board.'):state.erase?'Rub over the paint to erase. The picture stays safe.':`Choose a color and paint inside the ${artPicture().name}.`);});
+  const artBrushSize=brushSize.mount($('art-brush-size'),(size,pen)=>{
+    if(demoActive)stopDemo();
+    stopBoardDemo();
+    cancelGesture();
+    if(pen&&state.erase)$('erase-paint').click();
+    state.brushSize=size;
+    updateArtTools();
+  });
+  $('erase-paint').addEventListener('click',()=>{cancelGesture();state.erase=!state.erase;updateArtTools();hint(onWhiteBoard()?(state.erase?'Rub over your marks to erase.':'Write or draw anywhere on the White Board.'):state.erase?'Rub over your paint to erase.':paintHint());});
   function soundButton(){$('sound').setAttribute('aria-pressed',String(state.sound));$('sound').setAttribute('aria-label',state.sound?'Game sound on':'Game sound off');$('sound').title=state.sound?'Turn game sound off':'Turn game sound on';$('sound').style.opacity='1';window.dispatchEvent(new CustomEvent('sana-sound-change',{detail:{enabled:state.sound}}));}
   function setSound(enabled){
     state.sound=enabled;

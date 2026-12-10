@@ -189,12 +189,12 @@
         ['Writing categories and thumbnails', ['#neuro-writing-category-trigger',preview('#neuro-room[data-mode=letters] #neuro-writing-category',{hidden:true,menu:'#neuro-writing-category-trigger'}),sample('[data-character]',5)],
           'Choose an age-matched character. Both hands can follow its numbered strokes at once. Blank Board lets you write and draw anywhere.'],
         ['Writing background', '#neuro-writing-options .writing-background button', 'Choose White or Black. Turn Grid on or off with either board color.'],
-        ['Writing brush, Eraser and Directions', ['[data-writing-width]','#neuro-writing-eraser','#neuro-writing-directions'],
-          'Use Pen for fine handwriting and signature practice. Eraser removes marks. Directions toggles the numbers and arrows on a tracing guide.'],
+        ['Writing brush, Eraser and Directions', ['#neuro-writing-size,[data-writing-width]','#neuro-writing-eraser','#neuro-writing-directions'],
+          'Slide Brush to change thickness. Tap Pen at any time for the thinnest writing stroke. Eraser removes marks. Directions toggles the numbers and arrows on a tracing guide.'],
         ['Choose colors on either board', sample('.neuro-color-row button',5), 'Tap a color on either board. Swipe the color row sideways if needed.'],
         ['Biometric Beam Scan, Dot Beam and Line Beam', options('.neuro-beams'), 'In Free Create, drag the Biometric Beam Scan ring to paint a glowing halo. Dot Beam fans light out from the first dot. For Line Beam, draw one path, lift, then draw another to spread light between them. Both boards can draw at once.'],
         ['Brush, Paint and Erase', sample('[data-free-tool]',3), 'Brush makes a glowing line. Paint lays down color without the glow. Erase removes marks, and Undo brings them back. Choose a tool separately on each board.'],
-        ['Free Drawing tool size', sample('[data-free-size]',4), 'Pen selects a fine paint stroke. Thin, Medium and Normal change the width of your tool. Each board has its own size.'],
+        ['Free Drawing tool size', sample('.neuro-free-sizes :is(input,[data-pen])',4), 'Slide Brush to choose a width. Tap Pen for the thinnest paint stroke. Each board has its own setting.'],
         ['Set Left or Set Right', ['.neuro-set','.neuro-spin','.neuro-tilt','.neuro-flat'], 'Set either drawing to freeze it. Tap Spin or Tilt, or drag sideways or up and down to turn it. Each side turns independently. Tap 0° to straighten it or Edit to draw again.'],
         ['Undo, Redo and Clear', ['#neuro-undo','#neuro-redo','.neuro-lane-clear',required('#again')], 'In Free Create, each board has its own Undo, Redo and Clear. New beside Demo clears both boards. Use the Undo at the top to restore the two drawings together. In tracing activities, Undo removes the last stroke and New restarts the exercise.']
       ]
@@ -350,7 +350,7 @@
   };
 
   const brushTools = [
-    ['Brush sizes', '[data-brush-size]', 'Choose Pen for the narrowest brush, or choose Small, Medium or Large.'],
+    ['Brush size', '#brush-size,[data-brush-size]', 'Slide Brush to choose the thickness. Tap Pen to jump to the thinnest setting.'],
     ['Colors and Rainbow', '[data-paint],#white-board-rainbow', 'Choose a color for your brush. Rainbow changes the colors along a White Board stroke.'],
     ['Eraser', '#erase-paint', 'Erase ink or paint by rubbing over it. Select a color to start painting again.']
   ];
@@ -666,7 +666,7 @@
         title.textContent += ' · Free Drawing';
         intro = 'Make a different drawing with each hand, then turn each drawing independently.';
         play = [
-          ['Choose a tool and size', [sample('[data-free-tool]',3),options('.neuro-beams'),sample('[data-free-size]',3)], 'Use the left or right end of the top toolbar to choose Brush, Paint, Erase or a beam. Tap Thin, Medium or Normal in the same group. Draw with one finger on each side.'],
+          ['Choose a tool and size', [sample('[data-free-tool]',3),options('.neuro-beams'),sample('.neuro-free-sizes :is(input,[data-pen])',4)], 'Use the left or right end of the top toolbar to choose Brush, Paint, Erase or a beam. Slide Brush to change thickness, or tap Pen. Draw with one finger on each side.'],
           ['Turn either drawing', ['.neuro-set','.neuro-turn button'], 'Tap Set Left or Set Right, then drag to turn the drawing. Tap Edit to draw again.'],
           practiceHelp,
           neuroDemoHelp

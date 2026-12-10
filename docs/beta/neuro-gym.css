@@ -493,11 +493,15 @@
 .neuro-paint-light { stop-color:var(--track-light); }
 .neuro-paint-mid { stop-color:var(--track-mid); }
 .neuro-paint-deep { stop-color:var(--track-deep); }
-#neuro-room #neuro-writing-options [data-writing-width],#neuro-room[data-mode="free"] .neuro-drawing-tools [data-free-size] { font-size:16px; }
+#neuro-room .brush-size-control [data-pen] { font-size:16px; }
+#neuro-room .neuro-free-sizes input { inline-size:clamp(48px, 6vw, 88px); }
+@media (max-width:480px), (max-height:400px) {
+  #neuro-room .brush-size-control input[type="range"] { min-block-size:27px; }
+}
 @media (max-width:480px) {
   #neuro-room #neuro-writing-options { column-gap:4px; }
   #neuro-room #neuro-writing-options .neuro-writing-brushes { gap:2px; }
-  #neuro-room #neuro-writing-options :is(.neuro-writing-brushes button,#neuro-writing-directions) { padding-inline:3px; }
+  #neuro-room #neuro-writing-options :is(.neuro-writing-brushes button,#neuro-writing-directions) { padding-inline:4px; }
 }
 .neuro-dashes { stroke:#f5fcfe; stroke-width:.66; stroke-dasharray:1.75 2.12; opacity:.88; }
 .neuro-start { fill:#fff0a0; stroke:#a45710; stroke-width:1; }

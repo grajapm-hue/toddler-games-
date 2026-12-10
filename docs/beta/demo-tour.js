@@ -545,9 +545,10 @@
   async function brushArtwork(p,painting) {
     await p.tap(painting?'#paint-mode':'#clean-mode',painting?'Finger Paint adds color inside the picture.':'Brush Clean washes the muddy picture.');
     await p.tap('[data-brush-choice]:not(.white-board-choice):nth-child(2)','Tap a picture to choose it.');
-    for (const size of ['small','medium','large']) {
-      await p.tap('[data-brush-size="'+size+'"]','Choose the '+size+' brush.');
-    }
+    await p.tap('#brush-size','Slide to choose the brush thickness.',{action(node){
+      node.value=28;
+      node.dispatchEvent(new Event('input',{bubbles:true}));
+    }});
     for (const chip of all('[data-paint]')) {
       if(p.signal.aborted)return;
       await p.tap(chip,'Pick '+chip.getAttribute('aria-label')+'.',{hold:240,after:190});
@@ -587,7 +588,11 @@
     await p.tap(grid,'Turn Grid off to draw on pure black.');
     if (initialPaper==='white') await p.tap(white,'Return to the color you started with.');
     if (initialGrid) await p.tap(grid,'Bring back your grid before drawing.');
-    await p.tap('[data-brush-size="medium"]','Use the medium brush for a freehand line.');
+    await p.tap('[data-brush-size="pen"]','Tap Pen for the thinnest writing stroke.');
+    await p.tap('#brush-size','Move the slider for a wider line.',{action(node){
+      node.value=19;
+      node.dispatchEvent(new Event('input',{bubbles:true}));
+    }});
     await p.tap('#white-board-rainbow','Rainbow changes color along the stroke.');
     await p.drag(surface,[p.point(surface,.42,.30),p.point(surface,.55,.55),p.point(surface,.69,.35)],'Draw a rainbow line.',{from:p.point(surface,.27,.55)});
     await p.tap('#erase-paint','Eraser removes ink as you rub over it.');
