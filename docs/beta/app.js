@@ -1271,21 +1271,18 @@
   }
   function preview(id){
     const covers={
-      bubbles:'bubble-garden.jpg',slide:'peek-a-boo-friends.jpg',brush:'little-art-studio.jpg',
-      abacus:'counting-adventures.jpg',drag:'shape-picnic.jpg',puzzle:'picture-puzzle.jpg',
-      glossy:'glossy-blocks.jpg',machines:'kids-assemble-exploring.png'
+      bubbles:'v210/bubble-garden.jpg',slide:'v210/peek-a-boo-friends.jpg',brush:'v210/little-art-studio.jpg',
+      abacus:'v210/counting-adventures.jpg',drag:'v210/shape-picnic.jpg',puzzle:'v210/picture-puzzle.jpg',
+      glossy:'v210/glossy-blocks.jpg',machines:'v217/kids-assemble-exploring.png',
+      neuro:'v447/neuro-gym.webp',jump:'v447/jump-and-go.webp'
     };
     const file=covers[id];
-    return file?'<image href="./game-book-art/'+(id==='machines'?'v217/':'v210/')+file+'" x="0" y="0" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>':'';
+    return file?'<image href="./game-book-art/'+file+'" x="0" y="0" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>':'';
   }
   function bookCard(id,activity){
-    const cover=id==='jump'?'./game-book-art/v447/jump-and-go.webp':id==='neuro'?'./game-book-art/v447/neuro-gym.webp':null;
     const title=id==='jump'?bookTenTitle:id==='neuro'?'Neuro Gym':activity.title;
     const description=id==='jump'?'Help to Get Food':id==='neuro'?'Left and right brain work':activity.caption;
-    const art=cover
-      ? `<img class="book-cover-art" src="${cover}" alt="" width="960" height="720">`
-      : `<svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${title}"><title>${title}</title>${preview(id)}</svg>`;
-    return `<button class="activity-card${cover?' featured-book':''}" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span>${art}<small>${description}</small></button>`;
+    return `<button class="activity-card" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span><svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${title}"><title>${title}</title>${preview(id)}</svg><small>${description}</small></button>`;
   }
   $('activity-grid').innerHTML=Object.entries(activities).filter(([id])=>id==='jump'||!bookTenRooms.includes(id)).map(([id,activity])=>bookCard(id,activity)).join('');
   const cardGrid=$('activity-grid');
