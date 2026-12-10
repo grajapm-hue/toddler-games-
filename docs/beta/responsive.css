@@ -40,12 +40,6 @@
 #app.portrait .guide-trigger{min-height:44px;font-size:12px;padding:5px}
 #app.portrait[data-view="puzzle"] #activity-view .play-mat>#item-progress-strip{grid-template-rows:44px!important;height:50px!important;min-height:50px!important;max-height:50px!important}
 #app.portrait[data-view="puzzle"] #item-progress-strip>:is(.item-chip,.puzzle-grid-label,.puzzle-placed){height:44px!important;min-height:44px!important;max-height:44px!important}
-#app.portrait[data-view="puzzle"] .puzzle-stage,#app.portrait[data-view="puzzle"] .puzzle-demo-pair{padding-top:28px}
-#app.portrait[data-view="puzzle"] #puzzle-caption-slot{width:90%}
-#app[data-view="puzzle"] #picture-puzzle.stacked .puzzle-stage{flex-direction:column;gap:4px;padding-top:28px}
-#app[data-view="puzzle"] #picture-puzzle.stacked #puzzle-caption-slot{top:0;width:90%}
-#app[data-view="puzzle"] #picture-puzzle.stacked .puzzle-half+.puzzle-half:before{display:none}
-#app[data-view="puzzle"] #picture-puzzle.stacked .puzzle-demo-pair{flex-direction:column;gap:4px;padding-top:28px}
 #play-settings{position:relative;flex:none}
 #play-settings>summary{display:grid;place-items:center;list-style:none;cursor:pointer;width:44px;height:44px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;font:900 24px/1 system-ui;color:#173e35}
 #play-settings>summary::-webkit-details-marker{display:none}
@@ -84,11 +78,25 @@
  #app.portrait #game-mid-controls{gap:3px}
  #app.portrait #game-home{padding:4px 5px;font-size:13px}
 }
-@media(max-width:359px){
+@media(max-width:479px){
  #app.portrait[data-view="puzzle"] #activity-view .play-mat>#item-progress-strip{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,44px)!important;height:98px!important;min-height:98px!important;max-height:98px!important}
+ #app.portrait[data-view="puzzle"] #puzzle-upload{grid-column:span 2}
 }
 /* A brief visual touch cue complements vibration and remains useful on browsers without the Vibration API. */
 .sana-touch-feedback-layer{position:fixed;inset:0;z-index:2147483647;overflow:hidden;pointer-events:none}
 .sana-touch-wave{position:absolute;display:block;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 3px #6dc8d966,0 0 12px #fff9;opacity:.78;transform:scale(.45);animation:sana-touch-wave .52s ease-out forwards;will-change:transform,opacity}
 @keyframes sana-touch-wave{0%{opacity:.78;transform:scale(.45)}100%{opacity:0;transform:scale(2.35)}}
 @media(prefers-reduced-motion:reduce){.sana-touch-wave{animation-duration:.18s;transform:none;box-shadow:0 0 0 5px #6dc8d966}}
+/* v2.12: override the short-landscape icon rule so game book covers stay legible. */
+@media (orientation:landscape) and (max-height:480px) and (max-width:950px) and (pointer:coarse){
+ #app:not(.portrait) .activity-grid.extra-games{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+ #app:not(.portrait) .activity-card{flex-direction:column;flex-wrap:nowrap;align-content:center;justify-content:center;gap:3px;padding:4px}
+ #app:not(.portrait) .activity-card .card-art{width:100%;height:82%;max-height:none;max-width:100%;flex:0 1 82%}
+ #app:not(.portrait) .activity-card small{width:auto;max-width:100%;font-size:12px;line-height:1.12;margin:2px 0 0;flex:0 0 auto}
+}
+/* v2.13: give all game-book covers the same generous card area in every orientation. */
+#app .activity-card{flex-direction:column;flex-wrap:nowrap;align-content:center;justify-content:center;gap:4px;padding:5px}
+#app .activity-card .card-art{width:100%;height:82%;max-height:none;max-width:100%;flex:0 1 82%;min-height:0}
+#app .activity-card small{width:auto;max-width:100%;font-size:clamp(11px,1.4vw,16px);line-height:1.15;margin:2px 0 0;flex:0 0 auto}
+#app .activity-grid.extra-games{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+

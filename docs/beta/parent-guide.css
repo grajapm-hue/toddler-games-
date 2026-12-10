@@ -6,34 +6,14 @@
 #app[data-view="home"] .welcome p{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .guide-trigger{display:flex;align-items:center;justify-content:center;gap:4px;flex:none;min-height:36px;padding:5px 8px;border:2px solid #7e9fb7;border-radius:11px;background:#dfedf6;color:#173e35;font-size:13px;font-weight:900;line-height:1.1}
 .guide-trigger[aria-expanded="true"]{background:#dcebdd;border-color:#287c60}
-#age-range{display:none;flex:none;margin-right:auto;padding:6px 8px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;font-size:13px;font-weight:900;white-space:nowrap}
-#app[data-view="home"] #age-range{display:block}
+#age-range{display:none;flex:none;margin-right:auto;min-height:36px;padding:4px 6px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;color:#173e35;font:inherit;font-size:16px;font-weight:900;white-space:nowrap}
+#app[data-view="home"] .topbar #age-range{display:block}
 #app[data-view="home"] .parent-age{display:none!important}
 #app:not([data-view="home"]) .parent-age{margin-left:auto}
 #how-to-play-full{display:none}
 #app.immersive #how-to-play-full{display:flex;position:absolute;left:82px;bottom:12px;z-index:35;min-height:34px;max-height:38px;font-size:12px}
-#parent-guide{position:absolute;inset:0;z-index:130;display:flex;align-items:flex-start;justify-content:flex-start;padding:var(--guide-top,50px) 8px 8px;background:#173e354d;touch-action:pan-y}
-#parent-guide[hidden]{display:none!important}
-#guide-panel{display:flex;flex-direction:column;width:min(690px,100%);max-height:100%;min-height:0;border:2px solid #8aa67a;border-radius:12px;background:#fffaf0;box-shadow:0 8px 24px #173e3555;overflow:hidden;color:#173e35}
-#guide-panel:focus{outline:none}
-.guide-header{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #b4c9bd;background:#d9eff1}
-.guide-header small{font-size:11px;font-weight:700}
-.guide-header h2{margin:2px 0 0;font-size:17px;line-height:1.2}
-#guide-close{flex:none;min-height:32px;padding:4px 9px;border:1px solid #ad9e83;border-radius:7px;background:#f5efdf;font-size:13px;font-weight:800}
-#guide-close span{font-size:20px;vertical-align:middle}
-#guide-body{overflow:auto;min-height:0;padding:10px 12px 14px;overscroll-behavior:contain;touch-action:pan-y;font-size:14px;line-height:1.4;scrollbar-width:thin}
-.guide-lead{margin:0 0 10px;max-width:70ch}
-.guide-steps{list-style:none;padding:0;margin:0}
-.guide-step{display:grid;grid-template-columns:156px minmax(0,1fr);gap:10px;align-items:center;padding:9px 0;border-top:1px solid #d8dfd0}
-.guide-step h3{font-size:14px;line-height:1.3;margin:0 0 4px}
-.guide-step p{font-size:13px;line-height:1.4;margin:0;max-width:70ch}
-.guide-pictures{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px;min-width:0;min-height:40px}
-.guide-preview{display:flex;align-items:center;justify-content:center;flex:0 0 auto;max-width:100%;overflow:hidden;pointer-events:none!important}
-.guide-preview>*{flex:none}
-#guide-body details{margin-top:12px;border-top:2px solid #b4c9bd;padding-top:10px}
-#guide-body summary{cursor:pointer;font-size:14px;font-weight:900;padding:5px 0}
 #app.narrow .guide-trigger{min-height:28px;font-size:11px;padding:3px 4px;gap:2px}
-#app.narrow #age-range{font-size:11px;padding:4px}
+#app.narrow #age-range{padding-inline:3px}
 #app.narrow[data-view="home"] .topbar{gap:2px;padding-inline:4px}
 #app.narrow[data-view="home"] #home{display:none}
 #app.narrow[data-view="home"] .topbar .icon-button{width:28px;min-width:28px;height:30px;padding:4px}
@@ -53,11 +33,6 @@
 #app.short-play:not([data-view="home"]) .parent-age>span{font-size:9px!important}
 #app.short-play:not([data-view="home"]) .topbar .brand-mark{width:20px;height:24px}
 #app.short-play:not([data-view="home"]) .topbar .icon-button{width:24px;min-width:24px}
-#app.narrow .guide-header{padding:6px 8px}
-#app.narrow .guide-header h2{font-size:15px}
-#app.narrow #guide-body{padding:8px;font-size:13px}
-#app.narrow .guide-step{grid-template-columns:126px minmax(0,1fr);gap:7px}
-
 /* Keep the extra-games cue below the sound controls, in the existing tips row. */
 #more-games{display:none;flex:none;align-items:center;justify-content:center;gap:4px;width:166px;min-height:34px;padding:4px 6px;border:2px solid #8aa67a;border-radius:10px;background:#dcebdd;color:#173e35;font-size:13px;font-weight:900;line-height:1.15;white-space:nowrap}
 #app[data-view="home"] #more-games{display:flex}
@@ -74,3 +49,57 @@
 #first-games:disabled svg{opacity:.45}
 #app.compact #first-games{width:150px;min-height:30px;font-size:12px}
 #app.narrow[data-view="home"] .companion-bar #hint{display:none}
+
+
+#parent-guide{position:absolute;inset:0;z-index:130;display:flex;align-items:center;justify-content:center;padding:clamp(6px,2.5vmin,24px);background:#15393385;box-sizing:border-box}
+body>#parent-guide{position:fixed;font:14px system-ui,sans-serif}
+#parent-guide[hidden],#parent-guide [hidden]{display:none!important}
+#guide-panel{display:flex;flex-direction:column;width:min(820px,100%);max-height:min(100%,720px);min-height:0;overflow:hidden;border:1px solid #719687;border-radius:16px;background:#fffdf6;color:#173e35;box-shadow:0 18px 55px #112b2760;box-sizing:border-box}
+#guide-panel:focus{outline:none}
+.guide-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 18px;background:#d9eff1;border-bottom:1px solid #a9c8be}
+.guide-header h2{margin:0;font-size:clamp(16px,2.8vmin,23px);line-height:1.2}
+#guide-close{flex:none;min-height:36px;padding:4px 9px;border:1px solid #92afa9;border-radius:9px;background:#f9ffff;color:#173e35;font-size:13px;font-weight:800}
+#guide-close span{font-size:19px;vertical-align:middle}
+.guide-tabs{display:flex;gap:6px;padding:9px 18px 7px;border-bottom:1px solid #d1ddd2;background:#f2f7ed}
+#parent-guide .guide-tabs button{min-height:36px;padding:6px 13px;border:1px solid transparent;border-radius:8px;background:transparent;color:#265446;font-size:14px;font-weight:800;white-space:nowrap}
+/* Keep this selection visible against the app's shared tab colors. */
+#parent-guide #guide-panel .guide-tabs button[aria-selected=true]{background-color:#245e4b!important;color:white!important;border-color:#245e4b}
+#guide-panel :is(button,.guide-page):focus-visible{outline:2px solid #216c9e;outline-offset:-2px}
+.guide-page{min-height:0;overflow:auto;padding:5px 18px 15px;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.guide-intro{margin:9px 0 8px;font-size:14px;line-height:1.45}
+.guide-list{list-style:none;padding:0;margin:0}
+.guide-row{display:grid;grid-template-columns:minmax(180px,41%) minmax(0,1fr);align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid #dae2d6}
+.guide-row:last-child{border-bottom:0}
+.guide-row>.guide-copy:only-child{grid-column:1/-1}
+.guide-copy h3{margin:0 0 3px;font-size:14px;line-height:1.25}
+.guide-copy p{margin:0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.guide-visuals{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.guide-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;max-width:100%;min-height:26px;padding:3px 7px;border:1px solid #8eaa92;border-radius:8px;background:#e9f4e9;color:#173e35;font-size:11px;font-weight:800;line-height:1.2;text-align:center;overflow-wrap:anywhere;box-sizing:border-box}
+.guide-swatch{width:24px;min-height:24px;border:2px solid #fff;box-shadow:0 0 0 1px #86a08d}
+.guide-chip .guide-art{display:block;width:19px;height:19px;object-fit:contain;flex:none;pointer-events:none}
+.guide-chip.guide-photo .guide-art{width:57px;height:42px}
+.guide-chip.guide-photo{padding:4px 5px}
+.guide-chip.guide-photo span{max-width:92px}
+.guide-menu-options{display:block;flex-basis:100%;padding:2px 0;font-size:10px}
+.guide-range{position:relative;display:block;width:45px;height:5px;margin:1px 4px;border-radius:5px;background:#adc8b9}
+.guide-range::after{position:absolute;left:var(--guide-value,50%);top:50%;width:10px;height:10px;border-radius:50%;background:#287558;content:'';transform:translate(-50%,-50%)}
+#toolbar>.guide-trigger{min-height:26px;font-size:11px;padding:3px 6px}
+@media(max-width:480px){
+  .guide-header,.guide-tabs{padding-inline:10px}
+  .guide-page{padding-inline:10px}
+  .guide-row{grid-template-columns:minmax(83px,34%) minmax(0,1fr);gap:8px;padding:8px 0;align-items:start}
+  .guide-chip{font-size:10px;padding-inline:4px}
+  .guide-chip.guide-photo .guide-art{width:42px;height:33px}
+  .guide-copy p{font-size:12px}
+}
+@media(max-height:430px){
+  .guide-header{padding-block:5px}
+  .guide-tabs{padding-block:4px}
+  #parent-guide .guide-tabs button,#guide-close{min-height:30px}
+}
+.guide-puzzle-tile{position:relative;display:grid;place-items:center;width:42px;aspect-ratio:1;color:#173e35;text-shadow:0 0 2px white,0 0 4px white,0 0 4px white}
+.guide-puzzle-tile>span{position:relative}
+.guide-puzzle-tile[data-filled="false"] .puzzle-photo{visibility:hidden}
+.guide-puzzle-tile[data-filled="false"] .puzzle-edge{fill:#f6f8e9}
+
+.guide-picture-tile{display:block;width:32px;aspect-ratio:1;border-radius:5px;background-repeat:no-repeat}

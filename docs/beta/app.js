@@ -5,45 +5,51 @@
   const touchFeedbackLayer=document.createElement('div');touchFeedbackLayer.className='sana-touch-feedback-layer';touchFeedbackLayer.setAttribute('aria-hidden','true');document.body.append(touchFeedbackLayer);
   // Keep art settings together rather than taking a second row from the board.
   $('art-tools').append($('brush-modes'));
-  const playSettings=document.createElement('details');playSettings.id='play-settings';
-  playSettings.innerHTML='<summary aria-label="Play settings" title="Play settings">⚙</summary><div id="play-settings-panel" role="group" aria-label="Sound and vibration settings"></div>';
+  const playSettings=document.createElement('details');
+  playSettings.id='play-settings';
+  playSettings.innerHTML=`
+    <summary aria-label="Sound and vibration settings" aria-controls="play-settings-panel" title="Sound and vibration settings">
+      <svg viewBox="0 0 66 32" aria-hidden="true">
+        <use href="#sound-icon" width="32" height="32"/>
+        <use href="#vibration-icon" x="34" width="32" height="32"/>
+      </svg>
+      <span class="play-settings-title" aria-hidden="true">Sound &amp; vibration</span>
+    </summary>
+    <div id="play-settings-panel" role="group" aria-label="Sound and touch feedback settings"></div>`;
   $('game-mid-controls').append(playSettings);
   const captionTints={
     cream:['#f5efdf','#ad9e83'],sky:['#dfedf6','#7e9fb7'],sage:['#dcebdd','#8aa67a'],
     lilac:['#e9e1f2','#a591b5'],peach:['#f3dfd3','#b5927e']
   };
   const colourTints=[['#f6e0dd','#b9877f'],['#f5e5d3','#b99a75'],['#f6f0d5','#baad72'],['#dfebd9','#8aa67a'],['#dcebf5','#7e9fb7'],['#e3e3f3','#9396b9'],['#ebe1f2','#a591b5'],['#f4e1eb','#b78fa3'],['#e9e0d7','#a58e79'],['#f8f5ed','#aaa699']];
-  const normalSceneSizes=new Map();
-  function placeArtTools(root=app,immersive=root.classList.contains('immersive')){
-    const tools=root.querySelector('#art-tools'),mat=root.querySelector('.play-mat');
-    if(immersive)mat.insertBefore(tools,root.querySelector('#scene'));
-    else root.querySelector('#activity-view').insertBefore(tools,mat);
-  }
-  function normalSceneSize(){
-    const key=[app.style.getPropertyValue('--frame-w'),app.style.getPropertyValue('--frame-h'),app.dataset.view,app.dataset.age,state.paintMode,state.bubbleMode].join('/');
-    if(!app.classList.contains('immersive')){const size={width:scene.clientWidth,height:scene.clientHeight};normalSceneSizes.set(key,size);return size;}
-    if(normalSceneSizes.has(key))return normalSceneSizes.get(key);
-    // Measure the existing normal CSS layout without changing the live game or its state.
-    const copy=app.cloneNode(true);copy.classList.remove('immersive','rotated');copy.setAttribute('aria-hidden','true');copy.inert=true;
-    copy.querySelector('#play-settings-panel').append(copy.querySelector('#vibration-toggle'));
-    placeArtTools(copy,false);
-    Object.assign(copy.style,{left:'-20000px',top:'0',transform:'none',visibility:'hidden',pointerEvents:'none'});document.body.appendChild(copy);
-    const board=copy.querySelector('#scene'),size={width:board.clientWidth,height:board.clientHeight};copy.remove();normalSceneSizes.set(key,size);return size;
-  }
-  function fullscreenCaptionFont(node,base,size){
-    let width=scene.viewBox.baseVal.width,height=scene.viewBox.baseVal.height,font=base;
-    if(state.activity==='abacus'&&state.age===4){
-      width=1000;height=Math.max(140,Math.min(440,width*size.height/Math.max(1,size.width)));
-      const compact=height<280,unit=1000/Math.max(1,size.width),key=node.dataset.labelFor||'';
-      font=key==='train-title'||key==='train-target'?Math.max(compact?23:32,14*unit):key.startsWith('train-number-')?Math.max(24,15*unit):node.hasAttribute('data-train-engine')?Math.max(compact?17:24,12*unit):Math.max(compact?24:36,14*unit);
-    }else if(state.activity==='abacus'&&state.age===5){
-      width=Math.max(1000,600*size.width/Math.max(1,size.height));height=600;
-      const scale=600/Math.max(1,size.height);
-      if(node.matches('[data-color-label],[data-abacus-left],[data-abacus-right]'))font=Math.min(42,Math.max(20,14*scale));
-      if(node.hasAttribute('data-abacus-equation'))font=Math.min(34,Math.max(26,14*scale));
-    }
-    const normalScale=Math.min(size.width/width,size.height/height),m=scene.getScreenCTM(),currentScale=Math.hypot(m.a,m.b);
-    return font*normalScale*1.12/Math.max(.001,currentScale);
+  const habitatViews=['ducks','puppies','elephants'];
+  function placeGameTools(){
+    const root=app;
+    const tools=root.querySelector('#art-tools'),bubbles=root.querySelector('#bubble-settings');
+    const mat=root.querySelector('.play-mat'),room=root.querySelector('#activity-view'),companion=root.querySelector('.companion-bar');
+    const fit=root.classList.contains('playroom-fit');
+    const view=root.dataset.view;
+    const demoButton=$('show-me'),inFit=fit&&habitatViews.includes(view);
+    const host=inFit?$('playroom-fit-actions'):$('game-session-actions');
+    const before=inFit?host.querySelector('#fit-playroom'):$('again');
+    if(demoButton.parentElement!==host)host.insertBefore(demoButton,before);
+    const pack=!fit&&!root.classList.contains('short-play')&&['abacus','drag','slide','brush','bubbles','puzzle'].includes(view);
+    root.toggleAttribute('data-packed-controls',pack);
+    const artHost=pack&&view==='brush'?companion:room;
+    const artBefore=artHost===room?mat:null;
+    if(tools.parentElement!==artHost)artHost.insertBefore(tools,artBefore);
+    const bubbleHost=pack&&root.dataset.view==='bubbles'?companion:room;
+    if(bubbles.parentElement!==bubbleHost)bubbleHost.insertBefore(bubbles,bubbleHost===room?mat:null);
+    const status=root.querySelector('#game-status-top'),countPicker=root.querySelector('#count-room-picker');
+    const strip=root.querySelector('#item-progress-strip');
+    const statusHost=pack&&view!=='puzzle'?companion:mat;
+    if(status.parentElement!==statusHost)statusHost.append(status);
+    const countHost=pack&&view==='abacus'?companion:status;
+    if(countPicker.parentElement!==countHost)countHost.append(countPicker);
+    const wideProgress=window.innerWidth>=1000&&['drag','slide'].includes(view);
+    const stripHost=pack&&(view==='puzzle'||wideProgress)?companion:mat;
+    if(strip.parentElement!==stripHost)stripHost.append(strip);
+    syncStudioBrush();
   }
   function captionTint(node){
     if(node.hasAttribute('data-color-label')){const row=Number(node.dataset.colorLabel);return row===5?['#f8f5ed',colourTints[row][1]]:['#09120d',colourTints[row][1]];}
@@ -61,7 +67,6 @@
   // Keep the original SVG nodes and hit areas intact, including during bead updates.
   function fitSceneTextTabs(nodes=null){
     const captions=nodes||scene.querySelectorAll('.scene-caption,[data-color-label],[data-abacus-left],[data-abacus-right],[data-train-engine],[data-train-instruction],[data-slide-door-action],.target>text,[data-cave-object] text:last-child');
-    const immersive=app.classList.contains('immersive'),normalSize=normalSceneSize();
     const glyphBox=node=>{
       const glyphs=Array.from({length:node.getNumberOfChars()},(_,i)=>node.getExtentOfChar(i));
       if(!glyphs.length)return null;
@@ -77,14 +82,28 @@
       if(abacusHeading){node.removeAttribute('textLength');node.removeAttribute('lengthAdjust');}
       const base=parseFloat(node.getAttribute('font-size'));
       node.querySelectorAll('tspan[font-size]').forEach(span=>{span.dataset.captionFont ||= span.getAttribute('font-size');span.setAttribute('font-size',span.dataset.captionFont);});
-      if(immersive){const font=fullscreenCaptionFont(node,base,normalSize);node.setAttribute('font-size',font);node.querySelectorAll('tspan[data-caption-font]').forEach(span=>span.setAttribute('font-size',Number(span.dataset.captionFont)*font/base));}
+
       if(abacusHeading){
         const matrix=scene.getScreenCTM(),scale=matrix&&Math.hypot(matrix.a,matrix.b),font=parseFloat(node.getAttribute('font-size'))||base;
         if(scale>0&&font*scale<16)node.setAttribute('font-size',16/scale);
       }
+      const shapeLabel=node.matches('.target>text');
+      const primaryCaption=shapeLabel||node.matches('[data-cave-object] text:last-child,[data-slide-door-action],[data-count-counter],[data-label-for="harvest-prompt"]:not([data-count-instruction])');
+      const matrix=primaryCaption?scene.getScreenCTM():null;
+      const scale=matrix&&Math.hypot(matrix.a,matrix.b);
+      const currentFont=parseFloat(node.getAttribute('font-size'))||base;
+      if (scale>0) {
+        // Shape names are cues below the shadows. Keep their screen size
+        // readable without letting it grow with the entire board.
+        const screenFont=currentFont*scale;
+        const readableFont=shapeLabel?Math.max(16,Math.min(26,screenFont)):Math.max(16,screenFont);
+        if(readableFont!==screenFont)node.setAttribute('font-size',readableFont/scale);
+      }
       let box=glyphBox(node);if(!box)return;
       const panel=[...scene.querySelectorAll('[data-text-panel]')].find(rect=>node.dataset.labelFor===rect.dataset.textPanel||node.dataset.labelFor?.startsWith(rect.dataset.textPanel+'-'));
-      const maxWidth=node.hasAttribute('data-color-label')?Number(scene.querySelector('[data-abacus-label-panel]').getAttribute('width'))/2-20:panel&&!panel.dataset.textPanel.startsWith('train-number-')?Number(panel.getAttribute('width'))-16:Infinity;
+      let maxWidth=node.hasAttribute('data-color-label')?Number(scene.querySelector('[data-abacus-label-panel]').getAttribute('width'))/2-20:panel&&!panel.dataset.textPanel.startsWith('train-number-')?Number(panel.getAttribute('width'))-16:Infinity;
+      if(shapeLabel)maxWidth=188;
+      if(node.hasAttribute('data-slide-door-action')&&node.getAttribute('x')==='890')maxWidth=205;
       if(box.width>maxWidth){if(abacusHeading){node.setAttribute('textLength',maxWidth);node.setAttribute('lengthAdjust','spacingAndGlyphs');}else node.setAttribute('font-size',parseFloat(getComputedStyle(node).fontSize)*maxWidth/box.width);box=glyphBox(node);}
       const font=parseFloat(getComputedStyle(node).fontSize),edgeCount=node.matches('[data-abacus-left],[data-abacus-right]'),px=edgeCount?2:Math.max(3,font*.22),py=Math.max(1.5,font*.1);
       const [fill,stroke]=captionTint(node);
@@ -149,14 +168,13 @@
   $('game-art-retry').addEventListener('click',prepareSceneArt);
   const ageProfiles=window.SaNaProfiles;
   const profile=()=>ageProfiles.preset(state.level);
-  if(!window.sanaTouchGuardReady){for(const type of ['contextmenu','selectstart','dragstart'])document.addEventListener(type,event=>event.preventDefault(),{capture:true});window.sanaTouchGuardReady=true;}
-  const colors=['#df7f68','#edbf42','#629fca','#8d83c2','#65a58a','#405f76'];
-  const colorNames=['Coral','Yellow','Blue','Purple','Green','Ink'];
+  const artPalette=window.SaNaPaint.picker(['Coral','Purple','Ink']);
   const puppyTail='M650 253Q744 198 705 173L723 159Q779 204 660 273Z';
   const {shapes,ageLimits:shapeLevelLimits,primitive}=window.SaNaShapes;
   let shapeRound=0, shapeAge=null, shapeCompleted=0;
   // Age is a parent-selected starting level, never a locked progression.
   const shapeBatchSize=4;
+  const comingSoon='New game coming soon';
   const activities={
     drag:{title:'Shape picnic',label:'Drag shapes',word:'Drag',caption:'match a little shape',note:'A place for every little shape',hint:'Drag a shape to its shadow. Or tap a shape, then its shadow.'},
     bubbles:{title:'Bubble garden',label:'Pop bubbles',word:'Tap',caption:'pop a happy bubble',note:'A pop of color. A little smile.',hint:'Tap a bubble. Pop, pop, pop! You can brush across them too.'},
@@ -165,8 +183,37 @@
     abacus:{title:'Counting adventures',label:'Counting games',word:'Count',caption:'count and play',note:'',hint:'Slide beads in any row, either way. See the number and its word change!' },
     puzzle:{title:'Picture Puzzle',label:'Picture Puzzle',word:'Puzzle',caption:'make your own picture',note:'',hint:'Move the pieces on the left onto the picture grid.'},
     glossy:{title:'Glossy Blocks',label:'Glossy Blocks',word:'Blocks',caption:'build, count and create',note:'',hint:'Pick a block to build.'},
-    machines:{title:'Kids Machines Vision',label:'Kids Machines Vision',word:'Machines',caption:'assemble and explore machines',note:'Choose a machine, then build it part by part.',hint:'Pick a machine part from Stores and place it in Assemble.'}
+    machines:{title:'Kids Assemble Exploring',label:'Kids Assemble Exploring',word:'Machines',caption:'assemble and explore machines',note:'Choose a machine, then build it part by part.',hint:'Pick a machine part from Stores and place it in Assemble.'},
+    neuro:{title:'Little Hands Neuro Gym',label:'Little Hands Neuro Gym',word:'Trace',caption:'trace glowing paths with both hands',note:'',hint:'Start at each dot. Follow the track to its star.'},
+    jump:{title:'Jump and Move',label:'Jump and Move',word:'Jump',caption:'climb banana trees with SaNa',note:'',hint:'Tap a tree, or use the arrows. Up jumps.'},
+    coming:{title:comingSoon,label:comingSoon,word:comingSoon,caption:comingSoon,note:'',hint:''},
+    ducks:{title:'Follow Mother Duck',label:'Follow Mother Duck',word:'Follow',caption:'lead the ducklings around the pond',note:'',hint:'Drag Mother Duck. Tap to hop or fly.'},
+    puppies:{title:'Puppy Parade',label:'Puppy Parade',word:'Puppies',caption:'lead the Shih Tzu puppies around the farm',note:'',hint:'Drag Mama or a ball. Tap a play spot.'},
+    elephants:{title:'Elephant Splash Trail',label:'Elephant Splash Trail',word:'Splash',caption:'lead the calves through the jungle',note:'',hint:'Drag a parent or ball. Tap to play.'}
   };
+  const comingPage=document.createElement('section');
+  comingPage.id='coming-soon-room';
+  comingPage.hidden=true;
+  const comingTitle=document.createElement('h2');
+  comingTitle.textContent=comingSoon;
+  comingPage.append(comingTitle);
+  scene.before(comingPage);
+
+  const bookTenRooms=['jump','coming','ducks','puppies','elephants'];
+  const jumpCover='./game-book-art/v375/jump-and-move/cover.webp';
+  const duckCover='./duck-pond-art/cover.webp';
+  const puppyCover='./puppy-parade-art/cover.webp';
+  const elephantCover='./elephant-trail-art/cover.webp';
+  function activityForAge(id){
+    if(!bookTenRooms.includes(id))return id;
+    if(state.age===5)return 'jump';
+    if(state.age===2&&duckPond)return 'ducks';
+    if(state.age===3&&puppyParade)return 'puppies';
+    return state.age===4&&elephantTrail?'elephants':'coming';
+  }
+  function activityAvailable(id){
+    return Object.hasOwn(activities,id)&&activityForAge(id)===id;
+  }
   let saved={};try{const stored=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'{}');saved=stored&&typeof stored==='object'?stored:{};}catch{/* Settings are optional. */}
   const hasAgeSettings=saved.ageSettings&&typeof saved.ageSettings==='object'&&!Array.isArray(saved.ageSettings);
   const ageSettings=hasAgeSettings?saved.ageSettings:{};
@@ -175,10 +222,128 @@
   if(ageProfiles.getAge()===null)ageProfiles.select(2);
   const preferences=()=>ageSettings[ageProfiles.getAge()??'common']??{};
   const initial=preferences();
-  const state={age:ageProfiles.getAge(),level:1,activity:null,done:false,pointer:null,selected:null,paintMode:false,paintColor:colors[0],brushColor:colors[4],strokes:[],shapes:[],bubbles:[],sliders:[],slideIndex:0,slideRevealed:false,dirt:[],sound:saved.sound===true,haptics:saved.haptics!==false};
-  Object.assign(state,{brushSize:profile().brushSize,erase:false,coverage:[],bubbleMode:profile().bubbleMode,bubbleSet:initial.bubbleSet==='full'||state.age===null?'full':'starter',bubbleHits:new Map(),bubblePops:0,bubbleRecent:[],bubbleEffects:[],bubbleSerial:0,bubbleWidth:1000});
+  const state={age:ageProfiles.getAge(),level:1,activity:null,done:false,pointer:null,selected:null,paintMode:false,paintColor:window.SaNaPaint.colors.Coral,brushColor:window.SaNaPaint.colors.Green,strokes:[],shapes:[],bubbles:[],sliders:[],slideIndex:0,slideRevealed:false,dirt:[],sound:saved.sound===true,haptics:saved.haptics!==false};
+  const brushSize = window.SaNaBrushSize;
+  const {interpolate, presets, penWidth} = brushSize;
+  Object.assign(state,{brushSize:presets[profile().brushSize],erase:false,coverage:[],bubbleMode:profile().bubbleMode,bubbleSet:initial.bubbleSet==='full'||state.age===null?'full':'starter',bubbleHits:new Map(),bubblePops:0,bubbleRecent:[],bubbleEffects:[],bubbleSerial:0,bubbleWidth:1000});
   const picturePuzzle=window.SaNaPicturePuzzle.mount({app,scene,strip:$('item-progress-strip'),hint:words=>hint(words),complete:words=>{celebrate(words);applause();clearTimeout(rewardTimer);rewardTimer=setTimeout(()=>{$('celebrate').hidden=true;$('art-reward').hidden=true;},1500);},onReset:()=>{clearEffects();state.done=false;},status:words=>{$('game-results').hidden=false;$('result-score').hidden=false;$('result-score').textContent=words;$('progress').hidden=true;},readyChanged:()=>{if(state.activity==='puzzle')$('show-me').disabled=!gameReady();}});
+  const countRoomPicker=$('count-room-picker'),cookieRoom=$('cookie-room');
+  countRoomPicker.value='abacus';
+  const onCookies=()=>state.activity==='abacus'&&state.age===5&&countRoomPicker.value==='cookies';
+  const cookies=window.SaNaCookieCounting.mount(cookieRoom,$('item-progress-strip'),{
+    progress:done=>{
+      progress(done,12);
+      $('cookie-score').textContent=done+' / 12';
+    },
+    feedback:()=>{tone(580);haptic(25,95);}
+  });
+  function updateCountRooms(){
+    const active=onCookies();
+    countRoomPicker.hidden=state.activity!=='abacus'||state.age!==5;
+    if(!active&&!cookieRoom.hidden)cookies.leave();
+    cookieRoom.hidden=!active;
+    app.toggleAttribute('data-cookie-room',active);
+  }
+  function openCookies(reset){
+    $('activity-name').textContent='Cookie Counting';
+    artGeneration++;
+    artState('ready');
+    hint('Count the holes and match each cookie to its number.');
+    if(reset)cookies.reset();else cookies.show();
+  }
+  countRoomPicker.addEventListener('change',()=>{
+    if(state.activity!=='abacus'||state.age!==5)return;
+    stopDemo();
+    cancelGesture();
+    clearEffects();
+    state.done=false;
+    updateCountRooms();
+    if(onCookies())openCookies(false);
+    else{
+      $('activity-name').textContent='Abacus';
+      if(!state.abacusRows)resetAbacus();
+      else renderAbacus();
+      abacusHint();
+    }
+  });
   const glossy=window.SaNaGlossyBlocks.mount({app,scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();scheduleNextRound();},onReset:()=>{clearEffects();state.done=false;}});
+  const robots=window.SaNaRobotMachines.mount({scene,hint:words=>hint(words),feedback:()=>{tone(580);haptic(25,0);},complete:words=>{celebrate(words);applause();},onReset:()=>{clearEffects();state.done=false;}});
+  const neuroGym=window.SaNaNeuroGym.mount({
+    scene,hint:words=>hint(words),speak:sanaSay,feedback:()=>{tone(530);haptic(18,0);},
+    celebrate:()=>{tone(523,true);haptic(35,0);applause();showCelebration(false);},
+    demoState:active=>$('show-me').setAttribute('aria-pressed',String(active)),
+    practiceGroups:age=>[...guideSelect.options].filter(option=>option.value).map(option=>({
+      label:option.text, value:option.value,
+      choices:guideChoices(option.value,age).map(value=>[value,guideSigns[value]?value+' '+guideSigns[value]:value])
+    }))
+  });
+  const playIsBlocked=()=>['parent-guide','sana-update-shade'].some(id=>$(id)?.hidden===false)||$('screen-export-dialog')?.open;
+  function habitatDemoState(active){
+    const button=$('show-me');
+    button.setAttribute('aria-pressed',String(active));
+    button.setAttribute('aria-label',active?'Stop Demo':'Demo');
+    button.querySelector('.button-label').textContent=active?'Stop':'Demo';
+  }
+  const duckRoom=$('duck-pond-room');
+  const duckPond=duckRoom&&window.SaNaDuckPond?.mount({room:duckRoom,app,speak:sanaSay,demoState:habitatDemoState,isBlocked:()=>playSettings.open||playIsBlocked()});
+  const puppyRoom=$('puppy-parade-room');
+  const puppyParade=puppyRoom&&window.SaNaPuppyParade?.mount({
+    room:puppyRoom,app,hint:words=>hint(words),speak:sanaSay,demoState:habitatDemoState,defaultHint:activities.puppies.hint,
+    isBlocked:()=>playSettings.open||playIsBlocked()
+  });
+  const elephantRoom=$('elephant-trail-room');
+  const elephantTrail=elephantRoom&&window.SaNaElephantTrail?.mount({
+    room:elephantRoom,app,hint:words=>hint(words),speak:sanaSay,demoState:habitatDemoState,defaultHint:activities.elephants.hint,
+    isBlocked:()=>playSettings.open||playIsBlocked(),
+    feedback:kind=>{tone(({mud:158,log:215,falls:390,pond:435,shade:290,wave:475,fruit:530,step:148,mudStep:112,waterStep:318})[kind]||400);haptic(kind==='mud'||kind==='mudStep'?32:21);}
+  });
+  const habitatRooms={ducks:duckPond,puppies:puppyParade,elephants:elephantTrail};
+  const monkeyClimb=window.SaNaMonkeyClimb.mount({
+    room:$('jump-and-move-room'),demoButton:$('show-me'),hint:words=>hint(words),speak:sanaSay,
+    stopSpeaking:()=>{try{speechSynthesis.cancel();}catch{}},
+    demoState:active=>{
+      const button=$('show-me');
+      button.setAttribute('aria-pressed',String(active));
+      button.querySelector('.button-label').textContent=active?'Stop Demo':'Demo';
+      button.setAttribute('aria-label',active?'Stop Demo':'Demo');
+    },
+    soundEnabled:()=>state.sound,touchFeedback:()=>state.haptics,
+    isBlocked:playIsBlocked
+  });
+  playSettings.addEventListener('toggle',()=>{if(playSettings.open)monkeyClimb.pause();});
+  app.addEventListener('pointerdown',event=>{
+    if(state.activity==='jump'&&playSettings.open&&!playSettings.contains(event.target))playSettings.open=false;
+  },true);
+  for(const row of app.querySelectorAll('.robot-toolbar,.glossy-build-heading')){
+    const strip=document.createElement('div'),scroll=document.createElement('div');
+    strip.className='sana-assemble-tools';
+    scroll.className='sana-assemble-scroll';
+    const makeArrow=(direction,label)=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='soft-button sana-tool-arrow';
+      button.textContent=direction<0?'‹':'›';
+      button.setAttribute('aria-label',label);
+      button.title=label;
+      button.addEventListener('click',()=>scroll.scrollBy({
+        left:direction*Math.max(40,scroll.clientWidth-48),
+        behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'
+      }));
+      return button;
+    };
+    const previous=makeArrow(-1,'Earlier Assemble tools'),next=makeArrow(1,'More Assemble tools');
+    row.before(strip);
+    strip.append(previous,scroll,next);
+    scroll.append(row);
+    function refresh(){
+      strip.toggleAttribute('data-overflow',row.offsetWidth>strip.clientWidth+1);
+      previous.disabled=scroll.scrollLeft<2;
+      next.disabled=scroll.scrollWidth-scroll.clientWidth-scroll.scrollLeft<2;
+    }
+    const sizes=new ResizeObserver(refresh);
+    sizes.observe(strip);sizes.observe(row);
+    scroll.addEventListener('scroll',refresh,{passive:true});
+  }
   const bubbleModes={plain:{label:'Plain',items:[]},numbers:{label:'1–20',items:Array.from({length:20},(_,i)=>String(i+1))},letters:{label:'A–Z',items:Array.from({length:26},(_,i)=>String.fromCharCode(65+i))},shapes:{label:'Shapes',items:shapes.map(shape=>shape.id)}};
   const bubbleColors=['#46b8cf','#ee6c88','#a890e5','#f5ce51','#76bc74','#f49d60'];
   const bubbleSpeeds={slow:72,medium:136,fast:464},bubbleDiameters={small:88,medium:120,large:384};
@@ -189,7 +354,15 @@
   function bubbleItems(kind=state.bubbleMode){const items=bubbleModes[kind].items;if(state.bubbleSet==='full')return items;return items.slice(0,({numbers:profile().numberCount,letters:profile().letterCount,shapes:profile().shapeTokens})[kind]??0);}
   // Plain bubbles have a finite, age-appropriate collection, just like the other modes.
   const plainGoal=()=>Math.max(1,Number(profile().bubbleCount)||4);
-  const brushWidths={small:18,medium:38,large:72};
+  const brushWidths=[18,38,72];
+  const boardBrushWidths=[6,14,44];
+  const tracingBrushWidths=[2,5,10];
+  function svgBrushWidth(widths,surface){
+    const matrix=surface.getScreenCTM();
+    const scale=matrix?Math.hypot(matrix.a,matrix.b):1;
+    return interpolate(state.brushSize,[penWidth/(scale||1),...widths]);
+  }
+  const activeSounds=new Set();
   let audio=null,lastTone=0,rewardTimer=null,guideTimer=null,bubbleFrame=null,lastBubbleTime=0,roundSerial=0,nextRoundTimer=null;
   // One cancellable transition for every completed round or picture batch.
   // Again, navigation and age/mode changes invalidate the previous board's work.
@@ -259,15 +432,29 @@
       prepare?.();resetRound();
     },feedbackActionAt===null?PLAY_PAUSE_MS:Math.max(0,PLAY_PAUSE_MS-(performance.now()-feedbackActionAt)));
   }
-  const save=()=>{
+  const save=({soundChanged=false}={})=>{
     const key=state.age??'common',current={level:state.level,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,bubbleSet:state.bubbleSet};ageSettings[key]=current;
+    if(window.SaNaTour?.isSample)return;
     try{
       const latest=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'null'),other=latest?.ageSettings;
       const merged={...ageSettings,...(other&&typeof other==='object'&&!Array.isArray(other)?other:{}),[key]:current};Object.assign(ageSettings,merged);
-      localStorage.setItem('sanaLittleHandsV1',JSON.stringify({level:state.level,sound:state.sound,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,ageSettings}));
+      const sound=soundChanged||typeof latest?.sound!=='boolean'?state.sound:latest.sound;
+      localStorage.setItem('sanaLittleHandsV1',JSON.stringify({level:state.level,sound,bubbleSpeed:state.bubbleSpeed,bubbleSize:state.bubbleSize,ageSettings}));
     }catch{/* Play and per-age preferences also work in memory when storage is unavailable. */}
   };
   const hint=text=>{$('hint-copy').textContent=text;};
+  function trackSound(source,gain){
+    activeSounds.add(source);
+    source.onended=()=>{activeSounds.delete(source);source.disconnect();gain.disconnect();};
+  }
+  function stopAppSounds(){
+    for(const source of activeSounds){
+      source.disconnect();
+      try{source.stop();}catch{/* The source has already ended. */}
+    }
+    activeSounds.clear();
+    if(audio?.state==='running')audio.suspend().catch(()=>{});
+  }
   function tone(frequency=590,win=false){
     if(!state.sound||document.hidden)return;
     if(!win&&performance.now()-lastTone<90)return;lastTone=performance.now();
@@ -278,7 +465,7 @@
         const oscillator=audio.createOscillator(),gain=audio.createGain(),start=audio.currentTime+i*.12;
         oscillator.type='sine';oscillator.frequency.value=frequency*(win?[1,1.25,1.5][i]:1);
         gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.20,start+.012);gain.gain.exponentialRampToValueAtTime(.001,start+.18);
-        oscillator.connect(gain);gain.connect(audio.destination);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};oscillator.start(start);oscillator.stop(start+.2);
+        oscillator.connect(gain);gain.connect(audio.destination);trackSound(oscillator,gain);oscillator.start(start);oscillator.stop(start+.2);
       }
     }catch{/* Unsupported audio never blocks play. */}
   }
@@ -291,8 +478,11 @@
     $('progress').innerHTML=Array.from({length:total},(_,i)=>`<i class="${i<done?'done':''}"></i>`).join('');
   }
   function celebrate(text){
-    state.done=true;hint(text);tone(523,true);clearTimeout(rewardTimer);
-    $('celebrate').hidden=false;$('art-reward').hidden=false;
+    state.done=true;hint(text);tone(523,true);showCelebration();
+  }
+  function showCelebration(showReward=true){
+    clearTimeout(rewardTimer);
+    $('celebrate').hidden=false;$('art-reward').hidden=!showReward;
     rewardTimer=setTimeout(()=>{$('celebrate').hidden=true;},1400);
   }
   function applause(){
@@ -303,7 +493,7 @@
       for(let i=0;i<8;i++){
         const source=audio.createBufferSource(),gain=audio.createGain(),start=audio.currentTime+i*.16;
         source.buffer=buffer;gain.gain.setValueAtTime(.18,start);gain.gain.exponentialRampToValueAtTime(.001,start+.12);
-        source.connect(gain);gain.connect(audio.destination);source.onended=()=>{source.disconnect();gain.disconnect();};source.start(start);
+        source.connect(gain);gain.connect(audio.destination);trackSound(source,gain);source.start(start);
       }
     }catch{/* Applause is optional when sound is unavailable. */}
   }
@@ -370,6 +560,695 @@
     ['crown','<path d="M322 150L397 239L500 98L603 239L678 150L647 350H353Z"/>']
   ];
   let brushIndex=0,brushAge=null;const brushFinished=new Set();
+  let whiteBoardSelected=false;
+  const whiteBoard=$('white-board'),boardSurface=$('white-board-surface'),boardInk=$('white-board-ink');
+  const boardClear=$('white-board-clear'),boardUndo=$('white-board-undo'),boardRedo=$('white-board-redo');
+  const boardHaptics=$('white-board-haptics');
+  const boardBackground=$('white-board-background'),boardStyleKey='sanaWhiteBoardStyleV1';
+  const boardStyle=window.SaNaWriting.surfaceControls(boardBackground,whiteBoard,'white',style=>{
+    try{if(!window.SaNaTour?.isSample)localStorage.setItem(boardStyleKey,JSON.stringify(style));}catch{}
+  });
+  try{
+    const savedStyle=localStorage.getItem(boardStyleKey);
+    const darkGrid=localStorage.getItem('sanaWhiteBoardDarkGridV1')==='true';
+    boardStyle.set(savedStyle?JSON.parse(savedStyle):{paper:darkGrid?'black':'white',grid:darkGrid});
+  }catch{/* Settings are optional. */}
+  const guideSelect=$('white-board-guide'),guideArt=$('white-board-template');
+  const guideBoundary=$('white-board-boundary');
+  const {trigger:guideTrigger,menu:guideMenu,sync:updateGuidePicker}=window.SaNaWriting.categoryPicker(guideSelect,'White Board');
+
+  const hitCanvas=document.createElement('canvas');
+  hitCanvas.width=200;
+  hitCanvas.height=140;
+  const guideHit=hitCanvas.getContext('2d',{willReadFrequently:true});
+  const guideProfiles={
+    2:{letters:5,numbers:3,signs:['●','—','|']},
+    3:{letters:10,numbers:10,signs:['○','+','—']},
+    4:{letters:16,numbers:15,signs:['+','−','=']},
+    5:{letters:26,numbers:20,signs:['+','−','×','÷','=']}
+  };
+  const guideSigns={'●':'Dot','—':'Flat line','|':'Standing line','○':'Circle','+':'Plus','−':'Minus','=':'Equals','×':'Times','÷':'Division'};
+  const signLessons={
+    '●':{color:'berry',meaning:'A dot is a tiny mark.',example:'Tap → ●',note:'One tap makes one dot.'},
+    '—':{color:'blue',meaning:'A flat line goes across.',example:'← — →',note:'The top edge of a book is a flat line.'},
+    '|':{color:'green',meaning:'A standing line goes up and down.',example:'↑ | ↓',note:'The side edge of a door is a standing line.'},
+    '○':{color:'violet',meaning:'A circle curves all the way around.',example:'○',note:'A wheel is shaped like a circle.'},
+    '+':{color:'blue',meaning:'Addition means putting groups together.',example:'2 + 1 = 3',counters:[2,'+',1,'=',3],note:'Two counters and one more make three.'},
+    '−':{color:'orange',meaning:'Subtraction means taking away.',example:'3 − 1 = 2',counters:[3,'−',1,'=',2],note:'Start with three. Take away one. Two are left.'},
+    '=':{color:'green',meaning:'Equals means both sides have the same value.',example:'2 = 2',counters:[2,'=',2],note:'Both groups have two counters.'},
+    '×':{color:'violet',meaning:'Multiplication counts equal groups together.',example:'2 × 3 = 6',counters:[[3,3],'=',6],note:'Two groups of three make six.'},
+    '÷':{color:'berry',meaning:'Division shares a group into equal parts.',example:'6 ÷ 2 = 3',counters:[6,'→',[3,3]],note:'Share six counters between two groups. Each group gets three.'},
+  };
+  const guideOrder=$('white-board-order'),directions=$('white-board-directions');
+  const example=$('white-board-example'),exampleImage=$('white-board-example-image'),quantityGrid=$('white-board-quantity');
+  let showDirections=true;
+  directions.addEventListener('click',()=>{
+    showDirections=!showDirections;
+    updateDirections();
+  });
+  const boardsByAge=new Map();
+  let boardStroke=null,activeBoard=null,boardMaskId=0;
+  let selectedGuide='',previousBrushPaintMode=false,rainbowBrush=false;
+  const rainbowButton=$('white-board-rainbow');
+  const studioButton=$('white-board-studio-toggle'),boardDemoButton=$('show-me');
+  const studioTourMenu=$('studio-tour-menu');
+  function closeStudioTours(){
+    if(studioTourMenu.hidden)return;
+    studioTourMenu.hidden=true;
+    boardDemoButton.setAttribute('aria-expanded','false');
+  }
+  function toggleStudioTours(){
+    if(!studioTourMenu.hidden){closeStudioTours();return;}
+    if(!studioFrame.contentWindow?.SaNaStudioDemo)return;
+    const rect=boardDemoButton.getBoundingClientRect();
+    studioTourMenu.hidden=false;
+    const below=innerHeight-rect.bottom-8,above=rect.top-8;
+    const opensUp=below<studioTourMenu.scrollHeight&&above>below;
+    studioTourMenu.style.maxHeight=Math.max(0,opensUp?above:below)+'px';
+    studioTourMenu.style.left=Math.max(8,rect.right-studioTourMenu.offsetWidth)+'px';
+    studioTourMenu.style.top=opensUp?'auto':rect.bottom+4+'px';
+    studioTourMenu.style.bottom=opensUp?innerHeight-rect.top+4+'px':'auto';
+    boardDemoButton.setAttribute('aria-expanded','true');
+    studioTourMenu.firstElementChild.focus({preventScroll:true});
+  }
+  studioTourMenu.addEventListener('click',event=>{
+    const choice=event.target.closest('[data-studio-tour]');
+    const studio=studioFrame.contentWindow?.SaNaStudioDemo;
+    if(!choice||!studio||studioTourMenu.hidden)return;
+    closeStudioTours();
+    studio.toggle(()=>{
+      boardDemoButton.setAttribute('aria-pressed','false');
+      if(app.hasAttribute('data-creative-studio'))boardDemoButton.focus({preventScroll:true});
+    },choice.dataset.studioTour);
+    boardDemoButton.setAttribute('aria-pressed',String(studio.active()));
+  });
+  document.addEventListener('pointerdown',event=>{
+    if(!studioTourMenu.contains(event.target)&&!boardDemoButton.contains(event.target))closeStudioTours();
+  },true);
+  document.addEventListener('focusin',event=>{
+    if(!studioTourMenu.contains(event.target)&&event.target!==boardDemoButton)closeStudioTours();
+  });
+  document.addEventListener('keydown',event=>{
+    if(studioTourMenu.hidden||event.key!=='Escape')return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeStudioTours();
+    boardDemoButton.focus({preventScroll:true});
+  });
+  studioTourMenu.addEventListener('keydown',event=>{
+    if(event.key!=='Tab')return;
+    const edge=event.shiftKey?studioTourMenu.firstElementChild:studioTourMenu.lastElementChild;
+    if(event.target!==edge)return;
+    event.preventDefault();
+    closeStudioTours();
+    (event.shiftKey?boardDemoButton:$('again')).focus({preventScroll:true});
+  });
+  window.addEventListener('resize',closeStudioTours);
+  window.visualViewport?.addEventListener('resize',closeStudioTours);
+  let boardDemo=null;
+  const studiosByAge=new Map();
+  let studioFrame=$('white-board-studio');
+  const studioToolsWrap=$('white-board-studio-tools-wrap'),studioTools=$('white-board-studio-tools');
+  const studioBrush=$('studio-header-brush');
+  const studioSize=brushSize.mount(studioBrush,(size,pen)=>{
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    if(tools)studioSize.set(pen?tools.setPen():tools.setBrushSize(size));
+  });
+  function syncStudioBrush(){
+    const studioOpen=app.hasAttribute('data-creative-studio');
+    const tools=studioOpen?studioFrame.contentWindow?.SaNaStudioTools:null;
+    const inHeader=Boolean(tools?.setBrushInHeader&&app.hasAttribute('data-packed-controls'));
+    studioBrush.hidden=!inHeader;
+    tools?.setBrushInHeader?.(inHeader);
+    if(inHeader){
+      studioSize.set(tools.getBrushSize());
+    }
+  }
+  function syncStudioTools(){
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    studioTools.disabled=!tools;
+    studioTools.value=tools?.getCategory()??'beam';
+    syncStudioBrush();
+  }
+  studioTools.addEventListener('change',()=>{
+    const tools=studioFrame.contentWindow?.SaNaStudioTools;
+    if(tools)studioTools.value=tools.setCategory(studioTools.value);
+  });
+  function toggleCreativeStudio(open){
+    finishBoardStroke();
+    stopBoardDemo();
+    if(!open){
+      closeStudioTours();
+      studioFrame.contentWindow?.SaNaStudioDemo?.stop();
+      boardDemoButton.removeAttribute('aria-controls');
+      boardDemoButton.removeAttribute('aria-expanded');
+    }else{
+      boardDemoButton.setAttribute('aria-controls',studioTourMenu.id);
+      boardDemoButton.setAttribute('aria-expanded','false');
+    }
+    if(open){
+      let frame=studiosByAge.get(state.age);
+      if(!frame){
+        frame=studiosByAge.size?studioFrame.cloneNode(false):studioFrame;
+        if(frame!==studioFrame){
+          frame.removeAttribute('id');
+          frame.removeAttribute('src');
+          whiteBoard.append(frame);
+        }
+        frame.addEventListener('load',()=>{
+          connectStudioFeedback(frame);
+          if(frame===studioFrame)syncStudioTools();
+        });
+        frame.src='whiteboard-creative-studio.html?v438';
+        studiosByAge.set(state.age,frame);
+      }
+      if(frame!==studioFrame){
+        studioFrame.removeAttribute('id');
+        studioFrame=frame;
+        studioFrame.id='white-board-studio';
+      }
+    }
+    app.toggleAttribute('data-creative-studio',open);
+    studioButton.setAttribute('aria-pressed',String(open));
+    studioToolsWrap.hidden=!open;
+    if(open)syncStudioTools();
+    else syncStudioBrush();
+    studioFrame.inert=!open;
+    studioFrame.setAttribute('aria-hidden',String(!open));
+  }
+  studioButton.addEventListener('click',()=>{
+    const open=!app.hasAttribute('data-creative-studio');
+    if(open&&guideSelect.value){
+      guideSelect.value='';
+      updateGuidePicker();
+      chooseBoardGuide('');
+    }
+    toggleCreativeStudio(open);
+    hint(open?'Draw or add a picture.':'Write or draw anywhere on the White Board.');
+  });
+  const boardControls=$('white-board-controls'),boardHistory=$('white-board-history'),boardActions=$('white-board-actions');
+  rainbowButton.addEventListener('click',()=>{
+    finishBoardStroke();
+    rainbowBrush=!rainbowBrush||state.erase;
+    state.erase=false;
+    updateArtTools();
+  });
+  function guideChoices(category,age=state.age){
+    const profile=guideProfiles[age]||guideProfiles[5];
+    if(category==='numbers')return Array.from({length:profile.numbers},(_,i)=>String(i+1));
+    if(category==='signs')return profile.signs;
+    if(category==='upper'||category==='lower'){
+      const start=category==='upper'?65:97;
+      return Array.from({length:profile.letters},(_,i)=>String.fromCharCode(start+i));
+    }
+    return [];
+  }
+  const boardToolbar=$('art-tools');
+  const boardStrip=$('item-progress-strip');
+  function returnBoardControls(){
+    const toggle=boardToolbar.querySelector('.white-board-choice');
+    if(toggle)boardStrip.insertBefore(toggle,boardStrip.lastElementChild);
+    for(const control of [boardClear,boardHistory,boardActions]){
+      if(control.parentElement!==boardControls)boardControls.append(control);
+    }
+  }
+  function placeBoardControls(){
+    const blank=boardStrip.hasAttribute('data-board-blank');
+    const target=blank?boardToolbar:boardStrip;
+    const toggle=app.querySelector('.white-board-choice');
+    if(toggle&&toggle.parentElement!==target){
+      if(blank)studioToolsWrap.after(toggle);
+      else target.insertBefore(toggle,target.lastElementChild);
+    }
+    if(blank){
+      if(boardClear.parentElement!==boardControls)boardControls.append(boardClear,boardHistory);
+    }
+    const actionsTarget=$('game-mid-controls');
+    if(boardActions.parentElement!==actionsTarget)actionsTarget.insertBefore(boardActions,playSettings);
+  }
+  function showBoardChoices(){
+    const strip=$('item-progress-strip');
+    const category=guideSelect.value,items=guideChoices(category);
+    const key=state.age+'/'+category;
+    strip.hidden=false;
+    strip.setAttribute('aria-label','White Board and '+(category||'blank drawing'));
+    if(strip.dataset.boardChoices!==key){
+      returnBoardControls();
+      strip.dataset.boardChoices=key;
+      strip.toggleAttribute('data-board-blank',!category);
+      const buttons=items.map(value=>'<button type="button" class="item-chip" data-board-guide="'+value+'" aria-label="'+(guideSigns[value]||value)+'" aria-pressed="false">'+value+'</button>').join('');
+      const toggle='<button type="button" class="item-chip brush-choice white-board-choice is-current" data-brush-choice="white-board" aria-pressed="true">White Board ON</button>';
+      if(category){
+        strip.innerHTML='<div class="white-board-guide-items" role="group" aria-label="First choices"></div>'+toggle
+          +'<div class="white-board-guide-items" role="group" aria-label="More choices">'+buttons+'</div>';
+        fitBoardChoices();
+      }else{
+        strip.innerHTML='<div class="white-board-strip-left"></div>'+toggle+'<div class="white-board-strip-right"></div>';
+        strip.querySelector('.white-board-strip-left').append(boardHistory);
+        strip.querySelector('.white-board-strip-right').append(boardClear,boardActions);
+      }
+    }
+    placeBoardControls();
+    for(const button of strip.querySelectorAll('[data-board-guide]')){
+      const selected=button.dataset.boardGuide===selectedGuide;
+      button.classList.toggle('is-current',selected);
+      button.setAttribute('aria-pressed',String(selected));
+    }
+  }
+  function fitBoardChoices(){
+    if(!onWhiteBoard())return;
+    const [left,right]=$('item-progress-strip').querySelectorAll('.white-board-guide-items');
+    if(!left||!right)return;
+    const style=getComputedStyle(left);
+    const gap=parseFloat(style.columnGap);
+    const chipWidth=parseFloat(style.getPropertyValue('--white-board-chip-width'));
+    const fits=Math.floor((left.clientWidth+gap)/(chipWidth+gap));
+    while(left.childElementCount>fits)right.prepend(left.lastElementChild);
+    while(left.childElementCount<fits&&right.firstElementChild)left.append(right.firstElementChild);
+  }
+  new ResizeObserver(fitBoardChoices).observe($('item-progress-strip'));
+  function positionTracingGuide(){
+    if(!selectedGuide)return;
+    const surface=boardSurface.getBoundingClientRect();
+    if(!surface.width||!surface.height)return;
+    const {width}=boardSurface.viewBox.baseVal;
+    const units=width/surface.width;
+    if(!units)return;
+    const picture=example.hidden?null:example.getBoundingClientRect();
+    const portrait=app.classList.contains('portrait');
+    const left=picture&&!portrait?picture.right-surface.left+10:8;
+    const top=picture&&portrait?picture.bottom-surface.top+10:8;
+    const right=surface.width-(whiteBoard.hasAttribute('data-sign-lesson')?8:boardClear.offsetWidth+15);
+    const bottom=surface.height-12;
+    const box=guideArt.getBBox();
+    const scale=Math.max(.1,Math.min((right-left)/(box.width+18),(bottom-top)/(box.height+18)));
+    const tx=((left+right)/2-(box.x+box.width/2)*scale)*units;
+    const ty=((top+bottom)/2-(box.y+box.height/2)*scale)*units;
+    const transform='translate('+tx+' '+ty+') scale('+(scale*units)+')';
+    guideArt.setAttribute('transform',transform);
+    guideOrder.setAttribute('transform',transform);
+    if(activeBoard?.guide)activeBoard.layer.setAttribute('transform',transform);
+  }
+  function updateDirections(){
+    directions.hidden=!selectedGuide||!guideOrder.querySelector('path,text');
+    directions.setAttribute('aria-pressed',String(showDirections));
+    guideOrder.style.display=showDirections?'':'none';
+  }
+  function showSignLesson(sign){
+    const lesson=signLessons[sign];
+    const panel=$('white-board-sign-lesson');
+    panel.hidden=!lesson;
+    $('white-board-sign-practice-title').hidden=!lesson;
+    if(!lesson){
+      whiteBoard.removeAttribute('data-sign-lesson');
+      return;
+    }
+    whiteBoard.dataset.signLesson=lesson.color;
+    $('white-board-sign-symbol').textContent=sign;
+    $('white-board-sign-name').textContent=guideSigns[sign];
+    $('white-board-sign-meaning').textContent=lesson.meaning;
+    $('white-board-sign-example').textContent=lesson.example;
+    $('white-board-sign-note').textContent=lesson.note;
+    const counters=$('white-board-sign-counters');
+    counters.hidden=!lesson.counters;
+    const counterGroup=count=>'<span class="sign-counter-group">'+
+      '<i></i>'.repeat(count)+'</span>';
+    counters.innerHTML=lesson.counters?.map(part=>{
+      if(typeof part==='string')return '<b>'+part+'</b>';
+      return '<span class="sign-counter-set">'+
+        (Array.isArray(part)?part:[part]).map(counterGroup).join('')+'</span>';
+    }).join('')||'';
+  }
+  function showGuideExample(value){window.SaNaWriting.renderExample(value,example,exampleImage,quantityGrid);}
+  function updateTracingGuide(){
+    const value=selectedGuide;
+    whiteBoard.toggleAttribute('data-tracing',Boolean(value));
+    showGuideExample(value);
+    showSignLesson(value);
+    const strokes=window.SaNaWriting.renderGuide(value,guideArt,guideOrder);
+    updateTracingBoundary(strokes);
+    updateDirections();
+    boardSurface.setAttribute('aria-label',value?'White Board tracing guide: '+(guideSigns[value]||value):'Draw or write on the white board');
+    positionTracingGuide();
+  }
+  function updateTracingBoundary(strokes){
+    guideHit.clearRect(0,0,hitCanvas.width,hitCanvas.height);
+    guideHit.save();
+    guideHit.translate(hitCanvas.width/2,hitCanvas.height/2);
+    guideHit.lineWidth=13;
+    guideHit.lineCap='round';
+    guideHit.lineJoin='round';
+    guideBoundary.innerHTML=strokes.map(({x,stroke})=>{
+      if(typeof stroke==='string'){
+        guideHit.save();
+        guideHit.translate(x,0);
+        guideHit.stroke(new Path2D(stroke));
+        guideHit.restore();
+        return '<path transform="translate('+x+' 0)" d="'+stroke+'" fill="none" stroke="white" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>';
+      }
+      const cx=x+stroke[0],cy=stroke[1];
+      guideHit.beginPath();
+      guideHit.arc(cx,cy,5.2,0,Math.PI*2);
+      guideHit.fill();
+      return '<circle cx="'+cx+'" cy="'+cy+'" r="5.2" fill="white"/>';
+    }).join('');
+    guideHit.restore();
+  }
+  function insideTracingBoundary(x,y){
+    return guideHit.getImageData(x+hitCanvas.width/2,y+hitCanvas.height/2,1,1).data[3]>127;
+  }
+  function chooseBoardGuide(value){
+    stopBoardDemo();
+    finishBoardStroke();
+    selectedGuide=value;
+    updateTracingGuide();
+    selectAgeBoard();
+    showBoardChoices();
+    hint(boardGuideHint(value));
+  }
+  function boardGuideHint(value){
+    if(value==='●')return 'Tap inside the circle to draw a dot.';
+    if(value==='÷')return 'Draw a flat line, then tap a dot above it and a dot below it.';
+    return value?'Trace the gray guide.':'Write or draw anywhere on the White Board.';
+  }
+
+  function stopBoardDemo(){
+    boardDemo?.stop();
+  }
+
+  async function playBoardDemo(){
+    if(boardDemo){stopBoardDemo();return;}
+    if(!onWhiteBoard()||app.hasAttribute('data-creative-studio'))return;
+    finishBoardStroke();
+    const motion=window.SaNaDemoMotion.start('white-board');
+    boardDemo=motion;
+    boardDemoButton.setAttribute('aria-pressed','true');
+    const layer=document.createElementNS(boardSurface.namespaceURI,'g');
+    layer.dataset.boardDemo='';
+    layer.setAttribute('aria-hidden','true');
+    layer.setAttribute('pointer-events','none');
+    if(selectedGuide){
+      layer.setAttribute('transform',guideArt.getAttribute('transform'));
+      layer.setAttribute('mask','url(#white-board-boundary)');
+    }
+    boardSurface.append(layer);
+    const widthOfInk=svgBrushWidth(selectedGuide?tracingBrushWidths:boardBrushWidths,layer);
+    motion.signal.addEventListener('abort',()=>{
+      boardDemo=null;
+      layer.remove();
+      boardDemoButton.setAttribute('aria-pressed','false');
+      if(onWhiteBoard())hint(boardGuideHint(selectedGuide));
+    },{once:true});
+    const color=rainbowBrush?'url(#white-board-rainbow-ink)':state.paintColor;
+    const {width,height}=boardSurface.viewBox.baseVal;
+    const point=(x,y)=>new DOMPoint(x,y).matrixTransform(layer.getScreenCTM());
+    const steps=selectedGuide?[...guideArt.querySelectorAll('.guide-interior,circle')]:[];
+    if(!steps.length){
+      const path=document.createElementNS(boardSurface.namespaceURI,'path');
+      path.setAttribute('d','M'+width*.3+' '+height*.6+' Q'+width*.48+' '+height*.22+' '+width*.65+' '+height*.56+' T'+width*.79+' '+height*.4);
+      path.setAttribute('fill','none');
+      layer.append(path);
+      steps.push(path);
+    }
+    const erasing=state.erase;
+    let eraseMask,previewInk;
+    if(erasing){
+      eraseMask=document.createElementNS(layer.namespaceURI,'mask');
+      eraseMask.id='white-board-demo-erase';
+      eraseMask.setAttribute('maskUnits','userSpaceOnUse');
+      eraseMask.innerHTML='<rect x="-4000" y="-4000" width="12000" height="12000" fill="white"/>';
+      previewInk=document.createElementNS(layer.namespaceURI,'g');
+      previewInk.setAttribute('mask','url(#white-board-demo-erase)');
+      layer.append(eraseMask,previewInk);
+    }
+    for(const step of steps){
+      if(motion.signal.aborted)return;
+      const ink=strokePath(erasing?'black':color,widthOfInk+(erasing?2:0));
+      const strokeTarget=erasing?eraseMask:layer;
+      if(step.tagName.toLowerCase()==='circle'){
+        const {cx,cy}=step;
+        const x=cx.baseVal.value,y=cy.baseVal.value;
+        const dot='M'+x+' '+y+'l.1 .1';
+        ink.setAttribute('d',dot);
+        if(erasing){
+          const visibleDot=strokePath('#287e78',widthOfInk);
+          visibleDot.setAttribute('d',dot);
+          previewInk.append(visibleDot);
+        }
+        motion.point(point(x,y));
+        hint(erasing?'Demo: tap over the ink to erase the dot.':'Demo: tap inside the dot.');
+        if(!await motion.pause(450))return;
+        motion.press(point(x,y));
+        strokeTarget.append(ink);
+      }else{
+        const length=step.getTotalLength();
+        const offset=step.transform.baseVal.numberOfItems?step.transform.baseVal.getItem(0).matrix:null;
+        const start=step.getPointAtLength(0);
+        const place=(p)=>offset?p.matrixTransform(offset):p;
+        const startPoint=place(new DOMPoint(start.x,start.y));
+        ink.setAttribute('d',step.getAttribute('d'));
+        if(step.hasAttribute('transform'))ink.setAttribute('transform',step.getAttribute('transform'));
+        if(erasing){
+          const visibleStroke=ink.cloneNode();
+          visibleStroke.setAttribute('stroke','#287e78');
+          visibleStroke.setAttribute('stroke-width',widthOfInk);
+          previewInk.append(visibleStroke);
+        }
+        motion.point(point(startPoint.x,startPoint.y));
+        hint(erasing?'Demo: drag the Eraser along the ink.':selectedGuide?'Demo: start at the mark and trace this stroke.':'Demo: press on the board and drag to draw a line.');
+        if(!await motion.pause(450))return;
+        ink.style.strokeDasharray=length+' '+length;
+        ink.style.strokeDashoffset=length;
+        strokeTarget.append(ink);
+        if(!await motion.animate(850,progress=>{
+          const p=step.getPointAtLength(length*progress),pos=place(new DOMPoint(p.x,p.y));
+          ink.style.strokeDashoffset=length*(1-progress);
+          motion.point(point(pos.x,pos.y));
+        }))return;
+      }
+      if(!await motion.pause(320))return;
+    }
+    hint('Demo: now try it on your board.');
+    if(await motion.pause(1100))stopBoardDemo();
+  }
+  function stopEmbeddedStudioDemo(event){
+    if(!event.isTrusted||!app.hasAttribute('data-creative-studio'))return;
+    const demo=studioFrame.contentWindow?.SaNaStudioDemo;
+    if(!demo?.active?.())return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    demo.stop();
+  }
+  document.addEventListener('click',stopEmbeddedStudioDemo,true);
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape')stopEmbeddedStudioDemo(event);
+  },true);
+  app.addEventListener('click',event=>{
+    if(boardDemo&&event.target.closest('button,select,input,summary')!==boardDemoButton)stopBoardDemo();
+  },true);
+  guideSelect.addEventListener('change',()=>{
+    updateGuidePicker();
+    if(!onWhiteBoard())return;
+    if(app.hasAttribute('data-creative-studio'))toggleCreativeStudio(false);
+    chooseBoardGuide(guideChoices(guideSelect.value)[0]||'');
+  });
+  function selectAgeBoard(){
+    if(!boardsByAge.has(state.age))boardsByAge.set(state.age,new Map());
+    const boards=boardsByAge.get(state.age),guide=selectedGuide;
+    if(!boards.has(guide)){
+      const layer=document.createElementNS('http://www.w3.org/2000/svg','g');
+      if(guide)layer.setAttribute('mask','url(#white-board-boundary)');
+      boards.set(guide,{layer,guide,age:state.age,undo:[],redo:[]});
+    }
+    const board=boards.get(guide);
+    if(board===activeBoard)return;
+    finishBoardStroke();
+    activeBoard=board;
+    boardInk.replaceChildren(board.layer);
+    fitWhiteBoard();
+    updateBoardActions();
+  }
+  const onWhiteBoard=()=>state.activity==='brush'&&whiteBoardSelected;
+  function fitWhiteBoard(){
+    const {clientWidth:width,clientHeight:height}=boardSurface;
+    if(!width||!height)return;
+    // Use uniform scaling and extend the drawable area to fill the viewport.
+    // Keep the farthest marks in view when returning from a larger layout.
+    const bounds=activeBoard?.guide?{x:0,y:0,width:0,height:0}:boardInk.getBBox();
+    const scale=Math.min(width/Math.max(1000,bounds.x+bounds.width+40),height/Math.max(440,bounds.y+bounds.height+40));
+    boardSurface.setAttribute('viewBox',`0 0 ${width/scale} ${height/scale}`);
+    positionTracingGuide();
+  }
+  function finishBoardStroke(){
+    if(!boardStroke)return;
+    const {id}=boardStroke;
+    boardStroke=null;
+    if(boardSurface.hasPointerCapture(id))boardSurface.releasePointerCapture(id);
+  }
+  function updateWhiteBoard(){
+    const active=onWhiteBoard();
+    const opening=whiteBoard.hidden;
+    if(!active){
+      toggleCreativeStudio(false);
+      returnBoardControls();
+    }
+    studioButton.hidden=boardBackground.hidden=!active;
+    app.toggleAttribute('data-white-board',active);
+    whiteBoard.hidden=!active;
+    guideSelect.hidden=!active||Boolean(guideTrigger);
+    if(guideTrigger)guideTrigger.hidden=!active;
+    if(!active&&guideMenu?.matches(':popover-open'))guideMenu.hidePopover();
+    guideSelect.disabled=!active;
+    if(!active)directions.hidden=true;
+    if(active){
+      if(opening||activeBoard?.age!==state.age){
+        toggleCreativeStudio(false);
+        guideSelect.value='';
+        selectedGuide='';
+        updateTracingGuide();
+      }
+      selectAgeBoard();
+    }
+    updateGuidePicker();
+    if(active&&$('item-progress-strip').dataset.boardChoices)placeBoardControls();
+  }
+  function updateBoardActions(){
+    boardClear.disabled=!activeBoard.layer.childElementCount;
+    boardUndo.disabled=!activeBoard.undo.length;
+    boardRedo.disabled=!activeBoard.redo.length;
+  }
+  function recordBoardAction(action){
+    activeBoard.undo.push(action);
+    activeBoard.redo.length=0;
+    updateBoardActions();
+  }
+  function stepBoardHistory(direction){
+    finishBoardStroke();
+    const other=direction==='undo'?'redo':'undo';
+    const action=activeBoard[direction].pop();
+    if(!action)return;
+    action[direction]();
+    activeBoard[other].push(action);
+    fitWhiteBoard();
+    updateBoardActions();
+  }
+  function boardPoint(event){
+    const {x,y}=new DOMPoint(event.clientX,event.clientY).matrixTransform(activeBoard.layer.getScreenCTM().inverse());
+    if(activeBoard.guide)return {x,y};
+    const {width,height}=boardSurface.viewBox.baseVal;
+    return {x:Math.max(0,Math.min(width,x)),y:Math.max(0,Math.min(height,y))};
+  }
+  function startBoardErase(layer,path){
+    const drawing=[...layer.children];
+    if(!drawing.length)return null;
+    const namespace='http://www.w3.org/2000/svg';
+    const group=document.createElementNS(namespace,'g');
+    const maskedInk=document.createElementNS(namespace,'g');
+    const mask=document.createElementNS(namespace,'mask');
+    mask.id='white-board-eraser-'+ ++boardMaskId;
+    mask.setAttribute('maskUnits','userSpaceOnUse');
+    mask.style.maskType='luminance';
+    const bounds=layer.getBBox(),padding=32;
+    const area={x:bounds.x-padding,y:bounds.y-padding,width:bounds.width+padding*2,height:bounds.height+padding*2};
+    const background=document.createElementNS(namespace,'rect');
+    for(const [key,value] of Object.entries(area)){
+      mask.setAttribute(key,value);
+      background.setAttribute(key,value);
+    }
+    background.setAttribute('fill','white');
+    mask.append(background);
+    path.setAttribute('stroke','black');
+    mask.append(path);
+    maskedInk.setAttribute('mask','url(#'+mask.id+')');
+    group.append(maskedInk);
+    return {
+      undo:()=>{ mask.remove(); group.remove(); for(const item of drawing)layer.append(item); },
+      redo:()=>{ boardSurface.querySelector('defs').append(mask); for(const item of drawing)maskedInk.append(item); layer.append(group); }
+    };
+  }
+  let traceRainbowId=0;
+  function createTracingRainbow(path,x,y){
+    const drawing=document.createElementNS(path.namespaceURI,'g');
+    const gradient=$('white-board-rainbow-ink').cloneNode(true);
+    gradient.id='trace-rainbow-'+ ++traceRainbowId;
+    gradient.setAttribute('x1',x);
+    gradient.setAttribute('y1',y);
+    gradient.setAttribute('x2',x+20);
+    gradient.setAttribute('y2',y);
+    path.setAttribute('stroke','url(#'+gradient.id+')');
+    drawing.append(gradient,path);
+    return {drawing,gradient,x,y,reach:0};
+  }
+  function orientTracingRainbow(rainbow,x,y){
+    const dx=x-rainbow.x,dy=y-rainbow.y,distance=Math.hypot(dx,dy);
+    if(distance<=rainbow.reach||distance<1)return;
+    rainbow.reach=distance;
+    // One cycle spans 20 guide units, even when a small glyph fills the board.
+    // Follow the stroke direction so diagonals and vertical strokes show all hues.
+    rainbow.gradient.setAttribute('x2',rainbow.x+20*dx/distance);
+    rainbow.gradient.setAttribute('y2',rainbow.y+20*dy/distance);
+  }
+  const boardResize=new ResizeObserver(()=>{
+    stopBoardDemo();
+    finishBoardStroke();
+    fitWhiteBoard();
+  });
+  boardResize.observe(boardSurface);
+  boardResize.observe(example);
+  boardSurface.addEventListener('pointerdown',event=>{
+    if(boardStroke||event.button!==0)return;
+    stopBoardDemo();
+    if(!boardSurface.hasAttribute('viewBox'))fitWhiteBoard();
+    const {x,y}=boardPoint(event);
+    const tracing=Boolean(activeBoard.guide);
+    if(tracing&&!insideTracingBoundary(x,y))return;
+    const width=svgBrushWidth(tracing?tracingBrushWidths:boardBrushWidths,activeBoard.layer);
+    const color=rainbowBrush?'url(#white-board-rainbow-ink)':state.paintColor;
+    const path=strokePath(state.erase?'black':color,width);
+    const d=`M${x.toFixed(1)} ${y.toFixed(1)}l.1 .1`;
+    path.setAttribute('d',d);
+    const {layer}=activeBoard;
+    const rainbow=tracing&&rainbowBrush&&!state.erase?createTracingRainbow(path,x,y):null;
+    const drawing=rainbow?.drawing||path;
+    const action=state.erase
+      ?startBoardErase(layer,path)
+      :{undo:()=>drawing.remove(),redo:()=>layer.append(drawing)};
+    if(!action)return;
+    action.redo();
+    boardStroke={id:event.pointerId,path,d,rainbow};
+    recordBoardAction(action);
+    if(event.isTrusted)boardSurface.setPointerCapture(event.pointerId);
+  });
+  function extendBoardStroke(event){
+    if(boardStroke?.id!==event.pointerId)return;
+    const samples=event.getCoalescedEvents?.();
+    for(const sample of samples?.length?samples:[event]){
+      const {x,y}=boardPoint(sample);
+      if(boardStroke.rainbow)orientTracingRainbow(boardStroke.rainbow,x,y);
+      boardStroke.d+=`L${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    boardStroke.path.setAttribute('d',boardStroke.d);
+  }
+  boardSurface.addEventListener('pointermove',extendBoardStroke);
+  boardSurface.addEventListener('pointerup',event=>{
+    if(boardStroke?.id!==event.pointerId)return;
+    extendBoardStroke(event);
+    finishBoardStroke();
+  });
+  for(const type of ['pointercancel','lostpointercapture']){
+    boardSurface.addEventListener(type,event=>{if(boardStroke?.id===event.pointerId)finishBoardStroke();});
+  }
+  boardClear.addEventListener('click',()=>{
+    finishBoardStroke();
+    const {layer}=activeBoard;
+    const drawing=[...layer.children];
+    layer.replaceChildren();
+    recordBoardAction({undo:()=>{for(const path of drawing)layer.append(path);},redo:()=>layer.replaceChildren()});
+    boardUndo.focus({preventScroll:true});
+  });
+  boardUndo.addEventListener('click',()=>stepBoardHistory('undo'));
+  boardRedo.addEventListener('click',()=>stepBoardHistory('redo'));
+  boardHaptics.addEventListener('click',()=>$('vibration-toggle').click());
   const brushCount=()=>brushLimits[state.age]||16;
   const brushPicture=()=>{const [name,region]=brushPictures[brushIndex%brushCount()];return {name,region,target:.97,dirt:[[420,155],[520,155],[600,185],[390,245],[500,240],[600,275],[450,320],[560,330]]};};
   const brushThumbColors={apple:'#ee5651',flower:'#55bdf4',star:'#ffcd43',car:'#6ad765',butterfly:'#bd83ef',fish:'#ffac54',sun:'#ffc94e',tree:'#60b66c',house:'#f09c6b',heart:'#f06e90',balloon:'#8e9ff2',bird:'#71b9e4',cat:'#d9aa77',dog:'#d8aa79',rainbow:'#e8a2d9',boat:'#75b4ee'};
@@ -388,30 +1267,49 @@
   $('brush-thumbnails').addEventListener('click',event=>{const button=event.target.closest('[data-brush-index]');if(!button||state.activity!=='brush')return;const index=Number(button.dataset.brushIndex);if(!Number.isInteger(index)||index<0||index>=brushCount())return;brushIndex=index;resetRound();});
   function brushComplete(message){if(state.done)return;popObject(scene.querySelector('[data-art-picture]'),'art');brushFinished.add(brushIndex);updateBrushThumbnails();celebrate(message);applause();scheduleNextRound(()=>{brushIndex=(brushIndex+1)%brushCount();if(brushIndex===0)brushFinished.clear();});}
   const artPicture=()=>state.activity==='brush'?brushPicture():({...artPictures[profile().picture],target:profile().paintTarget});
+  const paintHint=()=>`Paint inside the ${artPicture().name}.`;
   function pictureArt(outline=false){
     const picture=artPicture();if(state.activity==='brush')return `<g data-art-picture="" stroke="#536b5b" stroke-width="5" stroke-linejoin="round" fill="${outline?'none':brushThumbColor(picture.name)}">${picture.region}</g>`;if(picture.name==='puppy')return puppy(outline);
     return `<g stroke="#5c6555" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g fill="${outline?'none':picture.color}">${picture.region}</g><g fill="${outline?'none':'#f6d789'}">${picture.details}</g></g>`;
   }
   function preview(id){
-    if(id==='glossy')return '<rect x="23" y="82" width="72" height="72" rx="8" fill="#ed7b75" stroke="#527e62" stroke-width="3"/><rect x="99" y="82" width="72" height="72" rx="8" fill="#73bde0" stroke="#527e62" stroke-width="3"/><rect x="61" y="7" width="72" height="72" rx="8" fill="#f5c84d" stroke="#527e62" stroke-width="3"/><path d="M34 111V96H80M110 111V96H156M72 36V21H118" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="6" stroke-linecap="round"/>' ;
-    if(id==='machines')return '<g stroke="#315c61" stroke-width="5" stroke-linejoin="round"><rect x="20" y="84" width="60" height="49" rx="16" fill="#5dd3ce"/><circle cx="37" cy="103" r="5" fill="#fff3a9" stroke="none"/><circle cx="61" cy="103" r="5" fill="#fff3a9" stroke="none"/><path d="M50 84V70M42 70H58" fill="none" stroke-linecap="round"/><path d="M105 116Q105 96 124 96H177Q196 96 196 116V132H105Z" fill="#f1b947"/><circle cx="125" cy="134" r="10" fill="#55727a"/><circle cx="176" cy="134" r="10" fill="#55727a"/><path d="M117 112H145V98M145 112H183" fill="none"/><path d="M29 48L64 32L100 48L96 58H34Z" fill="#f29778"/><path d="M43 48V22H88L98 48M45 22V13M58 22V10M72 22V7" fill="none"/><path d="M111 44L141 29L178 43L141 57Z" fill="#8d87ce"/><path d="M141 29V57M117 41L141 49L171 39" fill="none"/><path d="M116 160L147 145L181 160L178 172H119Z" fill="#68b9df"/><path d="M147 145L156 127L166 145M123 159L114 168M175 159L184 168" fill="#ffe17a"/></g>';
-    if(id==='puzzle')return '<rect x="13" y="35" width="78" height="104" rx="9" fill="#b4deec" stroke="#6e8e76" stroke-width="3"/><path d="M15 90H89V137H15Z" fill="#8cbb79"/><path d="M52 36V138M14 87H90" stroke="#fffaf0" stroke-width="4"/><path d="M23 76L40 55L57 76Z" fill="#e78e76"/><circle cx="72" cy="57" r="11" fill="#ffe17a"/><rect x="130" y="35" width="78" height="104" rx="9" fill="#f3f5e9" stroke="#8aa67a" stroke-width="3"/><path d="M169 37V137M132 87H206" stroke="#9bb18e" stroke-width="2" stroke-dasharray="4 3"/><path d="M98 87H122M113 78L123 87L113 96" fill="none" stroke="#287c60" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
-    if(id==='abacus')return `<g stroke="#9b7e60" stroke-width="5"><path d="M15 22V152M113 22V152M15 30H113M15 76H113M15 122H113"/>${[0,1,2].map((row)=>[0,1,2].map(i=>`<circle cx="${31+i*23}" cy="${30+row*46}" r="10" fill="${['#ff3b30','#ff9500','#ffe500'][row]}" stroke-width="1"/>`).join('')).join('')}</g><path d="M132 110A36 36 0 0 1 204 110M143 110A25 25 0 0 1 193 110M154 110A14 14 0 0 1 182 110" fill="none" stroke="#ff3b30" stroke-width="10"/><circle cx="168" cy="140" r="17" fill="#ff8fc7"/><circle cx="168" cy="140" r="11" fill="white"/><circle cx="168" cy="140" r="6" fill="#b5794a"/>`;
-    if(id==='drag')return `<g transform="translate(63 76) scale(.67)">${primitive('triangle','#ebc34e')}${face(0,12)}</g><g transform="translate(150 90) scale(.67) rotate(12)">${primitive('square','#71abc6')}${face()}</g><path d="M110 27L114 17M184 49L195 43" stroke="#76a181" stroke-width="5" stroke-linecap="round"/>`;
-    if(id==='bubbles')return `<circle cx="69" cy="84" r="38" fill="#e59b9d"/><circle cx="145" cy="65" r="45" fill="#8fc7d5"/><circle cx="144" cy="65" r="36" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="3"/><path d="M121 46Q125 35 140 34M49 66Q56 56 67 56" stroke="white" stroke-width="7" stroke-linecap="round" opacity=".7"/><g transform="translate(145 65) scale(.6)">${face()}</g><path d="M56 25L53 15M188 111L197 116" stroke="#cfa834" stroke-width="5" stroke-linecap="round"/>`;
-    if(id==='slide')return `<rect x="35" y="13" width="145" height="119" rx="20" fill="#fffaf0" stroke="#9cbfc9" stroke-width="4"/>${friend('fox',107,79,.56)}<path d="M38 109H177V130H38Z" fill="#bbd6d9"/><path d="M49 152H166" stroke="#9bbec9" stroke-width="11" stroke-linecap="round"/><circle cx="119" cy="152" r="17" fill="#f2cf65" stroke="#bc9d45" stroke-width="3"/>`;
-    return `<g transform="translate(-90 -19) scale(.42)">${pictureArt()}</g><g transform="translate(145 82) rotate(24)"><rect x="-10" y="-65" width="20" height="78" rx="10" fill="#74a390"/><rect x="-24" y="3" width="48" height="39" rx="9" fill="#f7e1b1" stroke="#d7bb8d" stroke-width="3"/><path d="M-12 27V40M0 27V41M12 27V40" stroke="#c8a87d" stroke-width="3"/></g>`;
+    if(id==='jump')return '<image href="'+jumpCover+'" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>';
+    if(id==='neuro')return '<image href="./game-book-art/v346/neuro-gym/cover.webp" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>';
+    const covers={
+      bubbles:'bubble-garden.jpg',slide:'peek-a-boo-friends.jpg',brush:'little-art-studio.jpg',
+      abacus:'counting-adventures.jpg',drag:'shape-picnic.jpg',puzzle:'picture-puzzle.jpg',
+      glossy:'glossy-blocks.jpg',machines:'kids-assemble-exploring.png'
+    };
+    const file=covers[id];
+    return file?'<image href="./game-book-art/'+(id==='machines'?'v217/':'v210/')+file+'" x="0" y="0" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>':'';
   }
-  $('activity-grid').innerHTML=Object.entries(activities).map(([id,a])=>`<button class="activity-card" type="button" data-activity="${id}" aria-label="${a.label}"><span class="card-arrow" aria-hidden="true">↗</span><svg class="card-art" viewBox="0 0 220 180" aria-hidden="true">${preview(id)}</svg><b>${a.word}</b><small>${a.caption}</small></button>`).join('');
+  $('activity-grid').innerHTML=Object.entries(activities).filter(([id])=>id==='jump'||!bookTenRooms.includes(id)).map(([id,a])=>`<button class="activity-card" type="button" data-activity="${id}" aria-label="${a.title}: ${a.caption}"><span class="card-arrow" aria-hidden="true">↗</span><svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${a.title}"><title>${a.title}</title>${preview(id)}</svg><small>${['neuro','jump'].includes(id)?a.title:a.caption}</small></button>`).join('');
   const cardGrid=$('activity-grid');
+  const jumpBookCard=cardGrid.querySelector('[data-activity="jump"]');
+  const jumpBookArt=jumpBookCard.querySelector('.card-art');
+  const jumpBookCaption=jumpBookCard.querySelector('small');
   let chooserPage=0;
+  const extraBooks=['glossy','machines','neuro',...bookTenRooms];
   const welcomeRow=app.querySelector('#home-view .welcome');
   welcomeRow.append($('first-games'),$('more-games'));
   function setChooserPage(page){
     chooserPage=page===1?1:0;
-    for(const card of cardGrid.querySelectorAll('[data-activity]'))card.hidden=(['glossy','machines'].includes(card.dataset.activity))!==(chooserPage===1);
+    const bookRoom=activityForAge('jump');
+    const book=activities[bookRoom];
+    jumpBookCard.setAttribute('aria-label',book.title===book.caption?book.title:book.title+': '+book.caption);
+    jumpBookArt.setAttribute('aria-label',book.title);
+    jumpBookArt.querySelector('title').textContent=book.title;
+    const cover={ducks:duckCover,puppies:puppyCover,elephants:elephantCover};
+    jumpBookArt.querySelector('image').setAttribute('href',cover[bookRoom]??jumpCover);
+    jumpBookCaption.textContent=book.title;
+    let visibleCount=0;
+    for(const card of cardGrid.querySelectorAll('[data-activity]')){
+      const id=card.dataset.activity;
+      card.hidden=!activityAvailable(activityForAge(id))||extraBooks.includes(id)!==(chooserPage===1);
+      if(!card.hidden)visibleCount++;
+    }
     cardGrid.classList.toggle('extra-games',chooserPage===1);
-    cardGrid.setAttribute('aria-label',chooserPage?'More games: Glossy Blocks and Kids Machines Vision':'Choose from six games');
+    cardGrid.setAttribute('aria-label',chooserPage?'Choose from '+visibleCount+' more games':'Choose from six games');
     $('more-games').hidden=chooserPage===1;$('more-games').disabled=false;$('more-games').title='Open more games';$('more-games-label').textContent='More games';
     $('first-games').hidden=chooserPage===0;$('first-games').disabled=false;$('first-games').title='Back to first games';
     $('card-page').textContent=chooserPage?'More games':'First six games';
@@ -419,8 +1317,8 @@
   $('more-games').addEventListener('click',()=>{setChooserPage(1);cardGrid.querySelector('[data-activity="glossy"]').focus({preventScroll:true});});
   $('first-games').addEventListener('click',()=>{setChooserPage(0);cardGrid.querySelector('[data-activity]').focus({preventScroll:true});});
   setChooserPage(0);
-  $('paint-tools').insertAdjacentHTML('beforeend',colors.map((color,i)=>`<button class="paint-color" type="button" data-paint="${color}" style="--paint:${color}" aria-label="${colorNames[i]} paint" aria-pressed="${i===0}"></button>`).join(''));
-  function clearEffects(){glossy.cancel();clearObjectFeedback();stopDemo();clearTimeout(nextRoundTimer);nextRoundTimer=null;clearTimeout(rewardTimer);clearTimeout(guideTimer);$('celebrate').hidden=true;$('art-reward').hidden=true;scene.querySelector('[data-guide]')?.remove();}
+  $('erase-paint').insertAdjacentHTML('beforebegin',artPalette.map(([name,color])=>`<button class="paint-color" type="button" data-paint="${color}" data-paint-name="${name}" style="--paint:${color}" aria-label="${name} paint" aria-pressed="${color===state.paintColor}"></button>`).join(''));
+  function clearEffects(){glossy.cancel();robots.cancel();clearObjectFeedback();stopDemo();clearTimeout(nextRoundTimer);nextRoundTimer=null;clearTimeout(rewardTimer);clearTimeout(guideTimer);$('celebrate').hidden=true;$('art-reward').hidden=true;scene.querySelector('[data-guide]')?.remove();}
   function cancelGesture(){
     glossy.cancel();
     releaseHeldObject();
@@ -433,24 +1331,30 @@
     scene.querySelector('#brush-cursor')?.remove();
   }
   const ageOptions=[...document.querySelectorAll('.age-radio')];
+  const shelfAge=document.querySelector('select#age-range');
   function closeAgeMenu(){} // Legacy call sites retained without altering game transitions.
   function parentAgeControls(){
     app.dataset.age=String(state.age??'family');
+    if(shelfAge)shelfAge.value=String(state.age??2);
     ageOptions.forEach(option=>{const active=Number(option.dataset.ageOption)===(state.age??2);option.setAttribute('aria-checked',String(active));option.tabIndex=active?0:-1;});
     app.classList.toggle('age-profile',state.age!==null);
     const welcome=app.querySelector('a.brand');if(welcome)welcome.href=ageProfiles.navigation('index.html');
   }
   function chooseParentAge(value){
-    if(app.classList.contains('immersive'))return;
     if(String(state.age??'')===String(value))return;
-    const activity=state.activity,paintMode=state.paintMode;
+    const activity=state.activity,paintMode=state.paintMode,showWhiteBoard=onWhiteBoard();
     save();ageProfiles.select(value);state.age=ageProfiles.getAge();const selected=preferences();
     state.level=1;
     state.bubbleSpeed=Object.hasOwn(bubbleSpeeds,selected.bubbleSpeed)?selected.bubbleSpeed:null;state.bubbleSize=Object.hasOwn(bubbleDiameters,selected.bubbleSize)?selected.bubbleSize:null;
-    state.bubbleSet=selected.bubbleSet==='full'||state.age===null?'full':'starter';state.bubbleMode=profile().bubbleMode;state.brushSize=profile().brushSize;
+    state.bubbleSet=selected.bubbleSet==='full'||state.age===null?'full':'starter';state.bubbleMode=profile().bubbleMode;state.brushSize=presets[profile().brushSize];
     try{history.replaceState(null,'',ageProfiles.navigation(location.pathname+location.search));}catch{/* The current page choice still works without history access. */}
-    save();levelControls();parentAgeControls();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(activity)startActivity(activity,paintMode);else hint('Choose any picture and play together. Every game is open.');
+    save();levelControls();parentAgeControls();
+    document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');
+    if(!activity){setChooserPage(chooserPage);return;}
+    if(!activityAvailable(activityForAge(activity))){gameMenu();return;}
+    startActivity(activity,paintMode,showWhiteBoard);
   }
+  shelfAge?.addEventListener('change',()=>chooseParentAge(shelfAge.value));
   ageOptions.forEach((option,index)=>{
     option.addEventListener('click',()=>chooseParentAge(option.dataset.ageOption));
     option.addEventListener('keydown',event=>{
@@ -459,11 +1363,20 @@
       chooseParentAge(ageOptions[next].dataset.ageOption);ageOptions[next].focus({preventScroll:true});
     });
   });
-  function home(){playSettings.open=false;glossy.leave();picturePuzzle.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';parentAgeControls();$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
+  function syncBookTitle(){
+    const heading=$('book-title');
+    const title=state.activity==='coming'?'':activities[state.activity]?.title??'';
+    heading.textContent=title;
+    heading.hidden=!title;
+  }
+  function home(){comingPage.hidden=true;whiteBoardSelected=false;updateWhiteBoard();playSettings.open=false;glossy.leave();robots.leave();picturePuzzle.leave();neuroGym.leave();monkeyClimb.leave();duckPond?.leave();puppyParade?.leave();elephantTrail?.leave();cancelCountAdvance();stopBubbles();cancelGesture();clearEffects();artGeneration++;artState('ready');state.activity=null;syncBookTitle();updateCountRooms();state.selected=null;const header=app.querySelector('.topbar');header.append($('sound'),$('music-toggle'),$('vibration-toggle'));app.dataset.view='home';placeGameTools();parentAgeControls();setChooserPage(chooserPage);$('home-view').hidden=false;$('activity-view').hidden=true;$('again').hidden=true;$('show-me').hidden=true;$('bubble-tracker').hidden=true;$('item-progress-strip').hidden=true;progress(0,0);hint('Choose a picture. I’ll play with you!');}
   function levelControls(){document.querySelectorAll('[data-level]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.level)===state.level)));}
-  function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=profile().brushSize;levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
-  function startActivity(id,paintMode=false){setChooserPage(['glossy','machines'].includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));$('game-mid-controls').insertBefore($('fullscreen'),playSettings);state.activity=id;state.paintMode=paintMode;app.dataset.view=id;$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
-  function resetRound(){
+  function setLevel(level,reset=true){cancelGesture();const changed=state.level!==level;state.level=level;if(changed)state.brushSize=presets[profile().brushSize];levelControls();save();document.querySelector('[data-activity="brush"] .card-art').innerHTML=preview('brush');if(reset&&state.activity)resetRound();else if(reset)hint(level===2?'Medium level: choose a picture and play together!':level===1?'Easy level: fewer, bigger things to try.':'Challenge level: a few more things to discover.');}
+  function startActivity(id,paintMode=false,showWhiteBoard=false){
+    id=activityForAge(id);
+    if(!activityAvailable(id))return;
+    whiteBoardSelected=showWhiteBoard;setChooserPage(extraBooks.includes(id)?1:0);closeAgeMenu();playSettings.open=false;$('play-settings-panel').append($('sound'),$('music-toggle'),$('vibration-toggle'));state.activity=id;state.paintMode=paintMode;app.dataset.view=id;placeGameTools();syncBookTitle();$('home-view').hidden=true;$('activity-view').hidden=false;$('again').hidden=false;$('show-me').hidden=false;$('activity-name').textContent=activities[id].title;$('step-note').textContent=activities[id].note;resetRound();}
+  function resetRound({nextPairSet=false}={}){
     roundSerial++;
     clearTimeout(slideAdvanceTimer);slideDoorAnimating=false;cancelCountAdvance();$('art-reward').hidden=true;stopBubbles();cancelGesture();clearEffects();state.done=false;state.selected=null;state.strokes=[];
     $('play-levels').hidden=true;$('abacus-stage').hidden=state.activity!=='abacus';
@@ -473,16 +1386,86 @@
     scene.parentElement.classList.toggle('bubble-mat',state.activity==='bubbles');scene.setAttribute('viewBox','0 0 1000 440');
     $('brush-modes').hidden=state.activity!=='brush';$('paint-tools').hidden=state.activity!=='brush';
     $('art-tools').hidden=state.activity!=='brush';
-    if(!['glossy','machines'].includes(state.activity))glossy.leave();
+    if(state.activity!=='glossy')glossy.leave();if(state.activity!=='machines')robots.leave();
+    if(state.activity!=='neuro')neuroGym.leave();
+    if(state.activity!=='jump')monkeyClimb.leave();
+    if(state.activity!=='ducks')duckPond?.leave();
+    if(state.activity!=='puppies')puppyParade?.leave();
+    if(state.activity!=='elephants')elephantTrail?.leave();
     if(state.activity==='puzzle')picturePuzzle.start(state.age);else picturePuzzle.leave();
     state.erase=false;updateArtTools();
     scene.setAttribute('aria-label','Play area');
     if(state.activity==='brush'){if(brushAge!==state.age){brushAge=state.age;brushIndex=0;brushFinished.clear();}$('activity-name').textContent=`Little art studio · ${artPicture().name[0].toUpperCase()+artPicture().name.slice(1)} · ${brushIndex+1}/${brushCount()}`;}
+    updateWhiteBoard();
+    updateCountRooms();
+    $('again').hidden=false;
+    $('show-me').hidden=false;
     updateBrushThumbnails();
     $('clean-mode').setAttribute('aria-pressed',String(!state.paintMode));$('paint-mode').setAttribute('aria-pressed',String(state.paintMode));
     scene.style.background='transparent';
-    if(state.activity==='glossy'||state.activity==='machines'){scene.replaceChildren();glossy.start(state.age,state.level,state.activity==='machines'?'machines':'blocks');}
-    else if(state.activity==='abacus'){if(state.age===5){state.abacusRows=abacusColors.map(()=>Array(10).fill(false));state.abacusSelectedRow=0;renderAbacus();}else resetCountAdventure();}
+    comingPage.hidden=state.activity!=='coming';
+    if(state.activity==='coming'){
+      scene.replaceChildren();
+      $('item-progress-strip').hidden=true;
+      $('again').hidden=true;
+      $('show-me').hidden=true;
+      hint('');
+      progress(0,0);
+      artGeneration++;
+      artState('ready');
+      updateGameNavigation();
+      return;
+    }
+    if(onCookies()){
+      openCookies(true);
+      updateGameNavigation();
+      return;
+    }
+    if(onWhiteBoard()){
+      $('activity-name').textContent='White Board';
+      scene.replaceChildren();
+      progress(0,0);
+      artGeneration++;
+      artState('ready');
+      hint('Write or draw anywhere on the White Board.');
+      updateGameNavigation();
+      return;
+    }
+    if(habitatViews.includes(state.activity)){
+      scene.replaceChildren();
+      $('item-progress-strip').hidden=true;
+      progress(0,0);
+      hint(activities[state.activity].hint);
+      artGeneration++;
+      artState('ready');
+      const room=habitatRooms[state.activity];
+      room.start();
+      updateGameNavigation();
+      return;
+    }
+    if(state.activity==='jump'){
+      scene.replaceChildren();
+      $('item-progress-strip').hidden=true;
+      progress(0,0);
+      artGeneration++;
+      artState('ready');
+      monkeyClimb.start(state.age);
+      updateGameNavigation();
+      return;
+    }
+    if(state.activity==='neuro'){
+      scene.replaceChildren();
+      $('item-progress-strip').hidden=true;
+      progress(0,0);
+      artGeneration++;
+      artState('ready');
+      neuroGym.start(state.age,nextPairSet);
+      updateGameNavigation();
+      return;
+    }
+    if(state.activity==='machines'){scene.replaceChildren();robots.start(state.age);}
+    else if(state.activity==='glossy'){scene.replaceChildren();glossy.start(state.age,state.level,'blocks');}
+    else if(state.activity==='abacus'){if(state.age===5)resetAbacus();else resetCountAdventure();}
     else if(state.activity==='drag'){
       if(shapeAge!==state.age){shapeAge=state.age;shapeRound=0;shapeCompleted=0;}
       const pool=shapes.slice(0,shapeLevelLimits[state.age]||4);
@@ -503,7 +1486,7 @@
       const points=artPicture().dirt;
       state.dirt=points.map(([x,y],i)=>({id:i,x,y,r:state.level===3?22:29,health:profile().dirtHealth,max:profile().dirtHealth}));renderClean();
     }
-    if(state.activity!=='abacus')hint(state.activity==='brush'?(state.paintMode?`Pick a color and paint inside the ${artPicture().name}. SaNa will cheer you on!`:`Brush the muddy ${artPicture().name}. Give it a gentle wash.`):activities[state.activity].hint);
+    if(state.activity!=='abacus')hint(state.activity==='brush'?(state.paintMode?paintHint():`Brush the muddy ${artPicture().name}. Give it a gentle wash.`):activities[state.activity].hint);
     updateGameNavigation();
     if(state.activity==='abacus'&&state.age===5)abacusHint();
     if(state.activity==='bubbles')hint(state.bubbleMode==='plain'?'Tap the rising bubbles. Splash, pop! They keep coming.':'Pop a bubble to color its matching item above. Find them all!');
@@ -688,8 +1671,13 @@
   function abacusBeadPoint(row,index,g=abacusGeometry()){const count=abacusCount(row);return {x:index>=10-count?g.end-(9-index)*g.pitch:g.start+index*g.pitch,y:abacusY(row)};}
   function abacusLabel(row,count){return `${count} ${abacusWords[count]} ${abacusColors[row][0]}`;}
   /** Build the scene only on entry, reset or resize. Ordinary slides retain every bead node. */
+  function resetAbacus(){
+    state.abacusRows=abacusColors.map(()=>Array(10).fill(false));
+    state.abacusSelectedRow=0;
+    renderAbacus();
+  }
   function renderAbacus(){
-    if(state.activity!=='abacus'||!state.abacusRows)return;
+    if(state.activity!=='abacus'||!state.abacusRows||onCookies())return;
     const g=abacusGeometry(),active=activeAbacusRow(),scale=600/Math.max(1,scene.clientHeight),font=Math.min(42,Math.max(20,14*scale));
     state.abacusSize=`${scene.clientWidth}/${scene.clientHeight}`;scene.setAttribute('viewBox',`0 0 ${g.width} 600`);scene.setAttribute('aria-label','Freely count abacus beads, rainbow and circle');
     const right=g.left+16,rw=g.width-right-12,radius=Math.min(204,rw*.32),cx=right+radius+6,base=214,circleR=Math.min(96,rw*.16),circleX=g.width-circleR-18,circleY=108,band=radius/10;
@@ -740,7 +1728,7 @@
     if(count!==pointer.preview){pointer.preview=count;if(state.pointer===pointer&&!pointer.feedbackFrame)pointer.feedbackFrame=requestAnimationFrame(()=>{pointer.feedbackFrame=0;if(state.pointer===pointer)updateAbacusFeedback(pointer.row,pointer.preview);});}
   }
   new ResizeObserver(()=>refreshSceneTextTabs()).observe(scene);
-  new ResizeObserver(()=>{if(state.activity==='abacus'&&state.age===5&&state.abacusSize!==`${scene.clientWidth}/${scene.clientHeight}`){cancelGesture();renderAbacus();}}).observe(scene);
+  new ResizeObserver(()=>{if(state.activity==='abacus'&&state.age===5&&!onCookies()&&state.abacusSize!==`${scene.clientWidth}/${scene.clientHeight}`){cancelGesture();renderAbacus();}}).observe(scene);
   new ResizeObserver(()=>{if(state.activity==='abacus'&&state.age===4&&state.trainSize!==`${scene.clientWidth}/${scene.clientHeight}`){stopDemo();cancelGesture();renderCountAdventure();}}).observe(scene);
   function shadeColor(hex,amount){
     return '#'+[1,3,5].map(i=>{const value=parseInt(hex.slice(i,i+2),16);return Math.round(amount>0?value+(255-value)*amount:value*(1+amount)).toString(16).padStart(2,'0');}).join('');
@@ -764,19 +1752,24 @@
       if(gradients.size)svg.prepend(defs);svg.dataset.glossyThumb='true';
     }
   }
-  // Shared, game-specific progress strip. Never moves to a side in immersive mode.
+  // Shared progress strip for each game.
   function showItemStrip(items){
     const strip=$('item-progress-strip');if(!strip)return;
+    delete strip.dataset.boardChoices;
+    strip.removeAttribute('data-board-blank');
     strip.setAttribute('aria-label','Available items and completion status');
     strip.hidden=!state.activity||!items.length;
     if(strip.hidden){strip.innerHTML='';return;}
 
     // Every item gets a column in the fitted row, including the Demo copy.
     strip.style.setProperty('--thumb-count',String(items.length));
-    strip.innerHTML=items.map(({label,icon='',current=false,done=false,later=false},i)=>{
+    strip.innerHTML=items.map(({label,icon='',current=false,done=false,later=false,brushChoice,bubbleToken,popColor})=>{
       const safe=String(label).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-      if(state.activity==='brush')return `<button type="button" class="item-chip brush-choice ${current?'is-current':''} ${done?'is-done':''}" data-brush-choice="${i}" aria-label="Select ${safe} drawing${done?', completed':''}" aria-pressed="${current}" title="Tap to draw ${safe}">${icon||safe}</button>`;
-      return `<span class="item-chip ${current?'is-current':''} ${done?'is-done':''} ${later?'is-later':''}" role="listitem" aria-label="${safe} ${done?'completed':current?'current':later?'later level':'available'}" title="${safe}">${icon||safe}</span>`;
+      if(brushChoice==='white-board')return `<button type="button" class="item-chip brush-choice white-board-choice ${current?'is-current':''}" data-brush-choice="white-board" aria-pressed="${current}">White Board ${current?'ON':'OFF'}</button>`;
+      if(state.activity==='brush')return `<button type="button" class="item-chip brush-choice ${current?'is-current':''} ${done?'is-done':''}" data-brush-choice="${brushChoice}" aria-label="Select ${safe} drawing${done?', completed':''}" aria-pressed="${current}" title="Tap to draw ${safe}">${icon||safe}</button>`;
+      const bubbleMark=bubbleToken?` data-bubble-chip="${safe}"`:'';
+      const bubbleColor=popColor?` style="--bubble-pop-color:${popColor}"`:'';
+      return `<span${bubbleMark}${bubbleColor} class="item-chip ${current?'is-current':''} ${done?'is-done':''} ${later?'is-later':''}" role="listitem" aria-label="${safe} ${done?'completed':current?'current':later?'later level':'available'}" title="${safe}">${icon||safe}</span>`;
     }).join('');
     glossThumbnails(strip);
     strip.scrollLeft=0;
@@ -784,19 +1777,38 @@
   }
   // The shared visible strip replaces the hidden legacy brush thumbnail row.
   // Handle manual choice in both Brush Clean and Finger Paint modes.
-  $('item-progress-strip').addEventListener('click',event=>{
+  function handleBrushChoice(event){
+    if(state.activity!=='brush')return;
+    const guideButton=event.target.closest('[data-board-guide]');
+    if(guideButton&&onWhiteBoard()){
+      chooseBoardGuide(guideButton.dataset.boardGuide);
+      return;
+    }
     const button=event.target.closest('[data-brush-choice]');
-    if(!button||state.activity!=='brush')return;
+    if(!button)return;
+    if(button.dataset.brushChoice==='white-board'){
+      if(!whiteBoardSelected)previousBrushPaintMode=state.paintMode;
+      whiteBoardSelected=!whiteBoardSelected;
+      state.paintMode=whiteBoardSelected||previousBrushPaintMode;
+      resetRound();
+      if(event.detail===0)app.querySelector('.white-board-choice')?.focus({preventScroll:true});
+      return;
+    }
     const index=Number(button.dataset.brushChoice);
     if(!Number.isInteger(index)||index<0||index>=brushCount())return;
+    whiteBoardSelected=false;
     brushIndex=index;
     resetRound();
     hint(`Selected ${artPicture().name}. ${state.paintMode?'Choose a color and paint inside the lines!':'Brush away the dirt to reveal the colors!'}`);
     popObject($('item-progress-strip').querySelector(`[data-brush-choice="${index}"]`),'drawing');
-  });
+  }
+  boardStrip.addEventListener('click',handleBrushChoice);
+  boardToolbar.addEventListener('click',handleBrushChoice);
   function updateGameItemStrip(){
+    if(onCookies())return;
     if(state.activity==='puzzle'){picturePuzzle.syncStrip();return;}
     if(objectFeedback)return;
+    if(onWhiteBoard()){showBoardChoices();return;}
     if(state.activity==='drag'){
       const limit=shapeLevelLimits[state.age]||4;
       showItemStrip(shapes.slice(0,limit).map((shape,i)=>({label:shape.id,icon:`<svg viewBox="-68 -68 136 136" aria-hidden="true">${primitive(shape.id,shape.color,'#274b44')}</svg>`,later:i>=limit,done:!!state.shapes?.find(x=>x.id===shape.id&&x.placed),current:state.selected===shape.id})));
@@ -804,10 +1816,13 @@
       if(state.bubbleMode==='plain'){
         showItemStrip(Array.from({length:plainGoal()},(_,i)=>({label:`Pop ${i+1}`,icon:String(i+1),done:i<state.bubblePops,current:i===state.bubblePops&&!state.done})));
       }else{
-        const tokens=bubbleItems();showItemStrip(tokens.map(token=>({label:String(token),done:state.bubbleHits.has(token),current:!state.bubbleHits.has(token)&&token===tokens.find(t=>!state.bubbleHits.has(t)),icon:state.bubbleMode==='shapes'?`<svg viewBox="-68 -68 136 136" aria-hidden="true">${primitive(token,shapeById(token)?.color||'#ffcf64','#274b44')}</svg>`:''})));
+        const tokens=bubbleItems();showItemStrip(tokens.map(token=>({label:String(token),bubbleToken:token,popColor:state.bubbleHits.get(token),done:state.bubbleHits.has(token),current:!state.bubbleHits.has(token)&&token===tokens.find(t=>!state.bubbleHits.has(t)),icon:state.bubbleMode==='shapes'?`<svg viewBox="-68 -68 136 136" aria-hidden="true">${primitive(token,shapeById(token)?.color||'#ffcf64','#274b44')}</svg>`:''})));
       }
     }else if(state.activity==='brush'){
-      showItemStrip(brushPictures.slice(0,brushCount()).map(([name,region],i)=>({label:name,icon:`<svg viewBox="250 55 500 345" aria-hidden="true"><g fill="${brushThumbColor(name)}" stroke="#45675d" stroke-width="10">${region}</g></svg>`,current:i===brushIndex,done:brushFinished.has(i)})));
+      const items=brushPictures.slice(0,brushCount()).map(([name,region],i)=>({label:name,icon:`<svg viewBox="250 55 500 345" aria-hidden="true"><g fill="${brushThumbColor(name)}" stroke="#45675d" stroke-width="10">${region}</g></svg>`,current:!onWhiteBoard()&&i===brushIndex,done:brushFinished.has(i),brushChoice:i}));
+      $('item-progress-strip').style.setProperty('--brush-side-count',String(items.length/2));
+      items.splice(items.length/2,0,{label:'White Board',current:onWhiteBoard(),brushChoice:'white-board'});
+      showItemStrip(items);
     }else if(state.activity==='slide'){
       showItemStrip(slideObjects.slice(0,slideTotal()).map(([name,emoji],i)=>({label:`Room ${i+1}: ${name}`,icon:`<span class="item-emoji">${emoji}</span><small class="item-index">${i+1}</small>`,current:i===state.slideIndex,done:i<state.slideIndex||(i===state.slideIndex&&state.slideRevealed)})));
     }else if(state.activity==='abacus'&&state.age!==5){
@@ -839,7 +1854,7 @@
     scene.innerHTML=`<rect x="0" y="0" width="1000" height="76" fill="#f7e9d2"/>${board}`+
       state.shapes.map(shape=>`<g class="target" ${shape.placed?`data-pocket-filled="${shape.id}" role="img" aria-label="${shape.id} fitted into its pocket"`:`data-target="${shape.id}" role="button" tabindex="0" aria-label="${shape.id} shadow"`} transform="translate(${shape.tx} ${shape.ty})">
       <g>${shape.placed?glossyShape(shape.id,shape.color):primitive(shape.id,'#271d19',shape.color)}</g>
-      <text y="86" text-anchor="middle" fill="#163d33" font-size="28" font-weight="900" paint-order="stroke" stroke="#fff9e8" stroke-width="4" font-family="inherit">${shape.id.toUpperCase()}</text></g>`).join('')+
+      <text y="86" text-anchor="middle" fill="#163d33" font-size="28" font-weight="750" paint-order="stroke" stroke="#fff9e8" stroke-width="2" font-family="inherit">${shape.id.toUpperCase()}</text></g>`).join('')+
       state.shapes.filter(shape=>!shape.placed).map(shape=>`<g data-piece="${shape.id}" role="button" tabindex="0" aria-label="${shape.id} shape" class="piece ${state.selected===shape.id?'selected':''}" transform="translate(${shape.x} ${shape.y})">
       ${glossyShape(shape.id,shape.color)}</g>`).join('');
     progress(shapeCompleted+done,pool.length);updateGameItemStrip();prepareSceneArt();
@@ -887,7 +1902,7 @@
     $('bubble-full-set').hidden=state.age===null;$('bubble-full-set').setAttribute('aria-pressed',String(state.bubbleSet==='full'));
   }
   function fitBubbleField(){
-    if(!app.classList.contains('immersive'))state.bubbleNormalHeight=Math.max(1,scene.clientHeight);
+    state.bubbleNormalHeight=Math.max(1,scene.clientHeight);
     const width=Math.max(1,440*scene.clientWidth/Math.max(1,scene.clientHeight));
     if(Math.abs(width-state.bubbleWidth)>.5){
       state.bubbleWidth=width;
@@ -907,7 +1922,7 @@
     const height=Math.max(1,scene.clientHeight),scale=(state.bubbleNormalHeight||height)/height;
     const desired=bubbleDiameters[selectedBubbleSize()]*220/height;
     // SVG units grow on expansion. Scale the cap back so the visible diameter
-    // stays the same; extra fullscreen space supplies more rows, not larger bodies.
+    // stays the same; extra playroom space supplies more rows, not larger bodies.
     return Math.max(2,Math.min(({small:50,medium:66,large:84})[selectedBubbleSize()]*scale*1.2,desired*1.2,state.bubbleWidth*.44));
   }
   function bubbleLayout(){
@@ -983,7 +1998,7 @@
   function bubbleTick(now){
     if(state.activity!=='bubbles'||document.hidden){bubbleFrame=null;return;}
     bubbleFrame=requestAnimationFrame(bubbleTick);
-    if(demoActive){lastBubbleTime=now;return;}
+    if(demoActive||app.hasAttribute('data-screen-export-open')){lastBubbleTime=now;return;}
     const elapsed=lastBubbleTime?Math.min(.05,(now-lastBubbleTime)/1000):0;lastBubbleTime=now;
     fitBubbleField();
     for(const bubble of state.bubbles){
@@ -1015,7 +2030,7 @@
   }
   function finishBubblePop(bubble){
     const focused=document.activeElement===bubble.element;
-    const splash=document.createElementNS('http://www.w3.org/2000/svg','g');splash.dataset.splash='';splash.setAttribute('transform',`translate(${bubble.x} ${bubble.y})`);splash.setAttribute('fill',bubble.color);
+    const splash=document.createElementNS('http://www.w3.org/2000/svg','g');splash.dataset.splash=String(bubble.id);splash.setAttribute('transform',`translate(${bubble.x} ${bubble.y})`);splash.setAttribute('fill',bubble.color);
     splash.innerHTML=Array.from({length:8},()=>'<circle r="9"/>').join('');$('splash-layer').appendChild(splash);
     state.bubbleEffects.push({element:splash,drops:[...splash.children],age:0,radius:bubble.r*.85});
     bubble.element.remove();bubble.element=null;bubble.wait=.05;state.bubblePops++;state.bubbleRecent=[...state.bubbleRecent.slice(-7),bubble.color];
@@ -1103,16 +2118,23 @@
   function renderPaint(){
     scene.setAttribute('aria-label',`Paint the ${artPicture().name}`);
     scene.innerHTML=`<defs><clipPath id="picture-clip">${artPicture().region}</clipPath></defs><g data-art-picture=""><g fill="#fffaf0">${artPicture().region}</g><g id="strokes" clip-path="url(#picture-clip)"></g><g pointer-events="none">${pictureArt(true)}</g></g>`;
+    const gradient=$('white-board-rainbow-ink').cloneNode(true);
+    gradient.id='picture-rainbow-ink';
+    scene.querySelector('defs').append(gradient);
     state.coverage=[];
     for(let y=65;y<397;y+=9)for(let x=255;x<750;x+=9)if(insidePicture({x,y}))state.coverage.push({x,y,painted:false});
     progress(0,5);
   }
   function insidePicture(point){return [...scene.querySelectorAll('#picture-clip > *')].some(shape=>shape.isPointInFill(new DOMPoint(point.x,point.y)));}
   function updateArtTools(){
-    document.querySelectorAll('[data-brush-size]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.brushSize===state.brushSize)));
+    const canPaint=state.activity==='brush'&&state.paintMode;
+    const rainbowActive=canPaint&&rainbowBrush&&!state.erase;
+    rainbowButton.hidden=!canPaint;
+    rainbowButton.setAttribute('aria-pressed',String(rainbowActive));
+    artBrushSize.set(state.brushSize);
     $('erase-paint').hidden=!state.paintMode;$('erase-paint').disabled=!state.paintMode;$('erase-paint').setAttribute('aria-pressed',String(state.paintMode&&state.erase));
     $('paint-tools').setAttribute('aria-label',state.paintMode?'Paint colour':'Brush colour');$('paint-tools').querySelector('.paint-label').textContent=state.paintMode?'Paint colour':'Brush colour';
-    document.querySelectorAll('[data-paint]').forEach((button,i)=>{button.setAttribute('aria-label',`${colorNames[i]} ${state.paintMode?'paint':'brush'}`);button.setAttribute('aria-pressed',String((!state.paintMode||!state.erase)&&button.dataset.paint===(state.paintMode?state.paintColor:state.brushColor)));});
+    document.querySelectorAll('[data-paint]').forEach(button=>{button.setAttribute('aria-label',`${button.dataset.paintName} ${state.paintMode?'paint':'brush'}`);button.setAttribute('aria-pressed',String(!rainbowActive&&(!state.paintMode||!state.erase)&&button.dataset.paint===(state.paintMode?state.paintColor:state.brushColor)));});
   }
   function strokePath(color,width){
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -1121,7 +2143,7 @@
   }
   function beginPaint(point,id){
     if(!insidePicture(point))return null;
-    const width=brushWidths[state.brushSize],paths=[];
+    const width=svgBrushWidth(brushWidths,scene),paths=[];
     if(state.erase){
       for(const stroke of state.strokes){const path=strokePath('black',width);$(stroke.dataset.mask).appendChild(path);paths.push(path);}
     }else{
@@ -1130,7 +2152,8 @@
       mask.innerHTML='<rect width="1000" height="440" fill="white"/>';scene.querySelector('defs').appendChild(mask);
       // Give WebKit a full picture bounding box so masks retain round stroke caps.
       const layer=document.createElementNS('http://www.w3.org/2000/svg','g');layer.setAttribute('mask',`url(#${maskId})`);layer.innerHTML='<rect width="1000" height="440" fill="none"/>';
-      const path=strokePath(state.paintColor,width);path.dataset.stroke='';path.dataset.mask=maskId;layer.appendChild(path);$('strokes').appendChild(layer);state.strokes.push(path);paths.push(path);
+      const color=rainbowBrush?'url(#picture-rainbow-ink)':state.paintColor;
+      const path=strokePath(color,width);path.dataset.stroke='';path.dataset.mask=maskId;layer.appendChild(path);$('strokes').appendChild(layer);state.strokes.push(path);paths.push(path);
     }
     const pointer={id,kind:'paint',paths,d:`M${point.x.toFixed(1)} ${point.y.toFixed(1)}l.1 .1`,last:point,width,erase:state.erase};
     paths.forEach(path=>path.setAttribute('d',pointer.d));paintCoverage(pointer,point);return pointer;
@@ -1148,7 +2171,7 @@
   }
   function brushAt(point,distance){
     if(state.done)return;
-    const radius={small:20,medium:43,large:64}[state.brushSize];
+    const radius=interpolate(state.brushSize,[6,20,43,64]);
     for(const dirt of state.dirt){
       if(dirt.health<=0||Math.hypot(point.x-dirt.x,point.y-dirt.y)>dirt.r+radius)continue;
       dirt.health=Math.max(0,dirt.health-(distance===0?.2:.3+Math.min(distance,20)/28));
@@ -1162,7 +2185,7 @@
   function brushCursor(point){
     let cursor=scene.querySelector('#brush-cursor');
     if(!cursor){cursor=document.createElementNS('http://www.w3.org/2000/svg','g');cursor.id='brush-cursor';cursor.style.pointerEvents='none';cursor.innerHTML=`<circle r="39" fill="${state.brushColor}" opacity=".22"/><g transform="translate(28 10) rotate(25)"><rect data-brush-handle="" x="-8" y="-50" width="16" height="58" rx="8" fill="${state.brushColor}"/><rect x="-23" y="0" width="46" height="34" rx="7" fill="${shadeColor(state.brushColor,.55)}" stroke="${shadeColor(state.brushColor,-.2)}" stroke-width="3"/><path d="M-12 23V34M0 23V34M12 23V34" stroke="${shadeColor(state.brushColor,-.3)}" stroke-width="3"/></g>`;scene.appendChild(cursor);}
-    cursor.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${{small:.6,medium:1,large:1.4}[state.brushSize]})`);
+    cursor.setAttribute('transform',`translate(${point.x} ${point.y}) scale(${interpolate(state.brushSize,[.24,.6,1,1.4])})`);
   }
   function localPoint(event){const matrix=scene.getScreenCTM();if(!matrix)return null;return new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());}
   function hitBubble(point,id){const candidates=state.bubbles.filter(b=>b.element&&!b.popping&&Math.hypot(point.x-b.x,point.y-b.y)<b.r+8);const bubble=candidates.find(b=>String(b.id)===id)||candidates.toSorted((a,b)=>Math.hypot(point.x-a.x,point.y-a.y)-Math.hypot(point.x-b.x,point.y-b.y))[0];if(bubble)popBubble(bubble);}
@@ -1204,8 +2227,20 @@
     }
     event.preventDefault();try{scene.setPointerCapture(event.pointerId);}catch{/* Pointer capture is optional on older browsers. */}
   }
+  function extendPaint(pointer,event){
+    const samples=event.getCoalescedEvents?.();
+    for(const sample of samples?.length?samples:[event]){
+      const point=localPoint(sample);
+      if(!point)continue;
+      pointer.d+=` L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;
+      paintCoverage(pointer,point);
+      pointer.last=point;
+    }
+    pointer.paths.forEach(path=>path.setAttribute('d',pointer.d));
+  }
   function pointerMove(event){
     const pointer=state.pointer;if(!pointer||event.pointerId!==pointer.id)return;
+    if(pointer.kind==='paint'){event.preventDefault();extendPaint(pointer,event);return;}
     const point=pointer.kind==='abacus'?new DOMPoint(event.clientX,event.clientY).matrixTransform(pointer.matrix):localPoint(event);if(!point)return;event.preventDefault();
     if(pointer.kind==='count-fruit'){
       pointer.node.setAttribute('transform',`${pointer.origin} translate(${point.x-pointer.start.x} ${point.y-pointer.start.y})`);
@@ -1215,15 +2250,14 @@
       scene.querySelector(`[data-piece="${pointer.shape.id}"]`)?.setAttribute('transform',`translate(${pointer.x} ${pointer.y})`);
     }else if(pointer.kind==='bubble')hitBubble(point);
     else if(pointer.kind==='slide'){pointer.lastX=point.x;}
-    else if(pointer.kind==='paint'){
-      pointer.d+=` L${point.x.toFixed(1)} ${point.y.toFixed(1)}`;pointer.paths.forEach(path=>path.setAttribute('d',pointer.d));paintCoverage(pointer,point);pointer.last=point;
-    }else{
+    else{
       const distance=Math.hypot(point.x-pointer.last.x,point.y-pointer.last.y);if(distance>.5){brushAt(point,distance);pointer.last=point;}brushCursor(point);
     }
   }
   function pointerUp(event){
     const pointer=state.pointer;if(!pointer||pointer.id!==event.pointerId)return;
     if(pointer.kind==='abacus')cancelAnimationFrame(pointer.feedbackFrame);
+    if(pointer.kind==='paint')extendPaint(pointer,event);
     releaseHeldObject();
     state.pointer=null;
     try{if(scene.hasPointerCapture(event.pointerId))scene.releasePointerCapture(event.pointerId);}catch{/* Already released. */}
@@ -1239,63 +2273,126 @@
       const distance=Math.hypot(pointer.x-pointer.shape.tx,pointer.y-pointer.shape.ty);
       if(distance<profile().snapDistance)matchShape(pointer.shape.id);
       else{renderDrag();hint('This shape has a little home. Try its matching shadow.');}
-    }else if(pointer.kind==='paint'&&!state.done)hint(pointer.erase?'All tidy! Choose a color to paint again.':`Lovely colors! Keep coloring the ${artPicture().name}. SaNa is watching!`);
+    }else if(pointer.kind==='paint'&&!state.done)hint(pointer.erase?'Choose a color to paint again.':paintHint());
     scene.querySelector('#brush-cursor')?.remove();
   }
-  // v0.99: haptics are independent of sound, bounded, and rate-limited.
-  let lastHaptic=0,lastSlideHaptic=0,lastHapticPoint=null,feedbackPointerId=null;
-  let hapticAvailable=typeof navigator.vibrate==='function',touchWaves=true;
-  try{const savedWaves=localStorage.getItem('sanaTouchWavesV1');if(savedWaves!==null)touchWaves=savedWaves==='true';}catch{/* Touch waves stay available for this visit. */}
+  const feedbackKey='sanaTouchFeedbackV2';
+  const hasVibration=typeof navigator.vibrate==='function';
+  let lastHaptic=-Infinity,lastFeedbackWave=-Infinity,lastFeedbackPoint=null,feedbackPointer=null;
+  try{
+    const oldVibration=localStorage.getItem('sanaHapticsV1');
+    const oldWaves=localStorage.getItem('sanaTouchWavesV1');
+    const saved=localStorage.getItem(feedbackKey)??(hasVibration?oldVibration??oldWaves:oldWaves??oldVibration);
+    if(saved!==null)state.haptics=saved==='true';
+  }catch{/* Keep the default when storage is unavailable. */}
   function haptic(duration=30,spacing=95){
-    if(!state.haptics||!hapticAvailable||document.hidden)return false;
-    const now=performance.now();if(now-lastHaptic<spacing)return;
-    lastHaptic=now;
-    try{if(navigator.vibrate(Math.min(55,Math.max(12,duration)))===false){hapticAvailable=false;updateHapticButton();return false;}return true;}catch{hapticAvailable=false;updateHapticButton();return false;}
+    if(!state.haptics||!hasVibration||document.hidden)return false;
+    const now=performance.now();
+    if(now-lastHaptic<spacing)return true;
+    try{
+      if(!navigator.vibrate(Math.min(55,Math.max(12,duration))))return false;
+      lastHaptic=now;
+      return true;
+    }catch{return false;}
   }
-  function showTouchWave(event){
-    if(!touchWaves||document.hidden)return;
-    const wave=document.createElement('span');wave.className='sana-touch-wave';wave.style.left=`${event.clientX}px`;wave.style.top=`${event.clientY}px`;
-    touchFeedbackLayer.append(wave);wave.addEventListener('animationend',()=>wave.remove(),{once:true});
+  function showTouchWave(point){
+    if(!state.haptics||document.hidden)return;
+    lastFeedbackWave=performance.now();
+    const wave=document.createElement('span');
+    wave.className='sana-touch-wave';
+    wave.style.left=point.x+'px';
+    wave.style.top=point.y+'px';
+    touchFeedbackLayer.append(wave);
+    wave.addEventListener('animationend',()=>wave.remove(),{once:true});
     while(touchFeedbackLayer.childElementCount>4)touchFeedbackLayer.firstElementChild?.remove();
   }
-  function updateHapticButton(){
-    const button=$('vibration-toggle');
-    button.hidden=false;
-    if(!hapticAvailable){button.setAttribute('aria-pressed',String(touchWaves));button.setAttribute('aria-label',`Vibration unavailable. Touch wave ${touchWaves?'on':'off'}. Tap to turn touch waves ${touchWaves?'off':'on'}`);button.title=`Touch wave ${touchWaves?'ON':'OFF'} · sound button enables chirps`;button.textContent=touchWaves?'◉':'○';return;}
-    button.setAttribute('aria-pressed',String(state.haptics));
-    button.setAttribute('aria-label',state.haptics?'Vibration on. Tap to turn off':'Vibration off. Tap to turn on');
-    button.title=state.haptics?'Vibration ON':'Vibration OFF';
-    button.textContent=state.haptics?'▥':'▤';
+  function updateHapticButtons(){
+    for(const button of [$('vibration-toggle'),boardHaptics]){
+      button.setAttribute('aria-pressed',String(state.haptics));
+      button.title='Touch feedback '+(state.haptics?'on':'off');
+    }
   }
   $('vibration-toggle').addEventListener('click',()=>{
-    if(!hapticAvailable){touchWaves=!touchWaves;try{localStorage.setItem('sanaTouchWavesV1',String(touchWaves));}catch{/* Keep the fallback preference for this visit. */}updateHapticButton();return;}
     state.haptics=!state.haptics;
-    try{localStorage.setItem('sanaHapticsV1',String(state.haptics));}catch{}
-    updateHapticButton();
-    if(state.haptics)haptic(45,0);else try{navigator.vibrate?.(0);}catch{}
+    try{if(!window.SaNaTour?.isSample)localStorage.setItem(feedbackKey,String(state.haptics));}catch{}
+    updateHapticButtons();
+    if(state.haptics)haptic(30,90);
+    else{
+      touchFeedbackLayer.replaceChildren();
+      if(hasVibration)try{navigator.vibrate(0);}catch{}
+    }
   });
-  try{const setting=localStorage.getItem('sanaHapticsV1');if(setting!==null)state.haptics=setting==='true';}catch{}
-  updateHapticButton();
-  app.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary||!['touch','pen'].includes(event.pointerType))return;
-    const target=event.target instanceof Element?event.target:null;
-    if(!target?.closest('button,a[href],summary,input,select,[role="button"],[role="radio"],[role="slider"],#scene,#glossy-board,#glossy-store,[data-glossy-item],[data-puzzle-tile]'))return;
-    feedbackPointerId=event.pointerId;
-    lastHapticPoint={x:event.clientX,y:event.clientY};
-    haptic(38,90);
-    showTouchWave(event);
-    if(state.sound)tone(520);
-  },true);
-  app.addEventListener('pointermove',event=>{
-    if(event.pointerId!==feedbackPointerId||!event.isPrimary||!state.haptics||!hapticAvailable)return;
-    const pt={x:event.clientX,y:event.clientY};
-    if(!lastHapticPoint){lastHapticPoint=pt;return;}
-    const moved=Math.hypot(pt.x-lastHapticPoint.x,pt.y-lastHapticPoint.y);
-    if(moved>=15){lastHapticPoint=pt;haptic(25,105);}
-  },true);
-  const finishTouchFeedback=event=>{if(event.pointerId===feedbackPointerId){feedbackPointerId=null;lastHapticPoint=null;}};
-  app.addEventListener('pointerup',finishTouchFeedback,true);app.addEventListener('pointercancel',finishTouchFeedback,true);
-  scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});scene.addEventListener('contextmenu',e=>e.preventDefault());
+  updateHapticButtons();
+  function touchFeedbackPoint(event,frame){
+    if(!frame)return {x:event.clientX,y:event.clientY};
+    const box=frame.getBoundingClientRect();
+    return {x:box.left+event.clientX,y:box.top+event.clientY};
+  }
+  function startTouchFeedback(event,frame){
+    if(!event.isPrimary||event.button!==0)return;
+    const touch=event.pointerType==='touch'||event.pointerType==='pen';
+    feedbackPointer={id:event.pointerId,frame,touch,retry:touch&&hasVibration&&!haptic(38,90)};
+    if(state.haptics){
+      lastFeedbackPoint=touchFeedbackPoint(event,frame);
+      showTouchWave(lastFeedbackPoint);
+    }
+    if(touch)tone(520);
+  }
+  function moveTouchFeedback(event,frame){
+    if(event.pointerId!==feedbackPointer?.id||frame!==feedbackPointer.frame||!lastFeedbackPoint||!state.haptics)return;
+    if(performance.now()-lastFeedbackWave<105)return;
+    const point=touchFeedbackPoint(event,frame);
+    if(Math.hypot(point.x-lastFeedbackPoint.x,point.y-lastFeedbackPoint.y)<18)return;
+    lastFeedbackPoint=point;
+    showTouchWave(point);
+    if(feedbackPointer.touch&&haptic(25,105))feedbackPointer.retry=false;
+  }
+  function finishTouchFeedback(event,frame){
+    if(event.pointerId!==feedbackPointer?.id||frame!==feedbackPointer.frame)return;
+    if(event.type==='pointerup'){
+      // Touch activation may be granted only on release.
+      if(feedbackPointer.retry)haptic(38,90);
+      if(feedbackPointer.touch){
+        if(state.sound&&audio?.state==='suspended')audio.resume().catch(()=>{});
+      }else if(state.sound){
+        // Let the game play its own result sound before offering the tap tone.
+        setTimeout(()=>tone(520),0);
+      }
+    }
+    feedbackPointer=null;
+    lastFeedbackPoint=null;
+  }
+  function listenForTouchFeedback(target,frame=null){
+    target.addEventListener('pointerdown',event=>{
+      if(frame){
+        if(frame!==studioFrame||frame.inert)return;
+      }else{
+        const element=event.target instanceof Element?event.target:null;
+        if(!element||!(app.contains(element)||guideMenu?.contains(element)))return;
+        if(!element.closest('.play-mat,button,a[href],summary,input,select,[role="button"],[role="radio"],[role="slider"]'))return;
+      }
+      startTouchFeedback(event,frame);
+    },true);
+    target.addEventListener('pointermove',event=>moveTouchFeedback(event,frame),true);
+    for(const type of ['pointerup','pointercancel']){
+      target.addEventListener(type,event=>finishTouchFeedback(event,frame),true);
+    }
+  }
+  function connectStudioFeedback(frame){
+    // Pointer events stay inside the same-origin Studio document.
+    const doc=frame.contentDocument;
+    if(!doc)return;
+    listenForTouchFeedback(doc,frame);
+    doc.addEventListener('pointerdown',closeStudioTours,true);
+    doc.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&!event.defaultPrevented&&frame===studioFrame&&!frame.inert&&app.classList.contains('playroom-fit')){
+        event.preventDefault();
+        fitPlayroom(false);
+      }
+    });
+  }
+  listenForTouchFeedback(document);
+  scene.addEventListener('pointerdown',pointerDown);scene.addEventListener('pointermove',pointerMove);scene.addEventListener('pointerup',pointerUp);scene.addEventListener('pointercancel',cancelGesture);scene.addEventListener('lostpointercapture',()=>{if(state.pointer)cancelGesture();});
   scene.addEventListener('keydown',event=>{
     if(!gameReady()||demoActive){event.preventDefault();return;}
     const piece=event.target.closest('[data-piece]'),target=event.target.closest('[data-target]'),bubble=event.target.closest('[data-bubble]'),handle=event.target.closest('[data-slider-handle]');
@@ -1320,7 +2417,14 @@
     guideTimer=setTimeout(()=>{demoResume=null;resolve(token===demoGeneration);},ms);
   });
   function stopDemo(){
+    for(const room of Object.values(habitatRooms))room?.stopDemo();
+    neuroGym.stopDemo();
+    monkeyClimb.stopDemo();
+    closeStudioTours();
     picturePuzzle.stopDemo();
+    cookies.stopDemo();
+    stopBoardDemo();
+    studioFrame.contentWindow?.SaNaStudioDemo?.stop();
     const restoreCountHint=demoActive&&state.activity==='abacus'&&(state.age===2||state.age===3);
     demoGeneration++;demoActive=false;clearTimeout(guideTimer);
     const resume=demoResume;demoResume=null;resume?.(false);
@@ -1370,7 +2474,16 @@
     return{x:left+width/2,y:top+height/2,width,height};
   }
   async function showMe(){
-    if(state.activity==='glossy'||state.activity==='machines'){glossy.demo();return;}
+    if(state.activity==='neuro'){void neuroGym.playDemo();return;}
+    if(state.activity==='jump'){void monkeyClimb.playDemo();return;}
+    if(onCookies()){cookies.demo();return;}
+    if(onWhiteBoard()){
+      if(app.hasAttribute('data-creative-studio'))studioFrame.contentWindow?.SaNaStudioDemo?.toggle();
+      else void playBoardDemo();
+      return;
+    }
+    if(state.activity==='machines'){robots.demo();return;}
+    if(state.activity==='glossy'){glossy.demo();return;}
     if(state.activity==='puzzle'){void picturePuzzle.demo();return;}
     if(!gameReady()||objectFeedback)return;
     if(state.activity==='abacus'&&countHolding)return;
@@ -1538,7 +2651,20 @@
     finally{if(valid()){stopDemo();if(!(activity==='abacus'&&(age===2||age===3)))hint('Your turn! Play the game.');}}
   }
 
-  $('home').addEventListener('click',home);$('again').addEventListener('click',resetRound);$('show-me').addEventListener('click',showMe);
+  $('home').addEventListener('click',home);
+  $('again').addEventListener('click',()=>{
+    if(app.hasAttribute('data-creative-studio'))studioFrame.contentWindow?.SaNaStudioDemo?.newBoard?.();
+    else if(onWhiteBoard())boardClear.click();
+    else resetRound({nextPairSet:true});
+  });
+  $('show-me').addEventListener('click',event=>{
+    if(state.activity==='neuro')void neuroGym.playDemo();
+    else if(state.activity==='jump')void monkeyClimb.playDemo();
+    else if(habitatRooms[state.activity])habitatRooms[state.activity].playDemo();
+    else if(app.hasAttribute('data-creative-studio'))toggleStudioTours();
+    else if(window.SaNaTour?.isSample)void showMe();
+    else window.SaNaTour?.launch(event.currentTarget);
+  });
   document.querySelectorAll('[data-activity]').forEach(button=>button.addEventListener('click',()=>{tone(500);startActivity(button.dataset.activity);}));
   document.querySelectorAll('[data-level]').forEach(button=>button.addEventListener('click',()=>setLevel(Number(button.dataset.level))));
   // Share one settings area so normal phone play has height for several readable rows.
@@ -1548,11 +2674,42 @@
   document.querySelectorAll('[data-bubble-speed]').forEach(button=>button.addEventListener('click',()=>{state.bubbleSpeed=button.dataset.bubbleSpeed;updateBubbleSettings();save();}));
   document.querySelectorAll('[data-bubble-size]').forEach(button=>button.addEventListener('click',()=>{state.bubbleSize=button.dataset.bubbleSize;updateBubbleSettings();fitBubbleField();save();}));
   $('paint-mode').addEventListener('click',()=>{state.paintMode=true;resetRound();});$('clean-mode').addEventListener('click',()=>{state.paintMode=false;resetRound();});
-  document.querySelectorAll('[data-paint]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();if(state.paintMode){state.erase=false;state.paintColor=button.dataset.paint;}else state.brushColor=button.dataset.paint;updateArtTools();tone(620);popObject(button,'paint-color');}));
-  document.querySelectorAll('[data-brush-size]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();state.brushSize=button.dataset.brushSize;updateArtTools();}));
-  $('erase-paint').addEventListener('click',()=>{cancelGesture();state.erase=!state.erase;updateArtTools();hint(state.erase?'Rub over the paint to erase. The picture stays safe.':`Choose a color and paint inside the ${artPicture().name}.`);});
-  function soundButton(){$('sound').setAttribute('aria-pressed',String(state.sound));$('sound').setAttribute('aria-label',state.sound?'All sound on':'All sound off');$('sound').title=state.sound?'Sound on · gentle touch chirps enabled':'Sound off · turn on for gentle touch chirps';$('sound').style.opacity='1';window.dispatchEvent(new CustomEvent('sana-sound-change',{detail:{enabled:state.sound}}));}
-  $('sound').addEventListener('click',()=>{state.sound=!state.sound;save();soundButton();if(state.sound)tone(600);else{demoVoiceCancel?.();if(audio?.state==='running')audio.suspend().catch(()=>{});}});
+  document.querySelectorAll('[data-paint]').forEach(button=>button.addEventListener('click',()=>{if(demoActive)stopDemo();cancelGesture();if(state.paintMode){state.erase=false;state.paintColor=button.dataset.paint;rainbowBrush=false;}else state.brushColor=button.dataset.paint;updateArtTools();tone(620);popObject(button,'paint-color');}));
+  const artBrushSize=brushSize.mount($('art-brush-size'),(size,pen)=>{
+    if(demoActive)stopDemo();
+    stopBoardDemo();
+    cancelGesture();
+    if(pen&&state.erase)$('erase-paint').click();
+    state.brushSize=size;
+    updateArtTools();
+  });
+  $('erase-paint').addEventListener('click',()=>{cancelGesture();state.erase=!state.erase;updateArtTools();hint(onWhiteBoard()?(state.erase?'Rub over your marks to erase.':'Write or draw anywhere on the White Board.'):state.erase?'Rub over your paint to erase.':paintHint());});
+  function soundButton(){$('sound').setAttribute('aria-pressed',String(state.sound));$('sound').setAttribute('aria-label',state.sound?'Game sound on':'Game sound off');$('sound').title=state.sound?'Turn game sound off':'Turn game sound on';$('sound').style.opacity='1';window.dispatchEvent(new CustomEvent('sana-sound-change',{detail:{enabled:state.sound}}));}
+  function setSound(enabled){
+    state.sound=enabled;
+    if(!enabled){
+      stopAppSounds();
+      demoVoiceCancel?.();
+      try{window.speechSynthesis?.cancel();}catch{/* Some browsers disable speech. */}
+    }
+    soundButton();
+  }
+  function readSharedSound(){
+    try{
+      const enabled=JSON.parse(localStorage.getItem('sanaLittleHandsV1')||'null')?.sound===true;
+      if(enabled!==state.sound)setSound(enabled);
+    }catch{/* Keep the current state if settings storage is unavailable. */}
+  }
+  $('sound').addEventListener('click',()=>{
+    setSound(!state.sound);
+    save({soundChanged:true});
+    if(state.sound)tone(600);
+  });
+  window.addEventListener('storage',event=>{
+    if(event.key===null||event.key==='sanaLittleHandsV1')readSharedSound();
+  });
+  window.addEventListener('pageshow',readSharedSound);
+  window.addEventListener('focus',readSharedSound);
   function fitFrame(){
     const visual=window.visualViewport,w=Math.min(visual?.width||innerWidth,innerWidth),h=Math.min(visual?.height||innerHeight,innerHeight);
     if(visual&&Math.abs(visual.scale-1)>.01)return;
@@ -1562,92 +2719,129 @@
     const availableW=Math.max(1,w-left-right),availableH=Math.max(1,h-top-bottom),width=availableW,height=availableH;
     const nextLeft=`${(visual?.offsetLeft||0)+left+availableW/2}px`,nextTop=`${(visual?.offsetTop||0)+top+availableH/2}px`,nextWidth=`${width}px`,nextHeight=`${height}px`;
     if(app.style.left===nextLeft&&app.style.top===nextTop&&app.style.getPropertyValue('--frame-w')===nextWidth&&app.style.getPropertyValue('--frame-h')===nextHeight)return;
-    cancelGesture();app.style.left=nextLeft;app.style.top=nextTop;app.style.setProperty('--frame-w',nextWidth);app.style.setProperty('--frame-h',nextHeight);app.classList.remove('rotated');app.classList.toggle('portrait',width<height);app.classList.toggle('compact',height<530);app.classList.toggle('narrow',width<740);app.classList.toggle('short-play',height<350);
+    cancelGesture();app.style.left=nextLeft;app.style.top=nextTop;app.style.setProperty('--frame-w',nextWidth);app.style.setProperty('--frame-h',nextHeight);app.classList.remove('rotated');app.classList.toggle('portrait',width<height);app.classList.toggle('compact',height<530);app.classList.toggle('narrow',width<740);app.classList.toggle('short-play',height<350);placeGameTools();
   }
   let fitRequest=0,fitSettleTimer=null;
   function scheduleFrameFit(){
     // Native pointer capture must end before any rotation or viewport reflow.
-    cancelGesture();cancelAnimationFrame(fitRequest);clearTimeout(fitSettleTimer);
+    cancelGesture();cookies.cancelDrag();cancelAnimationFrame(fitRequest);clearTimeout(fitSettleTimer);
     fitRequest=requestAnimationFrame(()=>{fitRequest=0;fitFrame();});
     // Orientation and visible viewport dimensions can settle on different frames.
     fitSettleTimer=setTimeout(()=>{fitFrame();fitRequest=requestAnimationFrame(()=>{fitRequest=0;fitFrame();});},180);
   }
-  // Use SaNa's in-page immersive layout without requesting browser fullscreen.
-  // Android/Chrome owns the origin-labelled fullscreen security banner; web apps
-  // cannot customize or suppress it. Installed PWAs already hide browser chrome.
-  let immersiveNoticeTimer=null;
-  function immersiveNotice(){
-    let notice=document.getElementById('sana-immersive-notice');
-    if(!notice){
-      notice=document.createElement('div');notice.id='sana-immersive-notice';
-      notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-      Object.assign(notice.style,{position:'absolute',bottom:'12px',left:'50%',transform:'translateX(-50%)',padding:'6px 12px',borderRadius:'12px',background:'rgba(255,250,220,.93)',color:'#18453c',font:'600 13px system-ui,sans-serif',zIndex:'30',pointerEvents:'none',whiteSpace:'nowrap',maxWidth:'90%',textAlign:'center'});
-      app.appendChild(notice);
-    }
-    notice.textContent='SaNa play mode · Tap × to exit';notice.hidden=false;
-    clearTimeout(immersiveNoticeTimer);
-    immersiveNoticeTimer=setTimeout(()=>{notice.hidden=true;},2200);
-  }
-  async function immersiveMode(active){
-    picturePuzzle.stopDemo();
-    if(demoActive){stopDemo();hint('Your turn! Play the game.');}
-    if(active&&!app.classList.contains('immersive'))normalSceneSize();
-    cancelGesture();app.classList.toggle('immersive',active);
-    placeArtTools(app,active);
-    if(active)app.querySelector('.play-mat').append($('vibration-toggle'));
-    else if(state.activity)$('play-settings-panel').append($('vibration-toggle'));
+  const fitPlayroomButton=$('fit-playroom');
+  const fitActions=$('playroom-fit-actions');
+  const fitLabel=fitPlayroomButton.querySelector('span');
+  const fitIcon=fitPlayroomButton.querySelector('use');
+  function fitPlayroom(active) {
+    if(active&&!state.activity)return;
+    if(active===app.classList.contains('playroom-fit'))return;
+    stopDemo();
+    cancelGesture();
+    cookies.cancelDrag();
+    finishBoardStroke();
     playSettings.open=false;
-    const button=$('fullscreen'),label=active?'Exit fullscreen':'Fullscreen';
-    button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',String(active));button.title=label;
-    button.querySelector('use').setAttribute('href',active?'#exit-fullscreen-icon':'#fullscreen-icon');
-    // Do not call requestFullscreen: it exposes the hosting origin in a browser-owned banner.
-    if(active)immersiveNotice();
-    else{
-      clearTimeout(immersiveNoticeTimer);
-      const notice=document.getElementById('sana-immersive-notice');if(notice)notice.hidden=true;
-      button.focus({preventScroll:true});
-    }
-    fitFrame();
+    app.classList.toggle('playroom-fit',active);
+    placeGameTools();
     refreshSceneTextTabs();
+    const label=active?'Normal view':'Fit playroom';
+    fitLabel.textContent=label;
+    fitPlayroomButton.setAttribute('aria-label',label);
+    fitPlayroomButton.title=label;
+    fitIcon.setAttribute('href',active?'#exit-fullscreen-icon':'#playroom-fit-icon');
+    if(active)fitActions.append(fitPlayroomButton);
+    else $('game-home').after(fitPlayroomButton);
+    fitPlayroomButton.focus({preventScroll:true});
   }
-  const gameSteps=()=>Object.keys(activities).flatMap(activity=>[1].flatMap(level=>(activity==='bubbles'?['plain','numbers','letters','shapes']:activity==='brush'?['clean','paint']:['']).map(mode=>({activity,level,mode}))));
+  fitPlayroomButton.addEventListener('click',()=>fitPlayroom(!app.classList.contains('playroom-fit')));
+  const gameSteps=()=>Object.keys(activities).filter(activityAvailable).flatMap(activity=>[1].flatMap(level=>(activity==='bubbles'?['plain','numbers','letters','shapes']:activity==='brush'?['clean','paint']:['']).map(mode=>({activity,level,mode}))));
   function currentStep(){return gameSteps().findIndex(step=>step.activity===state.activity&&((state.activity==='abacus'&&state.age===null)||step.level===state.level)&&step.mode===(state.activity==='bubbles'?state.bubbleMode:state.activity==='brush'?(state.paintMode?'paint':'clean'):''));}
-  function stepLabel(step){return step?`${activities[step.activity].title} · ${['','Easy','Medium','Challenge'][step.level]}${step.mode?' · '+(bubbleModes[step.mode]?.label||step.mode):''}`:'Games';}
+  function stepLabel(step){if(step?.activity==='coming')return comingSoon;return step?`${activities[step.activity].title} · ${['','Easy','Medium','Challenge'][step.level]}${step.mode?' · '+(bubbleModes[step.mode]?.label||step.mode):''}`:'Games';}
   function updateGameNavigation(){const index=currentStep(),steps=gameSteps();for(const [id,direction] of [['game-back',-1],['game-front',1]]){$(id).title=stepLabel(steps[index+direction]);$(id).setAttribute('aria-description',$(id).title);}}
-  function gameMenu(){immersiveMode(false);home();$('home').focus({preventScroll:true});}
+  function gameMenu(){fitPlayroom(false);home();$('home').focus({preventScroll:true});}
   function stepGame(direction){const next=gameSteps()[currentStep()+direction];if(!next){void gameMenu();return;}setLevel(next.level,false);if(next.activity==='bubbles')state.bubbleMode=next.mode;startActivity(next.activity,next.mode==='paint');}
   $('game-back').addEventListener('click',()=>stepGame(-1));$('game-front').addEventListener('click',()=>stepGame(1));$('game-home').addEventListener('click',gameMenu);
-  // Expand inside the page to keep browser-owned fullscreen notices out of play.
-  $('fullscreen').addEventListener('click',()=>{void immersiveMode(!app.classList.contains('immersive'));});
-  $('exit-play').addEventListener('click',()=>{void immersiveMode(false);});
-  // v1.14: position exit at the actual progress strip's bottom edge,
-  // including after age/game changes, viewport rotation and layout reflow.
-  const exitPlayMat=app.querySelector('.play-mat');
-  const exitStrip=$('item-progress-strip');
-  function alignExitToThumbnails(){
-    if(!exitPlayMat||!exitStrip)return;
-    // offsetTop/offsetHeight are in the UNROTATED playroom coordinate system.
-    // getBoundingClientRect() measures the already-rotated portrait screen,
-    // so subtracting its rectangles placed this button in the wrong corner.
-    const visible=!exitStrip.hidden&&exitStrip.offsetHeight>0;
-    const top=visible?exitStrip.offsetTop+exitStrip.offsetHeight:0;
-    exitPlayMat.style.setProperty('--sana-exit-top',`${Math.max(0,Math.round(top))}px`);
-  }
-  new ResizeObserver(alignExitToThumbnails).observe(exitStrip);
-  new ResizeObserver(alignExitToThumbnails).observe(exitPlayMat);
-  new MutationObserver(alignExitToThumbnails).observe(exitStrip,{attributes:true,attributeFilter:['hidden','class','style']});
-  window.addEventListener('resize',alignExitToThumbnails,{passive:true});
-  requestAnimationFrame(alignExitToThumbnails);
-
-  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&app.classList.contains('immersive')){app.classList.remove('immersive');$('fullscreen').setAttribute('aria-pressed','false');fitFrame();}});
-  document.addEventListener('fullscreenchange',fitFrame);
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&app.classList.contains('immersive'))immersiveMode(false);else if(event.key==='Escape'&&playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}});
+  document.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open]'))return;
+    if(habitatRooms[state.activity]?.stopDemo()){event.preventDefault();return;}
+    if(app.classList.contains('playroom-fit'))fitPlayroom(false);
+    else if(playSettings.open){playSettings.open=false;playSettings.querySelector('summary').focus({preventScroll:true});}
+  });
   window.addEventListener('resize',scheduleFrameFit);window.visualViewport?.addEventListener('resize',scheduleFrameFit);window.addEventListener('orientationchange',scheduleFrameFit);
   window.addEventListener('pageshow',scheduleFrameFit);document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFrameFit();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();if(audio?.state==='running')audio.suspend().catch(()=>{});}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
-  window.addEventListener('pagehide',()=>{stopBubbles();cancelGesture();clearEffects();if(audio?.state==='running')audio.suspend().catch(()=>{});});
-  app.addEventListener('sana-guide-open',()=>{picturePuzzle.stopDemo();if(demoActive)stopDemo();cancelGesture();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stopBubbles();cancelGesture();stopAppSounds();}else if(state.activity==='bubbles'&&bubbleFrame===null)bubbleFrame=requestAnimationFrame(bubbleTick);});
+  window.addEventListener('pagehide',()=>{monkeyClimb.pause();duckPond?.pause();puppyParade?.pause();elephantTrail?.pause();stopBubbles();cancelGesture();clearEffects();stopAppSounds();});
+  app.addEventListener('sana-guide-open',()=>{
+    stopDemo();
+    monkeyClimb.pause();
+    duckPond?.pause();
+    puppyParade?.pause();
+    elephantTrail?.pause();
+    if(state.activity==='machines')robots.cancel();
+    if(state.activity==='glossy')glossy.cancel();
+    cancelGesture();
+  });
   levelControls();soundButton();home();fitFrame();
   // Release a previous document's lock when the platform exposes it.
   try{screen.orientation?.unlock?.();}catch{/* Native rotation remains device controlled. */}
+  function openTourRoom(activity,params){
+    activity=activityForAge(activity);
+    if(!activityAvailable(activity))return;
+    const room=params.get('room');
+    if(activity==='bubbles'){
+      const mode=params.get('mode'),speed=params.get('speed'),size=params.get('size');
+      if(Object.hasOwn(bubbleModes,mode))state.bubbleMode=mode;
+      if(Object.hasOwn(bubbleSpeeds,speed))state.bubbleSpeed=speed;
+      if(Object.hasOwn(bubbleDiameters,size))state.bubbleSize=size;
+      if(params.has('full'))state.bubbleSet=params.get('full')==='true'?'full':'starter';
+    }
+    if(room==='cookies'&&state.age===5)countRoomPicker.value='cookies';
+    if(activity==='brush'&&params.has('picture')){
+      const picture=Number(params.get('picture'));
+      if(Number.isInteger(picture)&&picture>=0&&picture<brushCount()){
+        brushAge=state.age;brushIndex=picture;
+      }
+    }
+    startActivity(activity,room==='paint'||room==='board'||room==='studio',room==='board'||room==='studio');
+    if(room==='cookies'){
+      const shape=[...document.querySelectorAll('[data-cookie-shape]')].find(node=>node.dataset.cookieShape===params.get('shape'));
+      shape?.click();
+    }
+    if(room==='board'&&params.has('paper')){
+      boardStyle.set({paper:params.get('paper'),grid:params.get('grid')==='true'});
+    }
+    if(room==='board'&&[...guideSelect.options].some(option=>option.value===params.get('guide'))){
+      guideSelect.value=params.get('guide');
+      updateGuidePicker();
+      const choices=guideChoices(guideSelect.value);
+      const character=params.get('character');
+      chooseBoardGuide(choices.includes(character)?character:choices[0]||'');
+    }
+    if(room==='studio')toggleCreativeStudio(true);
+    if(activity==='machines'||activity==='glossy'){
+      for(const name of activity==='machines'?['category','store','variant']:['category']){
+        const select=$(activity==='machines'?'robot-'+name:'glossy-'+name);
+        const value=params.get(name);
+        if(select&&[...select.options].some(option=>option.value===value)&&select.value!==value){
+          select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+      }
+    }
+    if(params.get('fit')==='1'||params.get('fullscreen')==='1')fitPlayroom(true);
+  }
+  window.SaNaTour?.connect({
+    open:openTourRoom,
+    ready:()=>gameReady()&&(!app.hasAttribute('data-creative-studio')||!!studioFrame.contentWindow?.SaNaStudioDemo),
+    done:()=>state.done,
+    age:()=>state.age,
+    countLimit:countMax,
+    countDestination,
+    countTarget:()=>countStage+1,
+    countReady:()=>!countHolding&&!objectFeedback&&gameReady(),
+    abacusGeometry,abacusY,
+    robotLanding:robots.tourLanding,
+    puzzlePhoto:picturePuzzle.tourPhoto,
+    bubbleReady:node=>state.bubbles.some(b=>b.element===node&&!b.popping&&(!b.token||!state.bubbleHits.has(b.token)))
+  });
 })();
+

@@ -1,12 +1,13 @@
 #app[data-view="puzzle"] #activity-view{grid-template-rows:minmax(0,1fr);grid-template-areas:"board";gap:0}
 #app[data-view="puzzle"] #scene{display:none!important}
-#app[data-view="puzzle"] .play-mat>#item-progress-strip{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-template-rows:40px!important;align-items:stretch;justify-content:stretch!important;gap:4px!important;padding:3px 6px!important;height:46px!important;min-height:46px!important;max-height:46px!important;flex-wrap:nowrap}
+#app[data-view="puzzle"] .play-mat>#item-progress-strip{display:grid!important;grid-template-columns:minmax(146px,max-content) repeat(6,minmax(38px,1fr))!important;grid-template-rows:40px!important;align-items:stretch;justify-content:stretch!important;gap:4px!important;padding:3px 6px!important;height:46px!important;min-height:46px!important;max-height:46px!important;flex-wrap:nowrap}
 #app[data-view="puzzle"] #item-progress-strip>:is(.item-chip,.puzzle-grid-label,.puzzle-placed){box-sizing:border-box;width:100%!important;min-width:0!important;max-width:none!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:2px!important;margin:0!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;font:800 14px "Trebuchet MS",system-ui,sans-serif;border:1px solid #8aa67a;border-radius:7px;color:#173e35;background:#dcebdd}
 #app[data-view="puzzle"] #item-progress-strip .item-chip{cursor:pointer}
 #app[data-view="puzzle"] #item-progress-strip small{font:700 11px/12px "Trebuchet MS",system-ui,sans-serif!important;white-space:nowrap;max-width:100%}
 #app[data-view="puzzle"] #item-progress-strip .item-chip>span{font-size:17px;line-height:18px}
-#app[data-view="puzzle"] #puzzle-upload{background:#ffe17a!important;border-color:#ad9250!important}
-#puzzle-upload .puzzle-gallery-icon{display:block;flex:none;width:24px;height:20px}
+#app[data-view="puzzle"] #item-progress-strip>#puzzle-upload{background:#ffe17a!important;border-color:#ad9250!important;flex-direction:row;gap:5px}
+#puzzle-upload .puzzle-gallery-icon{display:block;flex:none;width:24px;height:20px;object-fit:contain}
+#app[data-view="puzzle"] #item-progress-strip #puzzle-upload small{font:800 12px/13px "Trebuchet MS",system-ui,sans-serif!important;text-align:left}
 #app[data-view="puzzle"] #puzzle-preview{background:#dfedf6!important;border-color:#7e9fb7!important}
 #app[data-view="puzzle"] #puzzle-numbers{background:#e9e1f2!important;border-color:#a591b5!important}
 #app[data-view="puzzle"] #puzzle-numbers[aria-pressed="true"]{box-shadow:inset 0 0 0 2px #287c60!important}
@@ -15,36 +16,59 @@
 #app[data-view="puzzle"] #puzzle-preview img{width:26px;height:18px;border-radius:3px;object-fit:contain;background:#fffaf0}
 #picture-puzzle{order:0;position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column}
 #picture-puzzle[hidden]{display:none!important}
-.puzzle-stage{position:relative;flex:1 1 auto;min-height:0;width:100%;display:flex;gap:10px;align-items:stretch;overflow:hidden}
-.puzzle-half{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:4px 5px}
-.puzzle-half+.puzzle-half:before{content:"";position:absolute;left:-6px;top:7px;bottom:7px;width:2px;border-radius:2px;background:#d8b98ec7;pointer-events:none}
-.puzzle-panel-label{flex:none;font-size:12px;font-weight:800;line-height:16px;padding:1px 7px;border:1px solid #7e9fb7;border-radius:5px;background:#dfedf6;color:#173e35}
+.puzzle-stage,.puzzle-demo-pair {
+  display:flex;
+  align-items:stretch;
+  gap:10px;
+  padding:4px 5px 5px;
+  box-sizing:border-box;
+}
+.puzzle-stage{position:relative;flex:1 1 auto;min-height:0;width:100%;overflow:hidden}
+#picture-puzzle.stacked :is(.puzzle-stage,.puzzle-demo-pair){flex-direction:column}
+.puzzle-half{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:6px}
+.puzzle-panel-label{align-self:center;flex:none;font-size:16px;font-weight:800;line-height:1.15;padding:1px 7px;border:1px solid #7e9fb7;border-radius:5px;background:#dfedf6;color:#173e35}
 .puzzle-half+.puzzle-half .puzzle-panel-label{background:#dcebdd;border-color:#8aa67a}
-.puzzle-canvas{position:relative;flex:none;width:var(--puzzle-width,160px);height:var(--puzzle-height,120px)}
+.puzzle-canvas{position:relative;flex:1 1 0;width:100%;min-height:0}
 .puzzle-grid{position:relative;width:100%;height:100%;border-radius:9px;background:#d6e9e5;box-shadow:0 0 0 3px #d8b98e,0 0 0 4px #6c7151;touch-action:none}
 #puzzle-target-board{background:#edf1df}
-.puzzle-tile,.puzzle-pocket{position:absolute;left:0;top:0;width:calc(100% / var(--grid));height:calc(100% / var(--grid));transform:translate(calc(var(--tile-x)*100%),calc(var(--tile-y)*100%));border:1.5px solid #fff9;border-radius:6px;touch-action:none;padding:0}
-.puzzle-tile,.puzzle-drag-piece,.puzzle-pocket[data-filled="true"]{background-image:var(--puzzle-image);background-size:calc(var(--grid)*100%) calc(var(--grid)*100%);background-repeat:no-repeat;box-shadow:inset 0 1px 2px #fffa,inset 0 -2px 2px #173e3525}
+.puzzle-definitions{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.puzzle-tile,.puzzle-pocket{position:absolute;left:0;top:0;width:calc(100% / var(--grid));height:calc(100% / var(--grid));transform:translate(calc(var(--tile-x)*100%),calc(var(--tile-y)*100%));touch-action:none}
+#picture-puzzle :is(.puzzle-tile,.puzzle-pocket,.puzzle-drag-piece){background:none;border:0;box-shadow:none;border-radius:0;padding:0;overflow:visible;min-height:0;opacity:1}
+.puzzle-piece-art{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.puzzle-pocket .puzzle-piece-art,.puzzle-drag-piece .puzzle-piece-art{
+  inset:calc(-1 * var(--puzzle-bleed-y)) auto auto calc(-1 * var(--puzzle-bleed-x));
+  width:calc(100% + 2 * var(--puzzle-bleed-x));
+  height:calc(100% + 2 * var(--puzzle-bleed-y));
+}
+.puzzle-tile .puzzle-piece-art{inset:2%;width:96%;height:96%}
+.puzzle-edge{fill:none;stroke:#22382c;stroke-width:1.6}
+.puzzle-pocket .puzzle-edge{fill:#f6f8e9;stroke:#607258;stroke-width:1.4}
+.puzzle-pocket .puzzle-photo{visibility:hidden}
+.puzzle-pocket[data-filled="true"] .puzzle-photo{visibility:visible}
+.puzzle-pocket[data-filled="true"] .puzzle-edge{fill:none;stroke:#213e38;stroke-width:.75}
+.puzzle-pocket[data-highlight="true"]{z-index:1}
+.puzzle-pocket[data-highlight="true"] .puzzle-edge{fill:#fff1af;stroke:#916100;stroke-width:2.5}
+.puzzle-pocket[data-filled="true"]{z-index:2;pointer-events:none}
 .puzzle-tile{cursor:grab;z-index:1}
-.puzzle-tile.is-selected{outline:3px solid #edbf42;outline-offset:-3px;z-index:2}
-.puzzle-tile.is-dragging{opacity:.25}
-.puzzle-pocket{border:1px dashed #91a68b;background:#f3f5e9b8;cursor:pointer}
-.puzzle-pocket[data-highlight="true"]{border:3px solid #e1ac31;background:#fff0ad;box-shadow:inset 0 0 0 2px #fff7da}
-.puzzle-pocket[data-filled="true"]{border:1.5px solid #fff9;cursor:default}
-.puzzle-tile span,.puzzle-pocket span,.puzzle-drag-piece span{position:absolute;left:2px;top:2px;min-width:14px;padding:1px 2px;border-radius:4px;background:#fffaf0ed;color:#173e35;border:1px solid #697b60;font-size:clamp(10px,1.4vw,14px);line-height:1;font-weight:800;text-align:center;pointer-events:none}
+.puzzle-tile.is-selected{z-index:2}
+.puzzle-tile.is-selected .puzzle-edge,.puzzle-drag-piece .puzzle-edge{stroke:#ffd747;stroke-width:3}
+#picture-puzzle .puzzle-tile.is-dragging{opacity:.25}
+.puzzle-pocket{cursor:pointer}
+.puzzle-tile span,.puzzle-pocket span,.puzzle-drag-piece span{position:absolute;left:20%;top:20%;min-width:14px;padding:1px 2px;border-radius:4px;background:#fffaf0ed;color:#173e35;border:1px solid #697b60;font-size:clamp(10px,1.4vw,14px);line-height:1;font-weight:800;text-align:center;pointer-events:none}
+.puzzle-pocket[data-filled="true"] span,.puzzle-drag-piece span{left:3%;top:3%}
 .puzzle-pocket:not([data-filled="true"]) span{color:#63785f;background:transparent;border:0;left:50%;top:50%;transform:translate(-50%,-50%)}
+#app.compact #picture-puzzle:is([data-numbers="true"]) :is(.puzzle-tile,.puzzle-drag-piece,.puzzle-pocket[data-filled="true"]) span{font-size:10px;min-width:10px;padding:0 1px}
 .puzzle-grid[data-numbers="false"]>button>span,#picture-puzzle[data-numbers="false"] .puzzle-drag-piece span{display:none}
 #puzzle-board[data-ready="false"]{opacity:.5;pointer-events:none}
 .puzzle-reference{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#e8f0dd;border-radius:9px;box-shadow:0 0 0 3px #d8b98e;pointer-events:none}
-.puzzle-drag-piece{position:absolute;width:calc(var(--puzzle-width)/var(--grid));height:calc(var(--puzzle-height)/var(--grid));z-index:5;transform:translate(-50%,-50%) scale(1.06);border:2px solid #ffe17a;border-radius:6px;box-shadow:0 3px 8px #173e3555;pointer-events:none}
-.puzzle-demo-pair{position:absolute;inset:0;display:flex;gap:10px;pointer-events:none}
+#picture-puzzle:not([data-custom-picture]) .puzzle-reference{object-fit:cover}
+.puzzle-drag-piece{position:absolute;width:calc(var(--puzzle-width)/var(--grid));height:calc(var(--puzzle-height)/var(--grid));z-index:5;transform:translate(-50%,-50%);pointer-events:none}
+.puzzle-demo-pair{position:absolute;inset:0;pointer-events:none}
 #puzzle-demo-hand{position:absolute;z-index:6;pointer-events:none;font-size:34px;line-height:1;transform:translate(-50%,0);filter:drop-shadow(0 1px 1px #173e35)}
 #app.narrow[data-view="puzzle"] #item-progress-strip{gap:3px!important;padding:3px 4px!important}
 #app .activity-card[data-activity="puzzle"]{--card:#dcebdd;--edge:#91ac82}
 @media(prefers-reduced-motion:reduce){.puzzle-drag-piece,#puzzle-demo-hand{transition:none!important}}
 
-/* Picture choices use the previous title row; the summary follows the panels. */
-#app[data-view="puzzle"] #game-status-top{display:flex!important;height:44px!important;min-height:44px!important;max-height:44px!important;padding:1px 5px!important;overflow:hidden}
 #puzzle-gallery{display:flex;align-items:center;gap:5px;width:100%;min-width:0;height:42px}
 #puzzle-gallery[hidden]{display:none!important}
 .puzzle-choices{flex:1 1 auto;min-width:0;height:42px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;scrollbar-width:none;padding:2px}
@@ -62,11 +86,3 @@
 #puzzle-gallery[data-removing="true"] .puzzle-choice:not([data-puzzle-choice="sana"]){border-color:#a44e45;background:#f6e0dd}
 #puzzle-gallery[data-removing="true"] .puzzle-choice:not([data-puzzle-choice="sana"]):after{content:"×";position:absolute;right:0;top:0;width:20px;height:20px;border-radius:50%;background:#a44e45;color:#fffaf0;font:900 17px/19px system-ui;text-align:center}
 #puzzle-gallery[data-removing="true"] [data-puzzle-choice="sana"]{opacity:.45}
-#puzzle-caption-slot{position:absolute;left:50%;transform:translateX(-50%);width:min(150px,36%);z-index:3;pointer-events:none}
-#app[data-view="puzzle"] #puzzle-caption-slot #game-results{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:1px!important;min-width:0!important;max-width:100%!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;background:transparent!important;overflow:visible!important}
-#app[data-view="puzzle"] #puzzle-caption-slot #activity-name{font-size:12px!important;line-height:13px!important;flex:none!important;max-width:100%!important;padding:1px 4px!important;white-space:nowrap;text-shadow:none!important}
-#app[data-view="puzzle"] #puzzle-caption-slot #result-score{font-size:11px!important;line-height:12px!important;flex:none!important;max-width:100%!important;padding:1px 3px!important;white-space:nowrap;text-shadow:none!important}
-#app.narrow[data-view="puzzle"] #puzzle-caption-slot{width:min(120px,36%)}
-#app.narrow[data-view="puzzle"] #puzzle-caption-slot #activity-name{font-size:11px!important;line-height:12px!important}
-#app.narrow[data-view="puzzle"] #puzzle-caption-slot #result-score{font-size:9.5px!important;line-height:11px!important}
-#app[data-view="puzzle"] .puzzle-panel-label{margin-block:6px}

@@ -16,7 +16,7 @@
   };
   function select(value){
     selected=valid(value);
-    try{if(selected===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify({age:selected}));}catch{/* Keep the choice in memory and in navigation links. */}
+    try{if(window.SaNaTour?.isSample)return;if(selected===null)localStorage.removeItem(key);else localStorage.setItem(key,JSON.stringify({age:selected}));}catch{/* Keep the choice in memory and in navigation links. */}
   }
   function preset(level){const index=Math.max(0,Math.min(2,Number(level)-1||0));return Object.fromEntries(Object.entries(profiles[selected??'common']).map(([name,value])=>[name,Array.isArray(value)?value[index]:value]));}
   function navigation(path){const url=new URL(path,location.href);if(selected===null&&!url.searchParams.has('age'))return path;if(selected!==null)url.searchParams.set('age',selected);else url.searchParams.delete('age');return url.pathname+url.search+url.hash;}
