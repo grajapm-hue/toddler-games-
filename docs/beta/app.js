@@ -1307,7 +1307,7 @@
     const bookRoom=activityForAge('jump');
     const book=activities[bookRoom];
     jumpBookGame.textContent=book.title;
-    jumpBookDescription.textContent=book.title===book.caption?'':book.caption;
+    jumpBookDescription.textContent=bookRoom==='coming'?'':'Help to Get Food';
     jumpBookCard.setAttribute('aria-label',[bookTenTitle,book.title,jumpBookDescription.textContent].filter(Boolean).join('. '));
     let visibleCount=0;
     for(const card of cardGrid.querySelectorAll('[data-activity]')){
