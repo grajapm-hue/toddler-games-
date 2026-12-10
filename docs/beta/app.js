@@ -201,10 +201,6 @@
 
   const bookTenTitle='Jump and Go';
   const bookTenRooms=['jump','coming','ducks','puppies','elephants'];
-  const jumpCover='./game-book-art/v375/jump-and-move/cover.webp';
-  const duckCover='./duck-pond-art/cover.webp';
-  const puppyCover='./puppy-parade-art/cover.webp';
-  const elephantCover='./elephant-trail-art/cover.webp';
   function activityForAge(id){
     if(!bookTenRooms.includes(id))return id;
     if(state.age===5)return 'jump';
@@ -1283,14 +1279,13 @@
     return file?'<image href="./game-book-art/'+(id==='machines'?'v217/':'v210/')+file+'" x="0" y="0" width="220" height="180" preserveAspectRatio="xMidYMid meet"/>':'';
   }
   function bookCard(id,activity){
-    const featured=id==='jump'||id==='neuro';
+    const cover=id==='jump'?'./game-book-art/v447/jump-and-go.webp':id==='neuro'?'./game-book-art/v447/neuro-gym.webp':null;
     const title=id==='jump'?bookTenTitle:id==='neuro'?'Neuro Gym':activity.title;
     const description=id==='jump'?'Help to Get Food':id==='neuro'?'Left and right brain work':activity.caption;
-    const covers=id==='jump'?[duckCover,puppyCover,elephantCover,jumpCover]:['./game-book-art/v346/neuro-gym/cover.webp'];
-    const art=featured
-      ? `<strong class="book-cover-title">${title}</strong><span class="book-cover-art" aria-hidden="true">${covers.map(src=>`<img src="${src}" alt="">`).join('')}</span>`
+    const art=cover
+      ? `<img class="book-cover-art" src="${cover}" alt="" width="960" height="720">`
       : `<svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${title}"><title>${title}</title>${preview(id)}</svg>`;
-    return `<button class="activity-card${featured?' featured-book':''}" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span>${art}<small>${description}</small></button>`;
+    return `<button class="activity-card${cover?' featured-book':''}" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span>${art}<small>${description}</small></button>`;
   }
   $('activity-grid').innerHTML=Object.entries(activities).filter(([id])=>id==='jump'||!bookTenRooms.includes(id)).map(([id,activity])=>bookCard(id,activity)).join('');
   const cardGrid=$('activity-grid');
