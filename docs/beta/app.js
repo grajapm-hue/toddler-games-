@@ -1285,30 +1285,21 @@
   function bookCard(id,activity){
     const featured=id==='jump'||id==='neuro';
     const title=id==='jump'?bookTenTitle:id==='neuro'?'Neuro Gym':activity.title;
-    const description=id==='neuro'?'Left and right brain work':activity.caption;
+    const description=id==='jump'?'Help to Get Food':id==='neuro'?'Left and right brain work':activity.caption;
     const covers=id==='jump'?[duckCover,puppyCover,elephantCover,jumpCover]:['./game-book-art/v346/neuro-gym/cover.webp'];
     const art=featured
       ? `<strong class="book-cover-title">${title}</strong><span class="book-cover-art" aria-hidden="true">${covers.map(src=>`<img src="${src}" alt="">`).join('')}</span>`
       : `<svg class="card-art" viewBox="0 0 220 180" role="img" aria-label="${title}"><title>${title}</title>${preview(id)}</svg>`;
-    const caption=id==='jump'?'<span class="book-cover-game"></span><span class="book-cover-description"></span>':description;
-    return `<button class="activity-card${featured?' featured-book':''}" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span>${art}<small>${caption}</small></button>`;
+    return `<button class="activity-card${featured?' featured-book':''}" type="button" data-activity="${id}" aria-label="${title}: ${description}"><span class="card-arrow" aria-hidden="true">↗</span>${art}<small>${description}</small></button>`;
   }
   $('activity-grid').innerHTML=Object.entries(activities).filter(([id])=>id==='jump'||!bookTenRooms.includes(id)).map(([id,activity])=>bookCard(id,activity)).join('');
   const cardGrid=$('activity-grid');
-  const jumpBookCard=cardGrid.querySelector('[data-activity="jump"]');
-  const jumpBookGame=jumpBookCard.querySelector('.book-cover-game');
-  const jumpBookDescription=jumpBookCard.querySelector('.book-cover-description');
   let chooserPage=0;
   const extraBooks=['glossy','machines','neuro',...bookTenRooms];
   const welcomeRow=app.querySelector('#home-view .welcome');
   welcomeRow.append($('first-games'),$('more-games'));
   function setChooserPage(page){
     chooserPage=page===1?1:0;
-    const bookRoom=activityForAge('jump');
-    const book=activities[bookRoom];
-    jumpBookGame.textContent=book.title;
-    jumpBookDescription.textContent=bookRoom==='coming'?'':'Help to Get Food';
-    jumpBookCard.setAttribute('aria-label',[bookTenTitle,book.title,jumpBookDescription.textContent].filter(Boolean).join('. '));
     let visibleCount=0;
     for(const card of cardGrid.querySelectorAll('[data-activity]')){
       const id=card.dataset.activity;
